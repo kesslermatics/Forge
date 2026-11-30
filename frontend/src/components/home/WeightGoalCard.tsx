@@ -6,7 +6,6 @@ import { heatColor } from '../forgeSession/heat';
 import { weightGoalView } from './weightGoal';
 import type { WeightGoalView } from './weightGoal';
 
-const TEXT = '#f2ece0';
 const DIM = 'rgba(242,236,226,0.52)';
 const FAINT = 'rgba(242,236,226,0.4)';
 const HOT = '#ffd38f';
@@ -31,8 +30,8 @@ function statusLine(goal: NonNullable<WeightGoalView['goal']>): { text: string; 
 }
 
 /**
- * Weight, kept calm: the scale's value large, one status line, the way to the goal as a glowing bar and
- * the chart. Trend, pace, arrival and target date sit in a small line below the chart.
+ * Weight, kept calm: one status line, the way to the goal as a glowing bar and the chart. Trend, pace,
+ * arrival and target date sit in a small line below the chart.
  */
 export default function WeightGoalCard({ entries, goal, today, onEditGoal }: {
   entries: WeightHistoryEntry[];
@@ -52,22 +51,15 @@ export default function WeightGoalCard({ entries, goal, today, onEditGoal }: {
   ].filter(Boolean);
 
   return <section className="card-forge forge-anim forge-d2 p-4" aria-label="Gewicht und Ziel">
+    {/* The weighing itself is in the entry card above; here only where it is heading. */}
     <div className="flex items-center justify-between gap-3">
       <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: '#ffb35c' }}><Scale size={12} />Gewicht</p>
-      <button type="button" onClick={onEditGoal} className="tap flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] tabular-nums" style={{ color: target ? HOT : DIM, background: 'rgba(255,154,60,0.08)' }}>
-        <Target size={12} />{target ? `Ziel ${kg1(target.targetKg)} kg` : 'Ziel festlegen'}
-      </button>
+      {target
+        ? status && <p className="text-[14px] font-semibold" style={{ color: status.color }}>{status.text}</p>
+        : <button type="button" onClick={onEditGoal} className="tap flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px]" style={{ color: HOT, background: 'rgba(255,154,60,0.08)' }}><Target size={12} />Ziel festlegen</button>}
     </div>
 
-    <div className="mt-2 flex items-end justify-between gap-3">
-      <div>
-        <p className="forge-display text-[52px]" style={{ color: TEXT }}>{kg1(view.latest.kg)}<span className="ml-1 text-[18px]" style={{ color: DIM }}>kg</span></p>
-        <p className="mt-1 text-[11.5px]" style={{ color: DIM }}>{view.todayKg != null ? 'heute gewogen' : `zuletzt gewogen am ${shortDate(view.latest.date)}`}</p>
-      </div>
-      {status && <p className="pb-6 text-right text-[14px] font-semibold" style={{ color: status.color }}>{status.text}</p>}
-    </div>
-
-    {target && <div className="mt-4">
+    {target && <div className="mt-3">
       {/* The way from start to target as a bar of metal that glows hotter the further it is forged. */}
       <div className="h-3 rounded-[4px]" style={{ background: 'rgba(242,236,224,0.07)', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.6)' }}
         role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(target.progress * 100)} aria-label="Weg zum Zielgewicht">
@@ -84,7 +76,7 @@ export default function WeightGoalCard({ entries, goal, today, onEditGoal }: {
       </div>
     </div>}
 
-    <div className="mt-4"><WeightJourney entries={entries} goal={goal} /></div>
+    <div className="mt-2"><WeightJourney entries={entries} goal={goal} /></div>
     <p className="mt-2 text-[10.5px] leading-relaxed tabular-nums" style={{ color: FAINT }}>{details.join(' · ')}</p>
   </section>;
 }

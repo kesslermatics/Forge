@@ -12,10 +12,6 @@ export interface WeightGoalView {
   /** Trend level today (kg). */
   trendKg: number;
   ratePerWeek: number | null;
-  /** Mean of today's weighings, null when not weighed today. */
-  todayKg: number | null;
-  /** The newest weighing day (today when weighed today). */
-  latest: { kg: number; date: string };
   goal: null | {
     startKg: number;
     targetKg: number;
@@ -45,13 +41,9 @@ export function weightGoalView(entries: WeightHistoryEntry[], goal: WeightHistor
   const now = trend?.at(today);
   if (!trend || !now) return null;
   const enough = entries.length >= MIN_ENTRIES;
-  const todayEntry = entries.find((entry) => entry.date === todayIso);
-
   const view: WeightGoalView = {
     trendKg: now.level,
     ratePerWeek: enough ? now.slope * 7 : null,
-    todayKg: todayEntry?.weight_kg ?? null,
-    latest: { kg: entries[entries.length - 1].weight_kg, date: entries[entries.length - 1].date },
     goal: null,
   };
 
