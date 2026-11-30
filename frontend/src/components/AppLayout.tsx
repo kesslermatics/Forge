@@ -113,13 +113,16 @@ export default function AppLayout() {
         <div className="min-h-dvh flex flex-col" style={{ background: '#16130f' }}>
             <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-28"><Outlet context={{ user, refreshUser }} /></main>
             <nav className="fixed bottom-0 left-0 right-0 z-40" aria-hidden={keyboardOpen || undefined} style={{ background: 'rgba(22,19,15,0.92)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(232,197,138,0.1)', transform: keyboardOpen ? 'translateY(110%)' : 'none', transition: 'transform 0.2s ease' }}>
-                <div className="max-w-2xl mx-auto grid grid-cols-5 h-16"><Tab to="/dashboard" icon={<Home size={21} />} label="Home" /><Tab to="/forge" icon={<Dumbbell size={21} />} label="Plan" /><Tab to="/chat" icon={<MessageSquare size={21} />} label="Coach" /><Tab to="/nutrition" icon={<UtensilsCrossed size={21} />} label="Ernährung" /><Tab to="/forge/progress" icon={<Camera size={21} />} label="Progress" /></div>
+                <div className="max-w-2xl mx-auto grid grid-cols-5 h-16"><Tab to="/dashboard" icon={<Home size={21} />} label="Home" /><Tab to="/forge" icon={<Dumbbell size={21} />} label="Plan" /><Tab to="/chat" icon={<MessageSquare size={21} />} label="Coach" /><Tab to="/nutrition/track" activePrefix="/nutrition" icon={<UtensilsCrossed size={21} />} label="Ernährung" /><Tab to="/forge/progress" icon={<Camera size={21} />} label="Progress" /></div>
             </nav>
         </div>
     </LanguageContext.Provider>;
 }
 
-function Tab({ to, icon, label }: { to: string; icon: React.ReactNode; label: string }) {
+/** `activePrefix`: the tab also counts as active on every page below this path (e.g. all nutrition pages). */
+function Tab({ to, icon, label, activePrefix }: { to: string; icon: React.ReactNode; label: string; activePrefix?: string }) {
     const navigate = useNavigate();
-    return <NavLink to={to} onClick={(event) => { if (hasLeaveGuard()) { event.preventDefault(); requestLeave(() => navigate(to)); } }} className="relative flex flex-col items-center justify-center gap-1 tap">{({ isActive }) => <><span style={{ color: isActive ? SAND : 'rgba(255,247,235,0.35)', transition: 'color 0.2s' }}>{icon}</span><span className="text-[10px] font-medium tracking-wide" style={{ color: isActive ? SAND : 'rgba(255,247,235,0.3)', transition: 'color 0.2s' }}>{label}</span>{isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full" style={{ background: SAND }} />}</>}</NavLink>;
+    const { pathname } = useLocation();
+    const underPrefix = activePrefix ? pathname === activePrefix || pathname.startsWith(`${activePrefix}/`) : false;
+    return <NavLink to={to} onClick={(event) => { if (hasLeaveGuard()) { event.preventDefault(); requestLeave(() => navigate(to)); } }} className="relative flex flex-col items-center justify-center gap-1 tap">{({ isActive: linkActive }) => { const isActive = linkActive || underPrefix; return <><span style={{ color: isActive ? SAND : 'rgba(255,247,235,0.35)', transition: 'color 0.2s' }}>{icon}</span><span className="text-[10px] font-medium tracking-wide" style={{ color: isActive ? SAND : 'rgba(255,247,235,0.3)', transition: 'color 0.2s' }}>{label}</span>{isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full" style={{ background: SAND }} />}</>; }}</NavLink>;
 }

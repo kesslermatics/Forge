@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, Settings2 } from 'lucide-react';
+import { ArrowLeft, BarChart3, ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, Settings2 } from 'lucide-react';
 import {
   createMealSlot, deleteTrackEntry, getMealSlots, getTrackDay, getTrackDayEntries, updateTrackEntry,
   type MealSlot, type TrackDay, type TrackEntry,
@@ -38,6 +38,18 @@ function MacroBar({ entry }: { entry: TrackEntry }) {
   return <span className="mt-1.5 flex h-1 w-16 overflow-hidden rounded-full" style={{ background: 'rgba(255,247,235,0.07)' }} aria-hidden="true">
     {parts.map((part, index) => <span key={index} style={{ width: `${(part.value / total) * 100}%`, background: part.color }} />)}
   </span>;
+}
+
+/** Way to the evaluations (weeks, macros, top foods) at the end of the tracking page. */
+function StatsLink({ onClick }: { onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="card-forge tap flex w-full items-center gap-3 p-3.5 text-left">
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}><BarChart3 size={19} /></span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-[15px] font-semibold" style={{ color: TEXT }}>Statistik</span>
+      <span className="mt-0.5 block text-[12px]" style={{ color: DIM }}>Wochen, Makros, Mahlzeiten, Top-Lebensmittel</span>
+    </span>
+    <ChevronRight size={16} className="shrink-0" style={{ color: DIM }} />
+  </button>;
 }
 
 export default function TrackDayPage() {
@@ -179,12 +191,14 @@ export default function TrackDayPage() {
         <div className="flex justify-center pt-1">
           <button type="button" onClick={() => { haptic('tap'); setManageOpen(true); }} className="tap flex h-10 items-center gap-2 rounded-full px-4 text-[12px] font-medium" style={{ color: DIM, border: `1px solid ${BORDER}` }}><Settings2 size={14} style={{ color: SAND }} />Mahlzeiten bearbeiten</button>
         </div>
+        <StatsLink onClick={() => { haptic('tap'); navigate('/nutrition'); }} />
       </section> : <section className="card-forge forge-anim forge-d2 p-5">
         <h2 className="text-[17px] font-semibold" style={{ color: TEXT }}>Wie teilst du deinen Tag ein?</h2>
         <p className="mt-1 text-[12px] leading-relaxed" style={{ color: DIM }}>Lege deine Mahlzeiten einmal an, zum Beispiel Frühstück oder Pre-Workout. Du kannst sie jederzeit umbenennen oder löschen.</p>
         <div className="mt-4 flex flex-wrap gap-2">{SLOT_SUGGESTIONS.map((item) => <button key={item} type="button" disabled={creating !== null} onClick={() => void quickCreate(item)} className="tap flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] disabled:opacity-50" style={{ color: TEXT, background: 'rgba(255,247,235,0.05)', border: `1px solid ${BORDER}` }}>{creating === item ? <Loader2 size={13} className="animate-spin" style={{ color: SAND }} /> : <span style={{ color: SAND }}><SlotIcon name={item} size={14} /></span>}{item}</button>)}</div>
         <button type="button" onClick={() => setManageOpen(true)} className="tap mt-3 text-[12px] font-medium" style={{ color: SAND }}>Eigene Mahlzeit anlegen</button>
       </section>}
+      {slots.length === 0 && <StatsLink onClick={() => { haptic('tap'); navigate('/nutrition'); }} />}
 
     </>}
 

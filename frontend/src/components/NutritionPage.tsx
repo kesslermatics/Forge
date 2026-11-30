@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { useGoBack } from './navigation';
 import { getNutritionOverview } from '../api/api';
 import type { NutritionOverview } from '../api/api';
 import CalorieColumns from './nutrition/CalorieColumns';
@@ -12,7 +12,7 @@ import TopFoodsCard from './nutrition/TopFoodsCard';
 import WeekBand from './nutrition/WeekBand';
 import WeightTrend from './nutrition/WeightTrend';
 import type { Range } from './nutrition/overviewUtils';
-import { DIM, GOLD_METAL, ON_GOLD, SAND, TEXT } from './track/trackUtils';
+import { DIM, SAND, TEXT } from './track/trackUtils';
 
 /** Kept between visits so the page opens instantly and refreshes in the background. */
 let cached: NutritionOverview | null = null;
@@ -28,7 +28,7 @@ function Skeleton() {
 }
 
 export default function NutritionPage() {
-  const navigate = useNavigate();
+  const goBack = useGoBack('/nutrition/track');
   const [data, setData] = useState<NutritionOverview | null>(cached);
   const [failed, setFailed] = useState(false);
   const [range, setRange] = useState<Range>(7);
@@ -45,11 +45,12 @@ export default function NutritionPage() {
 
   return (
     <div className="fuel space-y-5">
-      <header className="forge-anim flex items-center justify-between gap-3">
-        <h1 className="text-[24px] font-semibold tracking-tight" style={{ color: TEXT }}>Ernährung</h1>
-        <button type="button" onClick={() => navigate('/nutrition/track')} className="tap flex h-10 items-center gap-1.5 rounded-full pl-3 pr-4 text-[13px] font-semibold" style={{ color: ON_GOLD, background: GOLD_METAL }}>
-          <Plus size={16} />Tracken
-        </button>
+      <header className="forge-anim flex items-center gap-3">
+        <button type="button" onClick={goBack} aria-label="Zurück zum Tracken" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>Ernährung</p>
+          <h1 className="truncate text-[23px] font-semibold leading-tight tracking-tight" style={{ color: TEXT }}>Statistik</h1>
+        </div>
       </header>
 
       {!data ? (
