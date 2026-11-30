@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchForgePlanImage } from '../api/api';
+import { cachedPlanImage, loadPlanImage } from './forge/planImageCache';
 import type { ForgePlan } from '../api/api';
 
 /**
@@ -7,25 +7,15 @@ import type { ForgePlan } from '../api/api';
  * its own proportions, height of the frame; `imageClassName` styles the image itself, e.g. its rounding).
  */
 export default function ForgePlanImagePreview({ plan, className, fit = 'contain', imageClassName = '' }: { plan: ForgePlan; className: string; fit?: 'contain' | 'cover' | 'natural'; imageClassName?: string }) {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  // Shown at once when this image was loaded before in this app run.
+  const [fetched, setFetched] = useState<{ id: string; url: string } | null>(null);
+  const imageUrl = plan.has_image ? (fetched?.id === plan.id ? fetched.url : cachedPlanImage(plan.id)) : null;
 
   useEffect(() => {
-    if (!plan.has_image) { setImageUrl(null); return; }
+    if (!plan.has_image || cachedPlanImage(plan.id)) return;
     let disposed = false;
-    let objectUrl: string | null = null;
-    setImageUrl(null);
-    void fetchForgePlanImage(plan.id).then((blob) => {
-      const createdUrl = URL.createObjectURL(blob);
-      objectUrl = createdUrl;
-      if (disposed) URL.revokeObjectURL(createdUrl);
-      else setImageUrl(createdUrl);
-    }).catch(() => {
-      if (!disposed) setImageUrl(null);
-    });
-    return () => {
-      disposed = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
+    loadPlanImage(plan.id).then((url) => { if (!disposed) setFetched({ id: plan.id, url }); }).catch(() => undefined);
+    return () => { disposed = true; };
   }, [plan.id, plan.has_image]);
 
   if (!plan.has_image) return null;

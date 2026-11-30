@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { ImagePlus, Loader2, Trash2, Upload } from 'lucide-react';
 import { deleteForgePlanImage, fetchForgePlanImage, uploadForgePlanImage } from '../api/api';
 import type { ForgePlan } from '../api/api';
+import { forgetPlanImage } from './forge/planImageCache';
 
 const SAND = '#e8c58a';
 const TEXT = '#f2ece0';
@@ -43,7 +44,9 @@ export default function ForgePlanImageCard({ plan, onUpdated }: { plan: ForgePla
     try {
       validateImage(image);
       const form = new FormData(); form.append('image', image);
-      onUpdated(await uploadForgePlanImage(plan.id, form));
+      const updated = await uploadForgePlanImage(plan.id, form);
+      forgetPlanImage(plan.id);
+      onUpdated(updated);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Bild konnte nicht gespeichert werden.');
     } finally { setBusy(false); }
@@ -51,7 +54,7 @@ export default function ForgePlanImageCard({ plan, onUpdated }: { plan: ForgePla
 
   const removeImage = async () => {
     setBusy(true); setError(null);
-    try { onUpdated(await deleteForgePlanImage(plan.id)); }
+    try { const updated = await deleteForgePlanImage(plan.id); forgetPlanImage(plan.id); onUpdated(updated); }
     catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Bild konnte nicht entfernt werden.'); }
     finally { setBusy(false); }
   };

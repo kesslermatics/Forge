@@ -29,18 +29,22 @@ const copyInput = (plan: ForgePlan, position: number): ForgePlanInput => ({
   })),
 });
 
+/** The last state of the page for this app run: switching back to the tab shows it at once and refreshes quietly. */
+let lastSeen: { plans: ForgePlan[]; programs: ForgeProgram[]; overview: ForgePlanOverview | null } | null = null;
+
 export default function ForgePlanPage() {
   const navigate = useNavigate();
-  const [plans, setPlans] = useState<ForgePlan[]>([]);
-  const [programs, setPrograms] = useState<ForgeProgram[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [cached] = useState(() => lastSeen);
+  const [plans, setPlans] = useState<ForgePlan[]>(cached?.plans ?? []);
+  const [programs, setPrograms] = useState<ForgeProgram[]>(cached?.programs ?? []);
+  const [loading, setLoading] = useState(!cached);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menuPlan, setMenuPlan] = useState<ForgePlan | null>(null);
   const [deletePlan, setDeletePlan] = useState<ForgePlan | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [overview, setOverview] = useState<ForgePlanOverview | null>(null);
+  const [overview, setOverview] = useState<ForgePlanOverview | null>(cached?.overview ?? null);
   const [startingId, setStartingId] = useState<string | null>(null);
   const activeProgram = useMemo(() => programs.find((program) => program.is_active) ?? programs[0] ?? null, [programs]);
 
@@ -52,6 +56,7 @@ export default function ForgePlanPage() {
     // Stats are a bonus: without them the page still shows the plan.
     getForgePlanOverview().then(setOverview).catch(() => undefined);
   }, []);
+  useEffect(() => { if (!loading) lastSeen = { plans, programs, overview }; }, [loading, plans, programs, overview]);
 
   /** Starts a day straight from its card (courses are just marked done). */
   const startDay = async (plan: ForgePlan) => {
@@ -90,7 +95,7 @@ export default function ForgePlanPage() {
     finally { setBusy(false); }
   };
 
-  if (loading) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: SAND }} /></div>;
+  if (loading) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: EMBER }} /></div>;
 
   const nextPlanId = activeProgram?.mode === 'rotation' && activeProgram.routines.length
     ? activeProgram.routines[activeProgram.rotation_cursor % activeProgram.routines.length]?.plan.id
@@ -98,7 +103,7 @@ export default function ForgePlanPage() {
       ? activeProgram.routines.find((routine) => (routine.weekdays ?? []).includes((new Date().getDay() + 6) % 7))?.plan.id
       : undefined;
 
-  return <div className="space-y-5 forge-anim">
+  return <div className={`space-y-5 ${cached ? '' : 'forge-anim'}`}>
     <header><h1 className="forge-display text-[38px]" style={{ color: TEXT }}>Dein Training</h1></header>
     {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
 
