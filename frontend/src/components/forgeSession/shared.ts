@@ -8,6 +8,10 @@ export const BORDER = 'rgba(232,197,138,0.12)';
 export const MINT = '#83d6ad';
 export const DANGER = '#f87171';
 export const PANEL = '#1d1913';
+/** Forge colours: glowing metal for lines, records and the step that is hot right now. */
+export const EMBER = '#ff9a3c';
+export const EMBER_HOT = '#ffc861';
+export const FORGE_BUTTON = { color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)', boxShadow: '0 6px 22px -8px rgba(255,122,26,0.65)' } as const;
 
 /** Epley estimate; every working set is taken to failure. */
 export const epley = (kg: number, reps: number) => kg * (1 + reps / 30);

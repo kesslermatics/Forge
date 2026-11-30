@@ -34,7 +34,7 @@ import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
 import './recap/recap.css';
 import {
-  BORDER, DIM, SAND, SET_ROW_COLUMNS, TEXT, coachDecisionFor, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
+  BORDER, DIM, FORGE_BUTTON, SAND, SET_ROW_COLUMNS, TEXT, coachDecisionFor, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
   needsCoaching, parseWeightInput, toUpdateInput,
 } from './forgeSession/shared';
 
@@ -807,7 +807,7 @@ export default function ForgeSessionPage() {
         <button type="button" onClick={() => void leave()} aria-label="Zurück zum Dashboard" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><ArrowLeft size={19} /></button>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>{active ? 'Live Session' : editing ? 'Abgeschlossen · Bearbeiten' : 'Abgeschlossen'}</p>
-          <h1 className="recap-display truncate pb-0.5 text-[30px] leading-[1.05]" style={{ color: active ? heatColor(0.75 + progress * 0.25) : TEXT, transition: 'color 0.8s' }}>{session.name}</h1>
+          <h1 className="recap-display mt-1.5 truncate pb-1 text-[30px] leading-[1.05]" style={{ color: active ? heatColor(0.75 + progress * 0.25) : TEXT, transition: 'color 0.8s' }}>{session.name}</h1>
           {session.description && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug" style={{ color: DIM }}>{session.description}</p>}
         </div>
         <div className="text-right">
@@ -867,12 +867,12 @@ export default function ForgeSessionPage() {
 
       {activeExercise && <section key={activeExercise.id} className={`card-forge relative overflow-hidden ${entrance !== 'idle' ? 'forge-entrance-card' : slide === 'left' ? 'forge-slide-left' : slide === 'right' ? 'forge-slide-right' : 'forge-anim'}`} style={entrance !== 'idle' ? undefined : { ...cardGlow, transition: 'border-color 0.6s, box-shadow 0.6s' }}>
         <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-0 w-0">{entrance === 'impact' && <SparkBurst level={4} />}</span>
-        <div className="flex items-start gap-3 p-4 pb-3">
+        <div className="flex items-start gap-3 p-4 pb-4">
           <div className="min-w-0 flex-1">
-            <h2 className="recap-display text-[30px] leading-[0.95]" style={{ color: TEXT }}>{activeExercise.name}</h2>
-            {canPickProfile ? <button type="button" disabled={!active || exerciseBusy} onClick={() => setProfileSheetOpen(true)} className="tap mt-1.5 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium disabled:opacity-60" style={{ color: SAND, background: 'rgba(232,197,138,0.08)', border: `1px solid ${SAND}33` }}>
+            <h2 className="recap-display pt-1 text-[30px] leading-[1.02]" style={{ color: TEXT }}>{activeExercise.name}</h2>
+            {canPickProfile ? <button type="button" disabled={!active || exerciseBusy} onClick={() => setProfileSheetOpen(true)} className="tap mt-2.5 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium disabled:opacity-60" style={{ color: SAND, background: 'rgba(232,197,138,0.08)', border: `1px solid ${SAND}33` }}>
               {exerciseBusy && <Loader2 size={12} className="animate-spin" />}{activeExercise.machine_profile_name ?? (profileOptions.length ? 'Gerät wählen' : 'Kein Geräteprofil')}<ChevronDown size={13} />
-            </button> : <p className="mt-1 text-[12px]" style={{ color: DIM }}>{muscleLabel(activeExercise.primary_muscle_group)}</p>}
+            </button> : <p className="mt-2 text-[12px]" style={{ color: DIM }}>{muscleLabel(activeExercise.primary_muscle_group)}</p>}
           </div>
           {active && <button type="button" onClick={() => setMenuOpen(true)} aria-label="Übungsoptionen" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><MoreHorizontal size={20} /></button>}
         </div>
@@ -918,11 +918,11 @@ export default function ForgeSessionPage() {
           <button type="button" onClick={addSet} disabled={exerciseBusy} className="tap flex h-11 w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-medium disabled:opacity-50" style={{ color: SAND, border: `1px dashed ${SAND}55` }}><Plus size={16} />Satz hinzufügen</button>
         </div>}
 
-        {active && exerciseDone(activeExercise) && <div className="forge-msg-in px-3 pt-3">
-          <button type="button" onClick={() => goTo(activeIndex + 1)} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={{ color: '#16130f', background: SAND }}>{nextExercise ? `Weiter: ${nextExercise.name}` : 'Weiter: Abschluss & Notiz'}<ArrowRight size={17} /></button>
+        {active && exerciseDone(activeExercise) && <div className="forge-msg-in px-3 pb-1 pt-3">
+          <button type="button" onClick={() => goTo(activeIndex + 1)} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={FORGE_BUTTON}>{nextExercise ? `Weiter: ${nextExercise.name}` : 'Weiter: Abschluss & Notiz'}<ArrowRight size={17} /></button>
         </div>}
 
-        {activeExercise.source_exercise_id && <div className="px-3 pb-3">
+        {activeExercise.source_exercise_id && <div className="px-3 pb-3 pt-3">
           <ExerciseStatsCard exerciseId={activeExercise.source_exercise_id} machineProfileId={activeExercise.machine_profile_id} todaySets={activeExercise.sets} sessionId={session.id} completedAt={session.status === 'completed' ? session.completed_at : null} />
         </div>}
 

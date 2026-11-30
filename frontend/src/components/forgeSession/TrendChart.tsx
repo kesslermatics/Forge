@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { DIM, MINT, formatKg } from './shared';
+import { DIM, EMBER, EMBER_HOT, MINT, formatKg } from './shared';
 
 export interface TrendPoint {
   key: string;
@@ -85,7 +85,7 @@ export default function TrendChart({ title, points, color, recordLine, height = 
           </p>
         </div>
         <div className="flex items-center gap-2 pb-0.5 text-[11px] tabular-nums">
-          {current.record && <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: '#16130f', background: MINT }}>Rekord</span>}
+          {current.record && <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: '#1d0f03', background: `linear-gradient(135deg, ${EMBER}, ${EMBER_HOT})`, boxShadow: '0 0 10px rgba(255,140,40,0.45)' }}>Rekord</span>}
           {delta !== null && delta !== 0 && <span style={{ color: delta > 0 ? MINT : DANGER }}>{delta > 0 ? '+' : ''}{formatKg(delta)} kg</span>}
           {delta === 0 && <span style={{ color: DIM }}>±0</span>}
         </div>
@@ -107,17 +107,22 @@ export default function TrendChart({ title, points, color, recordLine, height = 
             <stop offset="0%" stopColor={color} stopOpacity={0.28} />
             <stop offset="100%" stopColor={color} stopOpacity={0} />
           </linearGradient>
+          {/* The line heats up towards today, like a bar pulled out of the forge. */}
+          <linearGradient id={`${gradientId}-line`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={color} stopOpacity={0.55} />
+            <stop offset="100%" stopColor={EMBER_HOT} />
+          </linearGradient>
         </defs>
 
         {recordY !== null && recordLine !== null && (
           <>
-            <line x1={PAD_X} x2={W - PAD_X} y1={recordY} y2={recordY} stroke="rgba(242,236,226,0.3)" strokeWidth={1} strokeDasharray="4 4" />
-            <text x={PAD_X + 2} y={recordY - 5} fontSize={9.5} fill="rgba(242,236,226,0.5)">Rekord {formatKg(recordLine)}</text>
+            <line x1={PAD_X} x2={W - PAD_X} y1={recordY} y2={recordY} stroke="rgba(255,154,60,0.5)" strokeWidth={1} strokeDasharray="4 4" />
+            <text x={PAD_X + 2} y={recordY - 5} fontSize={9.5} fill="rgba(255,179,92,0.8)">Rekord {formatKg(recordLine)}</text>
           </>
         )}
 
         {area && <path d={area} fill={`url(#${gradientId})`} />}
-        {coords.length > 1 && <path d={line} fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="nut-draw" />}
+        {coords.length > 1 && <path d={line} fill="none" stroke={`url(#${gradientId}-line)`} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="nut-draw" />}
 
         {selected !== null && <line x1={coords[active].x} x2={coords[active].x} y1={TOP - 8} y2={baseline + 2} stroke="rgba(232,197,138,0.3)" strokeWidth={1} />}
 
@@ -130,9 +135,9 @@ export default function TrendChart({ title, points, color, recordLine, height = 
               cx={point.x}
               cy={point.y}
               r={isActive ? 5 : item.record ? 3.6 : 2.8}
-              fill={isActive ? '#16130f' : color}
+              fill={isActive ? '#16130f' : item.record ? EMBER_HOT : color}
               fillOpacity={isActive || item.record ? 1 : 0.55}
-              stroke={color}
+              stroke={item.record ? EMBER_HOT : color}
               strokeWidth={isActive ? 2.4 : 0}
               className="nut-pop"
               style={{ ['--d' as string]: item.today ? '0s' : `${Math.min(0.3 + index * 0.03, 0.9)}s` }}

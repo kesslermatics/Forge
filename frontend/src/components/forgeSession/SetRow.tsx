@@ -115,8 +115,10 @@ export default function SetRow({
         transform: `translateX(${dx}px)`,
         transition: dragging ? 'none' : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
         touchAction: 'pan-y',
-        background: active && !set.completed ? 'rgba(232,197,138,0.06)' : 'rgba(30,26,20,0.98)',
-        border: `1px solid ${active && !set.completed ? 'rgba(232,197,138,0.3)' : BORDER}`,
+        // The set at work is the iron in the fire: a glowing ember edge shows where to continue.
+        background: active && !set.completed ? 'linear-gradient(90deg, rgba(255,122,26,0.09), rgba(255,122,26,0.03))' : 'rgba(30,26,20,0.98)',
+        border: `1px solid ${active && !set.completed ? 'rgba(255,140,50,0.6)' : BORDER}`,
+        boxShadow: active && !set.completed ? '0 0 16px -5px rgba(255,122,26,0.55), inset 0 0 14px rgba(255,122,26,0.06)' : 'none',
         borderRadius: 16,
       }}
     >

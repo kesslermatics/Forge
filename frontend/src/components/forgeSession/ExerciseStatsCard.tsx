@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Loader2 } from 'lucide-react';
 import { getForgeExerciseHistory } from '../../api/api';
 import type { ForgeExerciseHistory, ForgeSessionSet } from '../../api/api';
-import { BORDER, DIM, FAINT, MINT, SAND, TEXT, epley, formatKg } from './shared';
+import { BORDER, DIM, EMBER, EMBER_HOT, FAINT, MINT, SAND, TEXT, epley, formatKg } from './shared';
 import TrendChart from './TrendChart';
 import type { TrendPoint } from './TrendChart';
 
@@ -173,7 +173,7 @@ export default function ExerciseStatsCard({ exerciseId, machineProfileId, todayS
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-medium" style={{ color: TEXT }}>Verlauf & Statistik</span>
         <span className="mt-0.5 block truncate text-[11px] tabular-nums" style={{ color: DIM }}>
-          {loading ? 'Lädt…' : last ? <>e1RM {formatKg(last.e1rm)} kg{delta != null && delta !== 0 && <span style={{ color: delta > 0 ? MINT : '#f87171' }}> · {delta > 0 ? '+' : ''}{formatKg(Math.round(delta * 10) / 10)} kg</span>}{todayIsRecord && <span style={{ color: MINT }}> · Rekord</span>}</> : 'Noch kein Verlauf'}
+          {loading ? 'Lädt…' : last ? <>e1RM {formatKg(last.e1rm)} kg{delta != null && delta !== 0 && <span style={{ color: delta > 0 ? MINT : '#f87171' }}> · {delta > 0 ? '+' : ''}{formatKg(Math.round(delta * 10) / 10)} kg</span>}{todayIsRecord && <span style={{ color: EMBER_HOT }}> · Rekord</span>}</> : 'Noch kein Verlauf'}
         </span>
       </span>
       {loading && <Loader2 size={15} className="animate-spin" style={{ color: DIM }} />}
@@ -181,10 +181,10 @@ export default function ExerciseStatsCard({ exerciseId, machineProfileId, todayS
     {!loading && <div className="space-y-5 px-4 pb-4">
       {sessions.length < 1 && rows.length < 1 && <p className="text-[12px]" style={{ color: DIM }}>{failed ? 'Der Verlauf konnte nicht geladen werden.' : 'Sobald du Arbeitssätze abhakst, erscheint hier dein Verlauf.'}</p>}
       {sessions.length > 0 && <>
-        <TrendChart title="Geschätzte 1RM" points={e1Points} color={MINT} recordLine={e1Mark} />
+        <TrendChart title="Geschätzte 1RM" points={e1Points} color={EMBER} recordLine={e1Mark} />
 
         {records.length > 0 && <div>
-          <p className="mb-1 text-[10px] uppercase tracking-widest" style={{ color: DIM }}>Rekorde</p>
+          <p className="mb-1 text-[10px] uppercase tracking-widest" style={{ color: EMBER }}>Rekorde</p>
           <ul>
             {records.map((record, index) => (
               <li key={record.label} className="flex items-center gap-3 py-2.5" style={{ borderTop: index === 0 ? 'none' : `1px solid ${BORDER}` }}>
@@ -193,8 +193,8 @@ export default function ExerciseStatsCard({ exerciseId, machineProfileId, todayS
                   <p className="text-[11px] tabular-nums" style={{ color: DIM }}>{record.detail}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[14px] font-semibold tabular-nums" style={{ color: record.today ? MINT : SAND }}>{record.value}</p>
-                  <p className="text-[10.5px] tabular-nums" style={{ color: record.today ? MINT : DIM }}>{record.today ? 'Heute · neuer Rekord' : record.date}</p>
+                  <p className="recap-display text-[22px] tabular-nums" style={{ color: record.today ? EMBER_HOT : EMBER, textShadow: record.today ? '0 0 12px rgba(255,170,60,0.55)' : 'none' }}>{record.value}</p>
+                  <p className="text-[10.5px] tabular-nums" style={{ color: record.today ? EMBER_HOT : DIM }}>{record.today ? 'Heute · neuer Rekord' : record.date}</p>
                 </div>
               </li>
             ))}
