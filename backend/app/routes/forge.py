@@ -1243,7 +1243,7 @@ def _nutrition_coaching_context(db: Session, user: User) -> dict:
     days = nutrition_native.nutrition_range(db, user, today - timedelta(days=13), today)["days"]
 
     def window(count: int) -> dict:
-        rows = [row for row in days[-count:] if row["logged"] and row["date"] != today.isoformat()]
+        rows = [row for row in days[-count:] if row["complete"] and row["date"] != today.isoformat()]
         if not rows:
             return {"window_days": count, "logged_days": 0}
         average = lambda key: round(sum(row[key] for row in rows) / len(rows), 1)

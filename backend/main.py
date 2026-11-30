@@ -15,6 +15,7 @@ from app.routes import briefing as briefing_router
 from app.routes import forge as forge_router
 from app.routes import nutrition_tracking as nutrition_tracking_router
 from app.routes import goals as goals_router
+from app.routes import recaps as recaps_router
 from app.mcp_server import mcp, mcp_http_app
 from app.config import settings
 
@@ -177,6 +178,7 @@ app.include_router(briefing_router.router)
 app.include_router(forge_router.router)
 app.include_router(nutrition_tracking_router.router)
 app.include_router(goals_router.router)
+app.include_router(recaps_router.router)
 
 
 @app.get("/", tags=["Health"])

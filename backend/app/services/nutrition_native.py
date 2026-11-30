@@ -17,6 +17,8 @@ from app.services import day_notes
 
 BERLIN = ZoneInfo("Europe/Berlin")
 UNASSIGNED = "Ohne Mahlzeit"
+# Below this a day was not fully tracked: averages and the energy balance leave it out.
+COMPLETE_DAY_MIN_KCAL = 1000.0
 MAX_ITEMS_PER_MEAL = 25
 
 
@@ -178,6 +180,7 @@ def nutrition_range(db: Session, user: User, start: date, end: date) -> dict[str
         row = {
             "date": cursor.isoformat(),
             "logged": calories > 0,
+            "complete": calories >= COMPLETE_DAY_MIN_KCAL,
             "calories": round(calories, 1), "protein": round(protein, 1), "carbs": round(carbs, 1), "fat": round(fat, 1),
             "fiber": round(fiber, 1), "sugar": round(sugar, 1),
             "goals": goals_coach(goal_for_day(goals, cursor)),

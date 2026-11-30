@@ -51,6 +51,8 @@ class User(Base):
     nutrition_goals = relationship("NutritionGoal", back_populates="user", cascade="all, delete-orphan")
     profile_goal = relationship("ProfileGoal", back_populates="user", cascade="all, delete-orphan", uselist=False)
     day_notes = relationship("DayNote", back_populates="user", cascade="all, delete-orphan")
+    weekly_recaps = relationship("WeeklyRecap", back_populates="user", cascade="all, delete-orphan")
+    coach_dossier = relationship("CoachDossier", back_populates="user", cascade="all, delete-orphan", uselist=False)
     weight_clothing_items = relationship("WeightClothingItem", back_populates="user", cascade="all, delete-orphan")
     forge_exercises = relationship("ForgeExercise", back_populates="user", cascade="all, delete-orphan")
     forge_machine_profiles = relationship("ForgeMachineProfile", back_populates="user", cascade="all, delete-orphan")
@@ -328,6 +330,42 @@ class DayNote(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     user = relationship("User", back_populates="day_notes")
+
+
+class WeeklyRecap(Base):
+    """The story of one training week (Monday to Sunday), generated once in the night to Monday.
+
+    ``payload`` is exactly what the app plays (see frontend recap/types.ts). ``facts`` keeps the
+    extra numbers and the allowed proposals the LLM worked from, so later recaps and the Coach can
+    look back. ``decisions`` holds what the user did with each proposal.
+    """
+
+    __tablename__ = "weekly_recaps"
+    __table_args__ = (UniqueConstraint("user_id", "week_start", name="uq_weekly_recap_user_week"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    week_start = Column(Date, nullable=False)
+    payload = Column(JSON, nullable=False)
+    facts = Column(JSON, nullable=False, default=dict)
+    decisions = Column(JSON, nullable=False, default=dict)
+    model = Column(String(120), nullable=True)
+    seen_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", back_populates="weekly_recaps")
+
+
+class CoachDossier(Base):
+    """Long-term memory the weekly recap rewrites every week: patterns, what worked, what the user declined."""
+
+    __tablename__ = "coach_dossiers"
+
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    text = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User", back_populates="coach_dossier")
 
 
 class ForgeExercise(Base):

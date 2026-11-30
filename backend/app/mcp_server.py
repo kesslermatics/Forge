@@ -247,6 +247,14 @@ async def get_weight_history(
     return await _call("get_weight_history", {"days": days})
 
 
+@mcp.tool()
+async def get_weekly_recaps(
+    limit: Annotated[int, Field(ge=1, le=26)] = 6,
+) -> dict[str, Any]:
+    """The last weekly recaps with key numbers, coach insights, proposals and the user's decisions, plus the long-term coach dossier."""
+    return await _call("get_weekly_recaps", {"limit": limit})
+
+
 # ── Analytics ────────────────────────────────────────────────────────────────────
 
 class GoalScenario(BaseModel):
@@ -286,7 +294,7 @@ async def get_strength_progression_analytics(
 async def get_metabolic_trend_analysis(
     windows: Annotated[list[Annotated[int, Field(ge=7, le=120)]] | None, Field(max_length=4, description="Window lengths in days; default [30, 60, 90]")] = None,
 ) -> dict[str, Any]:
-    """Estimate real TDEE from logged intake (Forge food tracking) and the weight trend, with confidence and a metabolic-adaptation check."""
+    """Estimate real TDEE from tracked intake (Forge food tracking) and the morning-weight trend: smoothed current value with uncertainty, windows, 12-week history and a metabolic-adaptation check. Days under 1000 kcal count as incompletely tracked and are left out."""
     return await _call("get_metabolic_trend_analysis", _range_args(windows=windows))
 
 

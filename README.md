@@ -29,6 +29,12 @@ Forge is a private, full-stack training coach for planning workouts, logging ses
 - Profile goals: weight goal with start/target date (the start date is also where the weight chart begins), daily kcal/macro/sugar/salt targets and free-text nutrition rules. A free-text day note on the dashboard travels with that day's nutrition and training to the Coach. All of it can also be set through MCP tools.
 - Private progress photos with server-side image normalization and metadata stripping. Photo files require authenticated owner access and are not exposed through public URLs.
 
+### Weekly recap
+
+Every Monday night the past week (Monday to Sunday) becomes a full-screen story in the app: training, new bests, muscle balance, nutrition, a food "receipt", weight trend, energy balance, the coach's insights and proposals for the coming week. Python computes every number and decides which goal changes are allowed (enough data, adherence first, at most ±150 kcal per week, a calorie floor, a healthy pace; otherwise a new target date). The LLM only writes the words, picks the hook facts and invents a new weight comparison each week. Each recap, the user's decisions and a rewritten long-term coach dossier are stored, so later recaps and the Coach chat (`get_weekly_recaps`) remember earlier weeks. An unseen recap glows on the home screen; afterwards the header button opens the archive.
+
+Dokploy schedule on the backend app, Monday 03:30 (Europe/Berlin): `python -m app.services.weekly_recap`. `RECAP_MODEL` optionally sets a different OpenRouter model for it.
+
 ## Architecture
 
 ```text
@@ -226,6 +232,7 @@ Browser routes use `Authorization: Bearer <JWT>`. The dedicated read-only Coach-
 | Remote MCP | `/mcp` | Bearer-key-authenticated Streamable HTTP tools for external agents |
 | Forge | `/api/forge/*` | Exercise library, plans, programs, sessions, AI drafts/chat, and progress photos |
 | Coaching | `/api/briefing/*` | Reports, analysis, trends, and the coach chat |
+| Weekly recaps | `/api/recaps/*` | Latest recap, archive, seen flag and decisions on proposals |
 | Health | `/`, `/health` | Service availability |
 
 ## Personal API keys and MCP
@@ -243,6 +250,13 @@ https://forge.kesslermatics.com/mcp
 **Plan tools** let an agent manage the training setup: `list_plans`, `create_plan`, `update_plan` (exercises, order, warm-up and working sets), `delete_plan` (needs `confirm=true`), `get_training_program` / `update_training_program` (rotation or weekly split), and `list_exercises` / `create_exercise` / `update_exercise`. Workout tracking itself stays in the Forge app; MCP cannot start, edit or complete sessions.
 
 **Analytics tools** (also available to the built-in Coach) return compact, estimate-labelled results: `get_volume_and_frequency_analysis` (weekly effective sets per muscle vs. MEV/MAV/MRV), `get_strength_progression_analytics` (e1RM, tonnage, plateaus), `get_metabolic_trend_analysis` (TDEE from intake and weight trend), `get_macro_adherence_score`, `get_sleep_and_performance_correlation`, `get_performance_correlations` (training time, previous-day steps) and `project_goal_timeline` (target-weight corridor and what-if scenarios). Nutrition-based tools read Forge's own food tracking (`NutritionEntry`, `NutritionGoal`); steps come from Google Health.
+
+**Energy balance** (`app/services/energy_balance.py`): expenditure is back-calculated as mean intake minus the morning-weight trend × 7700 kcal/kg, the same way for losing, maintaining and gaining. The weigh-in of day D is paired with the intake up to D−1, days under 1000 kcal count as incompletely tracked and are left out of averages, and weekly 28-day estimates are blended into a smoothed value with an uncertainty. Slow water swings of the morning weight (`SLOW_SWING_KG`) are fitted on real weigh-ins. `tools/energy_backtest.py` checks the model read-only against real history: it compares the stated uncertainty with real weigh-ins (refit `SLOW_SWING_KG` when the ratio drifts well above 1.3) and, once about 12 weeks of food tracking exist, backtests each week's estimate against the following four weeks:
+
+```bash
+# from backend/
+DATABASE_URL=postgresql://... python tools/energy_backtest.py
+```
 
 MCP runs in the same backend process and calls account-scoped services directly—there is no second MCP service, subprocess, database credential, or HTTP loopback adapter. The built-in Coach uses the same read tools but has no write tools.
 

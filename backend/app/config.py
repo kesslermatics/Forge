@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     openai_model: str = Field(default=os.getenv("OPENROUTER_MODEL", "google/gemini-3.8-flash"), validation_alias="OPENROUTER_MODEL")
     openai_base_url: str = Field(default=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"), validation_alias="OPENROUTER_BASE_URL")
     openai_reasoning_effort: str = Field(default=os.getenv("OPENROUTER_REASONING_EFFORT", "medium"), validation_alias="OPENROUTER_REASONING_EFFORT")
+    # The weekly recap runs once a week, so it may use a stronger model; empty = OPENROUTER_MODEL.
+    recap_model: str = os.getenv("RECAP_MODEL", "")
 
     # Google Health API OAuth (optional until the integration is enabled in Google Cloud)
     google_health_client_id: str = os.getenv("GOOGLE_HEALTH_CLIENT_ID", "")

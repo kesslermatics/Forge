@@ -215,7 +215,8 @@ def nutrition_in_range(db: Session, user: User, args: dict) -> dict[str, Any]:
     days = fetched["days"]
     if not any(item["goals"]["calories"] > 0 for item in days):
         notes.append("Es sind keine Tagesziele hinterlegt, daher gibt es keine Zielerreichung (Dashboard, Kachel Ernährung heute).")
-    logged = [item for item in days if item["logged"]]
+    # Averages use fully tracked days only; lighter days would read as eating far below the goal.
+    logged = [item for item in days if item["complete"]]
 
     def averages(rows: list[dict]) -> dict[str, Any]:
         calories = mean(r["calories"] for r in rows)
@@ -242,7 +243,11 @@ def nutrition_in_range(db: Session, user: User, args: dict) -> dict[str, Any]:
         "source": "forge",
         "range": range_info(window),
         "granularity": granularity,
-        "summary": {"days_in_range": window["days"], **averages(logged)},
+        "summary": {
+            "days_in_range": window["days"],
+            "incomplete_days": sum(1 for item in days if item["logged"] and not item["complete"]),
+            **averages(logged),
+        },
     }
 
     if granularity == "day":
@@ -250,6 +255,7 @@ def nutrition_in_range(db: Session, user: User, args: dict) -> dict[str, Any]:
             {
                 "date": item["date"],
                 "logged": item["logged"],
+                "complete": item["complete"],
                 "totals": {k: item[k] for k in ("calories", "protein", "carbs", "fat")},
                 "goals": item["goals"],
                 **({"day_note": item["day_note"]} if item.get("day_note") else {}),
@@ -265,7 +271,7 @@ def nutrition_in_range(db: Session, user: User, args: dict) -> dict[str, Any]:
         for key in sorted(buckets):
             first, last = bucket_bounds(key, granularity, window["start"], window["end"])
             rows = buckets[key]
-            logged_rows = [r for r in rows if r["logged"]]
+            logged_rows = [r for r in rows if r["complete"]]
             periods.append({
                 "period_start": first.isoformat(),
                 "period_end": last.isoformat(),

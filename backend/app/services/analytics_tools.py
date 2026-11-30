@@ -19,8 +19,9 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import GoogleHealthConnection, ProfileGoal, User
-from app.services import profile_goals
+from app.services import energy_balance
 from app.services.ai_service import _canonical_forge_muscle
+from app.services.energy_balance import KCAL_PER_KG, linreg as _linreg
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.google_health_service import (
     GOOGLE_HEALTH_READ_ACTIVITY_SCOPE,
@@ -29,10 +30,9 @@ from app.services.google_health_service import (
     fetch_sleep,
     fetch_steps,
 )
-from app.services.nutrition_native import nutrition_range
+from app.services.nutrition_native import COMPLETE_DAY_MIN_KCAL, berlin_today, nutrition_range
 from app.services.range_tools import enforce_budget, mean, parse_iso_date, range_info, resolve_range
 
-KCAL_PER_KG = 7700.0
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 # Weekly hard-set landmarks (Israetel / Renaissance Periodization), used as a general guideline.
@@ -83,21 +83,6 @@ def _loaded_working_sets(exercise: dict) -> list[dict]:
         if _is_working(item) and isinstance(item.get("weight_kg"), (int, float)) and item["weight_kg"] > 0
         and isinstance(item.get("reps"), int) and item["reps"] > 0
     ]
-
-
-def _linreg(xs: list[float], ys: list[float]) -> dict[str, float] | None:
-    n = len(xs)
-    if n < 3:
-        return None
-    mx, my = sum(xs) / n, sum(ys) / n
-    sxx = sum((x - mx) ** 2 for x in xs)
-    if sxx == 0:
-        return None
-    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
-    intercept = my - slope * mx
-    residual = sum((y - (intercept + slope * x)) ** 2 for x, y in zip(xs, ys))
-    stderr = math.sqrt(residual / (n - 2) / sxx) if n > 2 else 0.0
-    return {"slope": slope, "intercept": intercept, "stderr": stderr, "n": n}
 
 
 def _pearson(xs: list[float], ys: list[float]) -> dict[str, Any] | None:
@@ -480,105 +465,72 @@ async def strength_progression(db: Session, user: User, args: dict) -> dict[str,
     return enforce_budget(payload, ["exercises"])
 
 
-# ── Weight trend shared by metabolic and projection tools ────────────────────────
-
-def _weight_trend(db: Session, user: User, start: date, end: date) -> dict[str, Any] | None:
-    entries = profile_goals.daily_weights(db, user.id, start, end)
-    if len(entries) < 4 or (entries[-1].date - entries[0].date).days < 10:
-        return None
-    xs = [float((e.date - start).days) for e in entries]
-    ys = [float(e.weight_kg) for e in entries]
-    fit = _linreg(xs, ys)
-    if fit is None:
-        return None
-    first_x, last_x = xs[0], xs[-1]
-    return {
-        "entries": len(entries),
-        "span_days": int(last_x - first_x),
-        "slope_per_day": fit["slope"],
-        "slope_stderr_per_day": fit["stderr"],
-        "start_trend_kg": fit["intercept"] + fit["slope"] * first_x,
-        "end_trend_kg": fit["intercept"] + fit["slope"] * last_x,
-        "latest_entry_kg": ys[-1],
-    }
-
-
 # ── 3. Metabolic trend (TDEE) ────────────────────────────────────────────────────
+
+_HISTORY_WEEKS = 12
+
 
 async def metabolic_trend(db: Session, user: User, args: dict) -> dict[str, Any]:
     raw = args.get("windows")
     windows = sorted({_bounded(w, 0, 7, 120) for w in raw if isinstance(w, (int, float)) and not isinstance(w, bool)}) if isinstance(raw, list) else []
-    windows = [w for w in windows if w] or [30, 60, 90]
+    windows = [w for w in windows if w] or [28, 56, 84]
     longest = windows[-1]
 
-    end = date.today()
-    start = end - timedelta(days=longest - 1)
-    fetched = _load_nutrition(db, user, start, end)
-    days = fetched["days"]
+    today = berlin_today()
+    history_days = energy_balance.DEFAULT_WINDOW_DAYS + 7 * (_HISTORY_WEEKS - 1)
+    days = energy_balance.load_days(db, user.id, today - timedelta(days=max(longest, history_days)), today)
+    series = energy_balance.weekly_estimates(days, today, _HISTORY_WEEKS)
+    latest = series[-1]
 
-    def estimate(window_start: date, window_end: date) -> dict[str, Any]:
-        length = (window_end - window_start).days + 1
-        logged = [d for d in days if d["logged"] and window_start <= date.fromisoformat(d["date"]) <= window_end]
-        coverage = len(logged) / length
-        result: dict[str, Any] = {
-            "window_days": length,
-            "logged_days": len(logged),
-            "coverage_pct": round(coverage * 100),
-            "avg_intake_kcal": mean((d["calories"] for d in logged), 0),
-        }
-        trend = _weight_trend(db, user, window_start, window_end)
-        if trend is None or not logged:
-            result["tdee_kcal"] = None
-            result["reason"] = "Not enough weight entries (need 4+ spanning 10+ days) or no logged nutrition in this window."
-            return result
-        tdee = result["avg_intake_kcal"] - trend["slope_per_day"] * KCAL_PER_KG
-        result.update({
-            "weight_entries": trend["entries"],
-            "weight_trend_start_kg": round(trend["start_trend_kg"], 1),
-            "weight_trend_end_kg": round(trend["end_trend_kg"], 1),
-            "rate_kg_per_week": round(trend["slope_per_day"] * 7, 2),
-            "tdee_kcal": round(tdee),
-            "tdee_uncertainty_kcal": round(trend["slope_stderr_per_day"] * KCAL_PER_KG),
-        })
-        result["confidence"] = (
-            "high" if coverage >= 0.8 and trend["entries"] >= 8 and trend["span_days"] >= 0.7 * length
-            else "medium" if coverage >= 0.6 and trend["entries"] >= 5
-            else "low"
-        )
-        return result
-
-    window_results = [estimate(end - timedelta(days=w - 1), end) for w in windows]
+    current: dict[str, Any] = {
+        "tdee_kcal": latest["smoothed_tdee_kcal"],
+        "uncertainty_kcal": latest["smoothed_uncertainty_kcal"],
+        "confidence": latest["smoothed_confidence"],
+        "latest_28d_estimate_kcal": latest["tdee_kcal"],
+        "latest_28d_uncertainty_kcal": latest["uncertainty_kcal"],
+        "avg_intake_kcal_28d": latest["avg_intake_kcal"],
+        "rate_kg_per_week": latest.get("rate_kg_per_week"),
+        "incomplete_days_28d": latest["incomplete_days"],
+    }
+    if latest.get("reason"):
+        current["reason"] = latest["reason"]
     payload: dict[str, Any] = {
         "available": True,
-        "as_of": end.isoformat(),
-        "windows": window_results,
-        "assumptions": f"TDEE = average logged intake - weight-trend slope x {int(KCAL_PER_KG)} kcal/kg. Weight entries are sparse and include water fluctuation, so treat values as estimates.",
+        "as_of": today.isoformat(),
+        "current": current,
+        "windows": [energy_balance.estimate(days, today, window) for window in windows],
+        "weekly_history": [
+            {key: item.get(key) for key in ("end", "avg_intake_kcal", "rate_kg_per_week", "tdee_kcal", "smoothed_tdee_kcal", "smoothed_confidence")}
+            for item in series
+        ],
+        "assumptions": (
+            f"TDEE = mean intake on fully tracked days (>= {COMPLETE_DAY_MIN_KCAL:.0f} kcal; lighter days are left out, not counted) "
+            f"minus the morning-weight trend x {int(KCAL_PER_KG)} kcal/kg. The weigh-in of day D is paired with intake up to D-1, so "
+            "today's intake is never used. 'current.tdee_kcal' blends the weekly 28-day estimates so it moves smoothly and is "
+            "the value to act on; a single 28-day window is much noisier. Uncertainties are 1 SD and include slow water swings."
+        ),
     }
 
-    if longest >= 58:
-        recent_start = end - timedelta(days=29)
-        earlier_end = recent_start - timedelta(days=1)
-        earlier_start = end - timedelta(days=longest - 1)
-        recent, earlier = estimate(recent_start, end), estimate(earlier_start, earlier_end)
-        if recent.get("tdee_kcal") and earlier.get("tdee_kcal"):
+    if longest >= 56:
+        recent = energy_balance.estimate(days, today, 28)
+        earlier = energy_balance.estimate(days, today - timedelta(days=28), longest - 28)
+        if recent["tdee_kcal"] is not None and earlier["tdee_kcal"] is not None:
             change = recent["tdee_kcal"] - earlier["tdee_kcal"]
             weight_change = recent["weight_trend_end_kg"] - earlier["weight_trend_start_kg"]
             expected = 22 * weight_change  # ~22 kcal/day of expenditure per kg of body mass
             adaptation = change - expected
             payload["adaptation"] = {
-                "recent_30d_tdee_kcal": recent["tdee_kcal"],
+                "recent_28d_tdee_kcal": recent["tdee_kcal"],
                 "earlier_tdee_kcal": earlier["tdee_kcal"],
                 "earlier_period_days": earlier["window_days"],
                 "tdee_change_kcal": change,
                 "explained_by_weight_change_kcal": round(expected),
                 "unexplained_change_kcal": round(adaptation),
-                "possible_metabolic_adaptation": adaptation <= -100 and recent.get("confidence") != "low" and earlier.get("confidence") != "low",
+                "possible_metabolic_adaptation": adaptation <= -100 and recent["confidence"] != "low" and earlier["confidence"] != "low",
                 "caveat": "A drop can also come from under-logged intake, fewer steps or measurement noise.",
             }
         else:
-            payload["adaptation"] = {"available": False, "reason": "Needs usable TDEE estimates for both the last 30 days and the period before."}
-    if fetched["failed_days"]:
-        payload["failed_days"] = fetched["failed_days"]
+            payload["adaptation"] = {"available": False, "reason": "Needs usable TDEE estimates for both the last 28 days and the period before."}
     return payload
 
 
@@ -588,9 +540,11 @@ async def macro_adherence(db: Session, user: User, args: dict) -> dict[str, Any]
     window = resolve_range(args, default_days=30, max_days=120)
     tolerance = float(_bounded(args.get("tolerance_pct"), 5, 1, 30))
     fetched = _load_nutrition(db, user, window["start"], window["end"])
-    logged = [d for d in fetched["days"] if d["logged"]]
+    logged = [d for d in fetched["days"] if d["complete"]]
+    incomplete = sum(1 for d in fetched["days"] if d["logged"] and not d["complete"])
     if not logged:
-        return {"available": True, "range": range_info(window), "logging": {"logged_days": 0}, "notes": ["No logged nutrition in this range."]}
+        return {"available": True, "range": range_info(window), "logging": {"logged_days": 0, "incomplete_days": incomplete},
+                "notes": ["No fully tracked days in this range."]}
     if not any(d["goals"]["calories"] > 0 for d in logged):
         return {"available": False, "reason": "Es sind noch keine Kalorien- und Makroziele hinterlegt (Dashboard, Kachel Ernährung heute)."}
 
@@ -639,6 +593,7 @@ async def macro_adherence(db: Session, user: User, args: dict) -> dict[str, Any]
         "logging": {
             "days_in_range": window["days"],
             "logged_days": len(logged),
+            "incomplete_days": incomplete,
             "coverage_pct": round(len(logged) / window["days"] * 100),
         },
         "adherence": {
@@ -667,7 +622,8 @@ async def macro_adherence(db: Session, user: User, args: dict) -> dict[str, Any]
             "fat_pct": round(kcal_fat / macro_total * 100),
         },
         "insights": insights,
-        "definitions": "score = share of logged days with calories inside the corridor AND protein at least goal minus tolerance. Only logged days count.",
+        "definitions": f"score = share of logged days with calories inside the corridor AND protein at least goal minus tolerance. "
+                       f"Only fully tracked days (>= {COMPLETE_DAY_MIN_KCAL:.0f} kcal) count; lighter days are reported as incomplete_days.",
     }
     if fetched["failed_days"]:
         payload["failed_days"] = fetched["failed_days"]
@@ -818,9 +774,11 @@ async def goal_projection(db: Session, user: User, args: dict) -> dict[str, Any]
     if isinstance(target, bool) or not isinstance(target, (int, float)) or not 30 <= float(target) <= 300:
         return {"available": False, "reason": "Kein Zielgewicht: target_weight_kg (30-300) angeben oder im Profil ein Zielgewicht hinterlegen."}
     target = float(target)
-    today = date.today()
+    today = berlin_today()
 
-    trend = _weight_trend(db, user, today - timedelta(days=27), today) or _weight_trend(db, user, today - timedelta(days=55), today)
+    history_days = energy_balance.DEFAULT_WINDOW_DAYS + 7 * (_HISTORY_WEEKS - 1)
+    days = energy_balance.load_days(db, user.id, today - timedelta(days=history_days), today)
+    trend = energy_balance.weight_trend(days, today - timedelta(days=28), today) or energy_balance.weight_trend(days, today - timedelta(days=56), today)
     if trend is None:
         return {"available": False, "reason": "Not enough weight data (need 4+ entries spanning 10+ days within the last 8 weeks)."}
 
@@ -834,10 +792,10 @@ async def goal_projection(db: Session, user: User, args: dict) -> dict[str, Any]
         "available": True,
         "as_of": today.isoformat(),
         "current_trend_weight_kg": round(current, 1),
-        "latest_entry_kg": round(trend["latest_entry_kg"], 1),
+        "latest_entry_kg": round(trend["latest_weight_kg"], 1),
         "target_weight_kg": target,
         "distance_kg": round(target - current, 1),
-        "current_trend": {"rate_kg_per_week": round(rate, 2), "weight_entries": trend["entries"], "span_days": trend["span_days"]},
+        "current_trend": {"rate_kg_per_week": round(rate, 2), "weight_entries": trend["weigh_ins"], "span_days": trend["span_days"]},
         "baseline": _corridor(current, target, rate, stderr, today),
     }
     if from_profile:
@@ -854,7 +812,7 @@ async def goal_projection(db: Session, user: User, args: dict) -> dict[str, Any]
     warnings = []
     if abs(rate) > 0.01 * current:
         warnings.append("Current rate exceeds 1% of body weight per week; it is unlikely to stay that fast.")
-    if trend["entries"] < 8:
+    if trend["weigh_ins"] < 8:
         warnings.append("Few weight entries; the corridor is wide and uncertain.")
 
     scenarios = args.get("scenarios")
@@ -886,14 +844,15 @@ async def goal_projection(db: Session, user: User, args: dict) -> dict[str, Any]
         results.append(entry)
     payload["scenarios"] = results
 
-    fetched = _load_nutrition(db, user, today - timedelta(days=27), today)
-    logged = [d for d in fetched["days"] if d["logged"]]
-    intake = mean(d["calories"] for d in logged)
-    if intake is not None and len(logged) >= 14:
+    # Same smoothed expenditure as get_metabolic_trend_analysis, so the Coach never sees two numbers.
+    energy = energy_balance.weekly_estimates(days, today, _HISTORY_WEEKS)[-1]
+    if energy["smoothed_tdee_kcal"] is not None:
         payload["energy_context"] = {
-            "avg_intake_kcal_28d": round(intake),
-            "estimated_tdee_kcal": round(intake - trend["slope_per_day"] * KCAL_PER_KG),
-            "logged_days": len(logged),
+            "avg_intake_kcal_28d": energy["avg_intake_kcal"],
+            "estimated_tdee_kcal": energy["smoothed_tdee_kcal"],
+            "uncertainty_kcal": energy["smoothed_uncertainty_kcal"],
+            "confidence": energy["smoothed_confidence"],
+            "fully_tracked_days_28d": energy["complete_days"],
         }
     payload["assumptions"] = (
         f"Linear projection from the weight-trend slope; {int(KCAL_PER_KG)} kcal per kg; steps burn about {kcal_per_step:.3f} kcal each at your weight. "
@@ -945,7 +904,9 @@ ANALYTICS_DECLARATIONS = [
     ),
     _declaration(
         "get_metabolic_trend_analysis",
-        "Estimates real TDEE from logged intake and the weight trend over 30/60/90 day windows (custom `windows` possible, 7-120 days), with confidence and a metabolic-adaptation check. Intake comes from Forge's own food tracking.",
+        "Estimates real TDEE from tracked intake and the morning-weight trend: a smoothed current value with uncertainty, 28/56/84 day windows "
+        "(custom `windows` possible, 7-120 days), the weekly history of the last 12 weeks and a metabolic-adaptation check. "
+        "Days under 1000 kcal count as incompletely tracked and are left out. Intake comes from Forge's own food tracking.",
         {"windows": {"type": "array", "items": {"type": "integer", "minimum": 7, "maximum": 120}, "maxItems": 4}},
     ),
     _declaration(

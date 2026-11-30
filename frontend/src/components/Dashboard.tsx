@@ -19,6 +19,7 @@ import WeightEntryCard from './WeightEntryCard';
 import WeightJourney from './WeightJourney';
 import DayNoteCard from './DayNoteCard';
 import { MacroPills } from './track/shared';
+import { useWeeklyRecap } from './recap/useWeeklyRecap';
 
 const SAND = '#e8c58a';
 const CARD_BORDER = 'rgba(232,197,138,0.11)';
@@ -92,9 +93,15 @@ export default function Dashboard() {
         loadWeights();
     }, [loadWeights]);
 
-    useEffect(() => {
+    const loadTrackDay = useCallback(() => {
         getTrackDay(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()))
             .then(setTrackDay).catch(() => setTrackFailed(true));
+    }, []);
+    // A goal accepted in the weekly recap changes today's targets.
+    const recap = useWeeklyRecap(loadTrackDay);
+
+    useEffect(() => {
+        loadTrackDay();
         getConsistency().then(setConsistency).catch(() => { });
         refreshForgeDashboard();
 
@@ -118,7 +125,7 @@ export default function Dashboard() {
             window.removeEventListener('focus', refreshOnReturn);
             document.removeEventListener('visibilitychange', refreshOnVisible);
         };
-    }, [refreshForgeDashboard]);
+    }, [refreshForgeDashboard, loadTrackDay]);
 
     const hour = new Date().getHours();
     const greeting = hour < 11 ? 'Guten Morgen' : hour < 17 ? 'Servus' : 'Guten Abend';
@@ -189,8 +196,12 @@ export default function Dashboard() {
                     </h1>
                 </div>
                 {consistency && <ConsistencyDots data={consistency} />}
+                {recap.headerButton}
                 <button type="button" onClick={() => navigate('/settings')} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(232,197,138,0.10)', border: '1px solid rgba(232,197,138,0.18)' }} aria-label="Profil und Einstellungen öffnen"><UserRound size={19} /></button>
             </header>
+
+            {recap.card}
+            {recap.overlays}
 
             {activeForgeSession ? (() => {
                 const completedSets = activeForgeSession.exercises.flatMap((exercise) => exercise.sets).filter((set) => set.completed).length;

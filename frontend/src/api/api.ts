@@ -1,3 +1,5 @@
+import type { WeeklyRecap } from '../components/recap/types';
+
 /**
  * API utility for communicating with the FastAPI backend.
  */
@@ -1276,4 +1278,35 @@ export const saveDayNote = (date: string, text: string, keepalive = false) =>
     method: 'PUT',
     body: JSON.stringify({ date, text }),
     keepalive,
+  });
+
+/* ── Weekly recaps ──────────────────────────────────────── */
+
+export type RecapDecision = 'accepted' | 'kept';
+
+export interface StoredRecap {
+  id: string;
+  week_start: string;
+  seen: boolean;
+  /** Decisions already made on the recap's proposals, by proposal id. */
+  decisions: Record<string, RecapDecision>;
+  recap: WeeklyRecap;
+}
+
+export interface RecapSummary {
+  id: string;
+  week_start: string;
+  week_number: number | null;
+  headline: string | null;
+  seen: boolean;
+}
+
+export const getLatestRecap = () => apiRequest<StoredRecap | null>('/api/recaps/latest', { cache: 'no-store' });
+export const listRecaps = () => apiRequest<RecapSummary[]>('/api/recaps', { cache: 'no-store' });
+export const getRecap = (id: string) => apiRequest<StoredRecap>(`/api/recaps/${encodeURIComponent(id)}`);
+export const markRecapSeen = (id: string) => apiRequest<StoredRecap>(`/api/recaps/${encodeURIComponent(id)}/seen`, { method: 'POST' });
+export const decideRecapProposal = (id: string, proposalId: string, accepted: boolean) =>
+  apiRequest<StoredRecap>(`/api/recaps/${encodeURIComponent(id)}/proposals/${encodeURIComponent(proposalId)}`, {
+    method: 'POST',
+    body: JSON.stringify({ accepted }),
   });

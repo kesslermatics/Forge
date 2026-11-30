@@ -16,6 +16,7 @@ import ForgeSessionPage from './components/ForgeSessionPage';
 import ForgeExerciseHistoryPage from './components/ForgeExerciseHistoryPage';
 import ForgeProgressPhotosPage from './components/ForgeProgressPhotosPage';
 import PreviewShowcase from './preview/PreviewShowcase';
+import RecapPreview from './preview/RecapPreview';
 import TrackDayPage from './components/track/TrackDayPage';
 import TrackSlotPage from './components/track/TrackSlotPage';
 import FoodDetailPage from './components/track/FoodDetailPage';
@@ -29,6 +30,7 @@ function App() {
     <Route path="/login" element={<GuestOnly><LoginForm /></GuestOnly>} />
     <Route path="/register" element={<GuestOnly><RegisterForm /></GuestOnly>} />
     <Route path="/preview" element={<PreviewShowcase />} />
+    <Route path="/preview/recap" element={<RecapPreview />} />
     <Route element={<AppLayout />}>
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/chat" element={<ChatPage />} />

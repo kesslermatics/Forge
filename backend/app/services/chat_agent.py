@@ -27,7 +27,7 @@ from app.services.analytics_tools import ANALYTICS_DECLARATIONS, ANALYTICS_STATU
 from app.services.coach_range_tools import exercise_history_in_range, nutrition_in_range, workouts_in_range
 from app.services.forge_session_adapter import completed_forge_workouts, forge_training_plan_context
 from app.services.nutrition_native import berlin_today, day_summary, goal_for_day, goals_native, load_goals
-from app.services import day_notes, profile_goals
+from app.services import day_notes, profile_goals, weekly_recap
 from app.services.google_health_service import (
     fetch_steps as google_fetch_steps,
     fetch_sleep as google_fetch_sleep,
@@ -57,6 +57,7 @@ TOOL_STATUS_TEXT = {
     "get_steps": "Ich prüfe deine Schritte und Aktivität.",
     "get_sleep": "Ich schaue mir deine Schlafdaten an.",
     "get_weight_history": "Ich schaue mir deinen Gewichtsverlauf an.",
+    "get_weekly_recaps": "Ich lese deine Wochenrückblicke.",
 }
 
 # OpenAI tool declarations (JSON Schema format)
@@ -220,7 +221,18 @@ TOOL_DECLARATIONS = [
 ]
 
 
-TOOL_DECLARATIONS = TOOL_DECLARATIONS + ANALYTICS_DECLARATIONS
+TOOL_DECLARATIONS = TOOL_DECLARATIONS + ANALYTICS_DECLARATIONS + [{
+    "type": "function",
+    "function": {
+        "name": "get_weekly_recaps",
+        "description": (
+            "The last weekly recaps (Monday to Sunday) with headline, key numbers, the coach's insights, focus points, "
+            "proposed goal changes and whether the user accepted or kept them, plus the long-term coach dossier "
+            "(patterns and preferences learned over the weeks). Use it for questions about past weeks or earlier advice."
+        ),
+        "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 26}}, "required": []},
+    },
+}]
 TOOL_STATUS_TEXT.update(ANALYTICS_STATUS_TEXT)
 
 
@@ -298,6 +310,9 @@ async def execute_coach_tool(name: str, args: dict, user: User, db: Session) -> 
 
     if name == "get_goals":
         return profile_goals.get_goals(db, user)
+
+    if name == "get_weekly_recaps":
+        return weekly_recap.coach_tool_recaps(db, user, args)
 
     if name == "get_training_plan":
         return {"plans": forge_training_plan_context(db, user.id) or []}
