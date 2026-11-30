@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { registerUser } from '../api/api';
-import { UserPlus, Eye, EyeOff, Globe } from 'lucide-react';
-import type { Lang } from '../i18n';
-import { LanguageContext, useLanguage } from '../i18n';
-import ForgeIcon from './ForgeIcon';
+import { Eye, EyeOff } from 'lucide-react';
+import { useLanguage } from '../i18n';
+import AuthShell from './auth/AuthShell';
+import HammerButton from './auth/HammerButton';
 
-const SAND = '#e8c58a';
+const EMBER = '#ffb35c';
+const LABEL = 'rgba(242,236,226,0.6)';
+const BLOW_MS = 650;
 
 function RegisterFormInner() {
     const navigate = useNavigate();
@@ -18,107 +20,70 @@ function RegisterFormInner() {
     const [showPw, setShowPw] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [strikes, setStrikes] = useState(0);
+    const [won, setWon] = useState(false);
+    const [shakes, setShakes] = useState(0);
+
+    const fail = (message: string) => { setError(message); setShakes((value) => value + 1); };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault(); setError('');
-        if (password !== confirm) { setError(t('register.passwordMismatch')); return; }
-        if (password.length < 8) { setError(t('register.passwordTooShort')); return; }
+        setStrikes((value) => value + 1);
+        if (password !== confirm) { fail(t('register.passwordMismatch')); return; }
+        if (password.length < 8) { fail(t('register.passwordTooShort')); return; }
         setLoading(true);
-        try { await registerUser(username, password); navigate('/login', { state: { registered: true } }); }
-        catch (err: any) { setError(err.message); }
-        finally { setLoading(false); }
+        try {
+            await registerUser(username, password);
+            setLoading(false); setWon(true);
+            try { navigator.vibrate?.([20, 40, 30]); } catch { /* unsupported */ }
+            window.setTimeout(() => navigate('/login', { state: { registered: true } }), BLOW_MS);
+        } catch (err: unknown) {
+            setLoading(false);
+            fail(err instanceof Error ? err.message : 'Registrierung fehlgeschlagen.');
+        }
     };
 
     return (
-        <div className="w-full max-w-sm">
-            <div className="text-center mb-10 forge-anim">
-                <ForgeIcon size="lg" />
-                <h1 className="text-[26px] font-bold tracking-tight mt-4" style={{ color: SAND }}>Forge</h1>
-                <p className="text-[13px] mt-1.5" style={{ color: 'rgba(242,236,226,0.45)' }}>
-                    {t('register.subtitle')}
-                </p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+            {error && <div className="rounded-xl px-4 py-2.5 text-[12.5px]" style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.3)', color: '#fca5a5' }}>{error}</div>}
+
+            <div>
+                <label className="mb-1.5 block text-[12px]" style={{ color: LABEL }}>{t('register.username')}</label>
+                <input type="text" className="input-forge" autoComplete="username"
+                    placeholder={t('register.usernamePlaceholder')}
+                    value={username} onChange={e => setUsername(e.target.value)} required minLength={3} maxLength={50} />
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 forge-anim forge-d1">
-                {error && (
-                    <div className="rounded-xl px-4 py-2.5 text-[12px]"
-                        style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.3)', color: '#f87171' }}>
-                        {error}
-                    </div>
-                )}
-
-                <div>
-                    <label className="block text-[12px] mb-1.5" style={{ color: 'rgba(242,236,226,0.55)' }}>
-                        {t('register.username')}
-                    </label>
-                    <input type="text" className="input-forge"
-                        placeholder={t('register.usernamePlaceholder')}
-                        value={username} onChange={e => setUsername(e.target.value)}
-                        required minLength={3} maxLength={50} />
+            <div>
+                <label className="mb-1.5 block text-[12px]" style={{ color: LABEL }}>{t('register.password')}</label>
+                <div className="relative">
+                    <input type={showPw ? 'text' : 'password'} className="input-forge pr-11" autoComplete="new-password"
+                        placeholder={t('register.passwordPlaceholder')}
+                        value={password} onChange={e => setPassword(e.target.value)} required minLength={8} />
+                    <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? 'Passwort verbergen' : 'Passwort zeigen'}
+                        className="tap absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center" style={{ color: 'rgba(242,236,226,0.45)' }}>
+                        {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
                 </div>
+            </div>
 
-                <div>
-                    <label className="block text-[12px] mb-1.5" style={{ color: 'rgba(242,236,226,0.55)' }}>
-                        {t('register.password')}
-                    </label>
-                    <div className="relative">
-                        <input type={showPw ? 'text' : 'password'} className="input-forge pr-11"
-                            placeholder={t('register.passwordPlaceholder')}
-                            value={password} onChange={e => setPassword(e.target.value)}
-                            required minLength={8} />
-                        <button type="button" onClick={() => setShowPw(s => !s)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
-                            style={{ color: 'rgba(242,236,226,0.4)' }}
-                            onMouseEnter={e => (e.currentTarget.style.color = SAND)}
-                            onMouseLeave={e => (e.currentTarget.style.color = 'rgba(242,236,226,0.4)')}>
-                            {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
-                        </button>
-                    </div>
-                </div>
+            <div>
+                <label className="mb-1.5 block text-[12px]" style={{ color: LABEL }}>{t('register.confirm')}</label>
+                <input type="password" className="input-forge" autoComplete="new-password"
+                    placeholder={t('register.confirmPlaceholder')}
+                    value={confirm} onChange={e => setConfirm(e.target.value)} required />
+            </div>
 
-                <div>
-                    <label className="block text-[12px] mb-1.5" style={{ color: 'rgba(242,236,226,0.55)' }}>
-                        {t('register.confirm')}
-                    </label>
-                    <input type="password" className="input-forge"
-                        placeholder={t('register.confirmPlaceholder')}
-                        value={confirm} onChange={e => setConfirm(e.target.value)} required />
-                </div>
+            <HammerButton label={t('register.submit')} busyLabel={t('register.submitting')} busy={loading} strikes={strikes} won={won} shakes={shakes} />
 
-                <button type="submit" disabled={loading}
-                    className="btn-forge w-full flex items-center justify-center gap-2 mt-2">
-                    <UserPlus size={17} />
-                    {loading ? t('register.submitting') : t('register.submit')}
-                </button>
-
-                <p className="text-center text-[13px]" style={{ color: 'rgba(242,236,226,0.45)' }}>
-                    {t('register.hasAccount')}{' '}
-                    <Link to="/login" className="font-medium underline underline-offset-2" style={{ color: SAND }}>
-                        {t('register.signIn')}
-                    </Link>
-                </p>
-            </form>
-        </div>
+            <p className="pt-1 text-center text-[13px]" style={{ color: 'rgba(242,236,226,0.5)' }}>
+                {t('register.hasAccount')}{' '}
+                <Link to="/login" className="font-semibold" style={{ color: EMBER }}>{t('register.signIn')}</Link>
+            </p>
+        </form>
     );
 }
 
 export default function RegisterForm() {
-    const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('lang') as Lang) || 'de');
-    const toggle = () => { const n = lang === 'de' ? 'en' : 'de'; setLang(n); localStorage.setItem('lang', n); };
-
-    return (
-        <LanguageContext.Provider value={lang}>
-            <div className="min-h-dvh flex items-center justify-center px-5 py-10 relative"
-                style={{ background: '#16130f' }}>
-                <button onClick={toggle}
-                    className="tap absolute top-4 right-4 flex items-center gap-1.5 text-[11px] cursor-pointer rounded-xl px-3 py-1.5"
-                    style={{ background: 'rgba(255,247,235,0.06)', border: '1px solid rgba(232,197,138,0.15)', color: 'rgba(242,236,226,0.45)' }}>
-                    <Globe size={13} />
-                    {lang === 'de' ? 'EN' : 'DE'}
-                </button>
-                <RegisterFormInner />
-            </div>
-        </LanguageContext.Provider>
-    );
+    return <AuthShell subtitle={(lang) => (lang === 'de' ? 'Erstelle dein Konto und leg los' : 'Create your account and get going')}><RegisterFormInner /></AuthShell>;
 }
-

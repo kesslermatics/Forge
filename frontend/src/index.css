@@ -484,6 +484,32 @@ button:focus { outline: none; }
   .track-check-pop { display: inline; }
 }
 
+/* Login and registration: inputs glow ember on focus, the submit button carries a hammer. */
+.auth-page .input-forge { background: rgba(255,247,235,0.035); border-color: rgba(255,154,60,0.18); }
+.auth-page .input-forge:focus { border-color: rgba(255,154,60,0.6); box-shadow: 0 0 0 3px rgba(255,122,26,0.15); }
+.auth-hammer { transform-origin: 22% 78%; transform: rotate(-14deg); transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.auth-button:hover:not(:disabled) .auth-hammer { transform: rotate(-40deg); }
+@keyframes auth-hammer-strike {
+  0% { transform: rotate(-48deg); }
+  45% { transform: rotate(16deg); }
+  60% { transform: rotate(6deg); }
+  100% { transform: rotate(-14deg); }
+}
+@keyframes auth-hammer-tap {
+  0%, 100% { transform: rotate(-38deg); }
+  40% { transform: rotate(12deg); }
+  55% { transform: rotate(4deg); }
+}
+@keyframes auth-jolt { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(2px) scale(0.985); } }
+@keyframes auth-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+.auth-hammer-strike { animation: auth-hammer-strike 0.42s cubic-bezier(0.5, 0, 0.3, 1) both; }
+.auth-hammer-tap { animation: auth-hammer-tap 0.62s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+.auth-busy { animation: auth-jolt 0.62s ease-in-out infinite; animation-delay: 0.2s; }
+.auth-shake { animation: auth-shake 0.45s ease-in-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-hammer-strike, .auth-hammer-tap, .auth-busy, .auth-shake { animation: none; }
+}
+
 /* ── App feel (installed PWA) ───────────────────────── */
 html { -webkit-tap-highlight-color: transparent; }
 /* No rubber-band / pull-to-refresh: the app scrolls like a native screen. */

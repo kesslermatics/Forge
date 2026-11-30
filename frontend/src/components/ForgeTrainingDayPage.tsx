@@ -421,7 +421,7 @@ export default function ForgeTrainingDayPage() {
           <p className="flex-1 text-[12.5px] leading-relaxed" style={{ color: TEXT }}>{aiResult.summary}</p>
           <button type="button" onClick={() => { setDraft(aiResult.previous); setAiResult(null); }} className="tap flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px]" style={{ color: SAND }}><RotateCcw size={13} />Zurück</button>
         </div>}
-        <textarea value={aiText} onChange={(event) => setAiText(event.target.value)} disabled={aiBusy} rows={2} maxLength={2000} className="input-forge mt-3 w-full resize-none text-[14px]" placeholder="z. B. Ersetz Bankdrücken durch die Brustpresse und mach den Tag 40 Minuten kurz" />
+        <textarea value={aiText} onChange={(event) => setAiText(event.target.value)} disabled={aiBusy} rows={2} maxLength={2000} className="input-forge mt-3 w-full resize-none text-[14px]" placeholder="z. B. Ersetz Bankdrücken durch die Brustpresse" />
         <button type="button" onClick={() => void reworkWithAi()} disabled={aiBusy || aiText.trim().length < 3} className="tap mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[13.5px] font-semibold disabled:opacity-40" style={{ color: HOT, background: 'rgba(255,154,60,0.1)', border: '1px solid rgba(255,154,60,0.35)' }}>{aiBusy ? <><Loader2 size={15} className="animate-spin" />KI baut um…</> : <><Sparkles size={15} />Umbauen</>}</button>
       </section>
     </>}

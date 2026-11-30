@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { loginUser } from '../api/api';
-import { LogIn, Eye, EyeOff, Globe } from 'lucide-react';
-import type { Lang } from '../i18n';
-import { LanguageContext, useLanguage } from '../i18n';
-import ForgeIcon from './ForgeIcon';
+import { Eye, EyeOff } from 'lucide-react';
+import { useLanguage } from '../i18n';
+import AuthShell from './auth/AuthShell';
+import HammerButton from './auth/HammerButton';
 
-const SAND = '#e8c58a';
+const EMBER = '#ffb35c';
+const LABEL = 'rgba(242,236,226,0.6)';
+/** Time for the success blow before the app opens. */
+const BLOW_MS = 650;
 
 function LoginFormInner() {
     const navigate = useNavigate();
     const location = useLocation();
-    const justRegistered = (location.state as any)?.registered;
+    const justRegistered = (location.state as { registered?: boolean } | null)?.registered;
     const { t } = useLanguage();
 
     const [username, setUsername] = useState('');
@@ -19,104 +22,71 @@ function LoginFormInner() {
     const [showPw, setShowPw] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [strikes, setStrikes] = useState(0);
+    const [won, setWon] = useState(false);
+    const [shakes, setShakes] = useState(0);
 
     const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault(); setError(''); setLoading(true);
-        try { await loginUser(username, password); navigate('/dashboard'); }
-        catch (err: any) { setError(err.message); }
-        finally { setLoading(false); }
+        e.preventDefault(); setError(''); setLoading(true); setStrikes((value) => value + 1);
+        try {
+            await loginUser(username, password);
+            setLoading(false); setWon(true);
+            try { navigator.vibrate?.([20, 40, 30]); } catch { /* unsupported */ }
+            window.setTimeout(() => navigate('/dashboard'), BLOW_MS);
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Anmeldung fehlgeschlagen.');
+            setShakes((value) => value + 1);
+            setLoading(false);
+        }
     };
 
     return (
-        <div className="w-full max-w-sm">
-            {/* Logo */}
-            <div className="text-center mb-10 forge-anim">
-                <ForgeIcon size="lg" />
-                <h1 className="text-[26px] font-bold tracking-tight mt-4" style={{ color: SAND }}>Forge</h1>
-                <p className="text-[13px] mt-1.5" style={{ color: 'rgba(242,236,226,0.45)' }}>
-                    {t('login.subtitle')}
-                </p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+            {justRegistered && <Notice type="success" text={t('login.justRegistered')} />}
+            {error && <Notice type="error" text={error} />}
+
+            <div>
+                <label className="mb-1.5 block text-[12px]" style={{ color: LABEL }}>{t('login.username')}</label>
+                <input type="text" className="input-forge" autoComplete="username"
+                    placeholder={t('login.usernamePlaceholder')}
+                    value={username} onChange={e => setUsername(e.target.value)} required />
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 forge-anim forge-d1">
-                {justRegistered && (
-                    <Notice type="success" text={t('login.justRegistered')} />
-                )}
-                {error && <Notice type="error" text={error} />}
-
-                <div>
-                    <label className="block text-[12px] mb-1.5" style={{ color: 'rgba(242,236,226,0.55)' }}>
-                        {t('login.username')}
-                    </label>
-                    <input type="text" className="input-forge"
-                        placeholder={t('login.usernamePlaceholder')}
-                        value={username} onChange={e => setUsername(e.target.value)} required />
+            <div>
+                <label className="mb-1.5 block text-[12px]" style={{ color: LABEL }}>{t('login.password')}</label>
+                <div className="relative">
+                    <input type={showPw ? 'text' : 'password'} className="input-forge pr-11" autoComplete="current-password"
+                        placeholder={t('login.passwordPlaceholder')}
+                        value={password} onChange={e => setPassword(e.target.value)} required />
+                    <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? 'Passwort verbergen' : 'Passwort zeigen'}
+                        className="tap absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center" style={{ color: 'rgba(242,236,226,0.45)' }}>
+                        {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
                 </div>
+            </div>
 
-                <div>
-                    <label className="block text-[12px] mb-1.5" style={{ color: 'rgba(242,236,226,0.55)' }}>
-                        {t('login.password')}
-                    </label>
-                    <div className="relative">
-                        <input type={showPw ? 'text' : 'password'} className="input-forge pr-11"
-                            placeholder={t('login.passwordPlaceholder')}
-                            value={password} onChange={e => setPassword(e.target.value)} required />
-                        <button type="button" onClick={() => setShowPw(s => !s)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
-                            style={{ color: 'rgba(242,236,226,0.4)' }}
-                            onMouseEnter={e => (e.currentTarget.style.color = SAND)}
-                            onMouseLeave={e => (e.currentTarget.style.color = 'rgba(242,236,226,0.4)')}>
-                            {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
-                        </button>
-                    </div>
-                </div>
+            <HammerButton label={t('login.submit')} busyLabel={t('login.submitting')} busy={loading} strikes={strikes} won={won} shakes={shakes} />
 
-                <button type="submit" disabled={loading}
-                    className="btn-forge w-full flex items-center justify-center gap-2 mt-2">
-                    <LogIn size={17} />
-                    {loading ? t('login.submitting') : t('login.submit')}
-                </button>
-
-                <p className="text-center text-[13px]" style={{ color: 'rgba(242,236,226,0.45)' }}>
-                    {t('login.noAccount')}{' '}
-                    <Link to="/register" className="font-medium underline underline-offset-2"
-                        style={{ color: SAND }}>
-                        {t('login.createOne')}
-                    </Link>
-                </p>
-            </form>
-        </div>
+            <p className="pt-1 text-center text-[13px]" style={{ color: 'rgba(242,236,226,0.5)' }}>
+                {t('login.noAccount')}{' '}
+                <Link to="/register" className="font-semibold" style={{ color: EMBER }}>{t('login.createOne')}</Link>
+            </p>
+        </form>
     );
 }
 
 export default function LoginForm() {
-    const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('lang') as Lang) || 'de');
-    const toggle = () => { const n = lang === 'de' ? 'en' : 'de'; setLang(n); localStorage.setItem('lang', n); };
-
-    return (
-        <LanguageContext.Provider value={lang}>
-            <div className="min-h-dvh flex items-center justify-center px-5 py-10 relative"
-                style={{ background: '#16130f' }}>
-                <button onClick={toggle}
-                    className="tap absolute top-4 right-4 flex items-center gap-1.5 text-[11px] cursor-pointer rounded-xl px-3 py-1.5"
-                    style={{ background: 'rgba(255,247,235,0.06)', border: '1px solid rgba(232,197,138,0.15)', color: 'rgba(242,236,226,0.45)' }}>
-                    <Globe size={13} />
-                    {lang === 'de' ? 'EN' : 'DE'}
-                </button>
-                <LoginFormInner />
-            </div>
-        </LanguageContext.Provider>
-    );
+    return <AuthShell subtitle={(lang) => (lang === 'de' ? 'Melde dich an und schmiede weiter' : 'Sign in and keep forging')}><LoginFormInner /></AuthShell>;
 }
 
 
 function Notice({ type, text }: { type: 'success' | 'error'; text: string }) {
     return (
-        <div className="rounded-xl px-4 py-2.5 text-[12px]"
+        <div className="rounded-xl px-4 py-2.5 text-[12.5px]"
             style={{
-                background: type === 'success' ? 'rgba(52,211,153,0.1)' : 'rgba(248,113,113,0.1)',
-                border: `1px solid ${type === 'success' ? 'rgba(52,211,153,0.3)' : 'rgba(248,113,113,0.3)'}`,
-                color: type === 'success' ? '#34d399' : '#f87171',
+                background: type === 'success' ? 'rgba(255,211,143,0.1)' : 'rgba(248,113,113,0.1)',
+                border: `1px solid ${type === 'success' ? 'rgba(255,211,143,0.35)' : 'rgba(248,113,113,0.3)'}`,
+                color: type === 'success' ? '#ffd38f' : '#fca5a5',
             }}>
             {text}
         </div>
