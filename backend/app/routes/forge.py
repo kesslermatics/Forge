@@ -87,7 +87,7 @@ from app.services.ai_service import (
     generate_forge_session_start_coaching,
 )
 from app.services.forge_session_agent import run_session_agent
-from app.services import day_notes, nutrition_native, profile_goals
+from app.services import day_notes, nutrition_native, profile_goals, session_story
 from app.services.google_health_service import export_completed_session
 
 router = APIRouter(prefix="/api/forge", tags=["Forge"])
@@ -3122,6 +3122,20 @@ async def complete_session(
         clear_applied_plan_id=applied_plan_id,
     )
     return _serialize_session(session)
+
+
+@router.get("/sessions/{session_id}/story")
+async def get_session_story(
+    session_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The story played after a workout: numbers from the session and its history, texts by the LLM (cached)."""
+    session = _owned_session(db, current_user.id, session_id)
+    try:
+        return await session_story.build(db, current_user, session)
+    except session_story.StoryError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 
 def _pending_actions(proposed: dict | None) -> list[dict]:

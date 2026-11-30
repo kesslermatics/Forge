@@ -39,6 +39,10 @@ The **monthly recap** shows what only becomes visible over weeks: the month in n
 
 Dokploy schedules on the backend app (Europe/Berlin): Monday 03:30 `python -m app.services.weekly_recap`, 1st of the month 04:00 `python -m app.services.monthly_recap`. `RECAP_MODEL` optionally sets a different OpenRouter model for both.
 
+### In the workout
+
+The live session uses the same forge look without getting in the way of logging: a full-screen intro with the coach's plan opens the workout, the progress bar and the current exercise glow hotter as sets are done, every finished exercise throws sparks off the check button (stronger with each exercise, the last one makes the screen edges glow), and a new record is stamped onto the top of the screen. Everything is drawn without taking input, ends within about two seconds and is skipped with reduced motion. After "Training beenden" a short story plays: the moved load, new records, each exercise against last time, this week's sets per muscle and one line from the coach (`GET /api/forge/sessions/{id}/story`; numbers computed per request, texts cached until the session is edited). `/preview/session` shows all of it with an invented workout.
+
 ## Architecture
 
 ```text
@@ -234,7 +238,7 @@ Browser routes use `Authorization: Bearer <JWT>`. The dedicated read-only Coach-
 | User settings | `/user/*` | Profile, personal API keys, language, Google Health |
 | Coach tool API | `POST /api/coach/tools/{tool_name}` | API-key- or JWT-authenticated read-only Coach context |
 | Remote MCP | `/mcp` | Bearer-key-authenticated Streamable HTTP tools for external agents |
-| Forge | `/api/forge/*` | Exercise library, plans, programs, sessions, AI drafts/chat, and progress photos |
+| Forge | `/api/forge/*` | Exercise library, plans, programs, sessions (incl. the story after a workout), AI drafts/chat, and progress photos |
 | Coaching | `/api/briefing/*` | Reports, analysis, trends, and the coach chat |
 | Recaps | `/api/recaps/*` | Weekly and monthly recaps: home-screen recap, archive, seen flag and decisions on proposals |
 | Health | `/`, `/health` | Service availability |

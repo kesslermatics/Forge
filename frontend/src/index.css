@@ -233,15 +233,6 @@ button:focus { outline: none; }
 }
 .forge-set-done { background-color: rgba(232,197,138,0.075) !important; }
 
-/* PR burst from the check button: flakes fan out, then drift down while fading. Drawn in a portal by ConfettiBurst. */
-@keyframes forge-confetti {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); }
-  10% { opacity: 1; }
-  55% { opacity: 1; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) rotate(calc(var(--r) * 0.6)); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--x) * 1.12), calc(-50% + var(--y) + var(--fall))) scale(0.9) rotate(var(--r)); }
-}
-.forge-confetti { position: absolute; left: 0; top: 0; opacity: 0; animation: forge-confetti 1.5s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d, 0s) both; }
-@media (prefers-reduced-motion: reduce) { .forge-confetti { display: none; } }
 .forge-set-check { animation: forge-set-check 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .forge-session-complete { animation: forge-complete-pop 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .forge-completion-mark {
@@ -354,10 +345,10 @@ button:focus { outline: none; }
   background: #e8c58a;
   content: "";
 }
-.forge-coach-brief, .forge-coach-detail { animation: forge-coach-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.forge-coach-detail { animation: forge-coach-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .forge-coach-spark { display: flex; width: 2rem; height: 2rem; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 9999px; color: #16130f; background: #e8c58a; }
 @media (prefers-reduced-motion: reduce) {
-  .forge-loader, .forge-loader-spinner > span, .forge-loader-steps li, .forge-coach-brief, .forge-coach-detail { animation: none; }
+  .forge-loader, .forge-loader-spinner > span, .forge-loader-steps li, .forge-coach-detail { animation: none; }
 }
 
 @keyframes forge-confirm-in {

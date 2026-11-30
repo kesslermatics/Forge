@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Check, Minus, Plus, Trash2 } from 'lucide-react';
 import type { ForgeSessionExercise, ForgeSessionSet } from '../../api/api';
 import { BORDER, DIM, SAND, SET_ROW_COLUMNS, TEXT, formatKg, haptic, stepWeight } from './shared';
-import ConfettiBurst from './ConfettiBurst';
+import { SparkBurst } from './ForgeFx';
 
 const SWIPE_DELETE_THRESHOLD = 96;
 
@@ -14,8 +14,8 @@ interface Props {
   readOnly: boolean;
   pending: boolean;
   justChecked: boolean;
-  /** Set was just checked off and beat the best estimated 1RM: show a small confetti burst. */
-  celebrate: boolean;
+  /** Set was just checked off and finished the exercise or set a record: spark level 1–5, else null. */
+  burst: number | null;
   weightDraft: string | undefined;
   onActivate: () => void;
   onWeightInput: (raw: string) => void;
@@ -43,7 +43,7 @@ function StepButton({ label, disabled, onClick, children }: { label: string; dis
  * so checking an untouched set logs exactly the target.
  */
 export default function SetRow({
-  set, label, exercise, active, readOnly, pending, justChecked, celebrate, weightDraft,
+  set, label, exercise, active, readOnly, pending, justChecked, burst, weightDraft,
   onActivate, onWeightInput, onWeightPick, onWeightBlur, onReps, onToggle, onDelete, onToggleType,
 }: Props) {
   const [dx, setDx] = useState(0);
@@ -184,7 +184,7 @@ export default function SetRow({
             className="tap flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-50"
             style={{ background: set.completed ? SAND : 'rgba(255,247,235,0.06)', color: set.completed ? '#16130f' : DIM, border: `1px solid ${set.completed ? SAND : 'rgba(255,247,235,0.1)'}` }}
           ><Check size={20} strokeWidth={2.6} /></button>
-          {celebrate && <ConfettiBurst />}
+          {burst != null && <SparkBurst level={burst} />}
         </div>
       </div>
       {pending && <span className="sr-only">Wird gespeichert</span>}

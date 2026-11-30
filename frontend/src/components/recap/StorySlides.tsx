@@ -3,15 +3,11 @@ import { Check } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { RecapProposal, WeeklyRecap } from './types';
 import { fmt, weekRange } from './format';
+import { scatter } from './scatter';
 
 /** Impact of the hammer: the moment the week number lands. */
 const STRIKE = 0.62;
 
-/** Pure pseudo-random in [0, 1) per index, so sparks look scattered but render the same every time. */
-const scatter = (index: number, salt: number) => {
-  const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
-  return value - Math.floor(value);
-};
 
 const SPARKS = Array.from({ length: 30 }, (_, index) => {
   const angle = (-170 + scatter(index, 1) * 160) * (Math.PI / 180);

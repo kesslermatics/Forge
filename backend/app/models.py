@@ -379,6 +379,23 @@ class MonthlyRecap(Base):
     user = relationship("User", back_populates="monthly_recaps")
 
 
+class ForgeSessionStory(Base):
+    """The texts of the short story played after a workout.
+
+    Numbers are recomputed from the session on every request; only what the LLM wrote is kept here,
+    together with a signature of the logged sets, so editing the session afterwards rewrites the texts.
+    """
+
+    __tablename__ = "forge_session_stories"
+
+    session_id = Column(UUID(as_uuid=True), ForeignKey("forge_workout_sessions.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    signature = Column(String(64), nullable=False)
+    texts = Column(JSON, nullable=False, default=dict)
+    model = Column(String(120), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class CoachDossier(Base):
     """Long-term memory the weekly recap rewrites every week: patterns, what worked, what the user declined."""
 

@@ -7,7 +7,7 @@ import {
 import {
   addForgeSessionExercise, addForgeSessionSet, applyForgeSessionAction, completeForgeSession,
   deleteForgeSession, deleteForgeSessionExercise, deleteForgeSessionSet, dismissForgeSessionAction,
-  generateForgeSessionExerciseAdditionCoaching, generateForgeSessionStartCoaching,
+  generateForgeSessionExerciseAdditionCoaching, generateForgeSessionStartCoaching, getForgeSessionStory,
   getForgeExercises, getForgeExerciseHistory, getForgeMachineProfiles, getForgeSession, getForgeSessionPlanChanges, reorderForgeSessionExercises,
   replaceForgeSessionExercise, sendForgeSessionChat, streamForgeSessionStartCoaching, updateForgeSession, updateForgeSessionExercise, updateForgeSessionSet,
 } from '../api/api';
@@ -25,6 +25,12 @@ import SessionCoachSheet from './forgeSession/SessionCoachSheet';
 import ExerciseOverviewSheet from './forgeSession/ExerciseOverviewSheet';
 import CompletionSummary from './forgeSession/CompletionSummary';
 import SessionWrapUp from './forgeSession/SessionWrapUp';
+import SessionIntro from './forgeSession/SessionIntro';
+import { RecordStrike } from './forgeSession/ForgeFx';
+import { BURST_HAPTICS, burstLevel, heatColor } from './forgeSession/heat';
+import type { RecordHit } from './forgeSession/ForgeFx';
+import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
+import type { StoryCover } from './sessionStory/SessionStorySlides';
 import {
   BORDER, DIM, SAND, SET_ROW_COLUMNS, TEXT, coachDecisionFor, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
   needsCoaching, parseWeightInput, toUpdateInput,
@@ -37,6 +43,22 @@ const UNDO_WINDOW = 4500;
 type PendingDelete = { set: ForgeSessionSet; exerciseId: string; index: number; timer: ReturnType<typeof setTimeout> };
 
 const renumber = (sets: ForgeSessionSet[]) => sets.map((set, position) => ({ ...set, position }));
+
+/** The story cover straight from the session, so it can play while the full story still loads. */
+function storyCover(session: ForgeSession): StoryCover {
+  const working = session.exercises.flatMap((exercise) => exercise.sets)
+    .filter((set) => set.completed && set.set_type === 'working' && (set.actual_reps ?? 0) > 0);
+  const end = session.completed_at ? new Date(session.completed_at).getTime() : Date.now();
+  return {
+    name: session.name,
+    volume: Math.round(working.reduce((sum, set) => sum + Math.max(0, set.actual_weight_kg ?? 0) * (set.actual_reps ?? 0), 0)),
+    minutes: Math.max(0, Math.round((end - new Date(session.started_at).getTime()) / 60000)),
+    sets: working.length,
+    reps: working.reduce((sum, set) => sum + (set.actual_reps ?? 0), 0),
+    records: null,
+    headline: '',
+  };
+}
 
 export default function ForgeSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -57,7 +79,10 @@ export default function ForgeSessionPage() {
   const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
   const [activeSetId, setActiveSetId] = useState<string | null>(null);
   const [justCheckedId, setJustCheckedId] = useState<string | null>(null);
-  const [prSetId, setPrSetId] = useState<string | null>(null);
+  // Sparks off the check button (level 1–5) and the record stamp at the top; both clear themselves.
+  const [burst, setBurst] = useState<{ setId: string; level: number } | null>(null);
+  const [record, setRecord] = useState<RecordHit | null>(null);
+  const [storyOpen, setStoryOpen] = useState(false);
   // Best estimated 1RM from completed sessions per exercise and machine profile; 0 = no history yet.
   const [priorBest, setPriorBest] = useState<Record<string, number>>({});
   const [undo, setUndo] = useState<{ setId: string } | null>(null);
@@ -304,7 +329,9 @@ export default function ForgeSessionPage() {
   useEffect(() => {
     if (hasAiBrief && briefKey && !localStorage.getItem(briefKey)) setBriefOpen(true);
   }, [hasAiBrief, briefKey]);
-  const closeBrief = () => { setBriefOpen(false); if (briefKey) localStorage.setItem(briefKey, '1'); };
+  const closeBrief = useCallback(() => { setBriefOpen(false); if (briefKey) localStorage.setItem(briefKey, '1'); }, [briefKey]);
+  const loadStory = useCallback(() => getForgeSessionStory(sessionId ?? ''), [sessionId]);
+  const closeStory = useCallback(() => setStoryOpen(false), []);
 
   // Live clock.
   useEffect(() => {
@@ -431,25 +458,41 @@ export default function ForgeSessionPage() {
       haptic(12);
       setJustCheckedId(live.id);
       setTimeout(() => setJustCheckedId((current) => (current === live.id ? null : current)), 650);
+      // Effects only while training live, not when correcting a finished session.
+      const isLive = sessionRef.current.status === 'active';
 
       // Personal record: a working set whose estimated 1RM beats every earlier session and every earlier set today.
       // The very first session of an exercise has nothing to beat, so it never counts.
       const priorKey = exercise.source_exercise_id ? `${exercise.source_exercise_id}:${exercise.machine_profile_id ?? ''}` : null;
       const before = priorKey ? priorBest[priorKey] : undefined;
-      if (before && before > 0 && live.set_type === 'working' && weight && weight > 0 && reps && reps > 0) {
+      let isRecord = false;
+      if (isLive && before && before > 0 && live.set_type === 'working' && weight && weight > 0 && reps && reps > 0) {
         const estimate = Math.round(epley(weight, reps) * 10) / 10;
         const earlierToday = exercise.sets
           .filter((item) => item.id !== live.id && item.completed && item.set_type === 'working' && item.actual_weight_kg && item.actual_reps)
           .map((item) => Math.round(epley(item.actual_weight_kg!, item.actual_reps!) * 10) / 10);
         if (estimate > Math.max(before, ...earlierToday)) {
-          setPrSetId(live.id);
-          haptic([12, 50, 22, 40, 30]);
-          setTimeout(() => setPrSetId((current) => (current === live.id ? null : current)), 1800);
+          isRecord = true;
+          const hit: RecordHit = { id: live.id, exercise: exercise.name, weight_kg: weight, reps, e1rm_kg: estimate, previous_e1rm_kg: Math.max(before, ...earlierToday) };
+          setRecord(hit);
+          setTimeout(() => setRecord((current) => (current?.id === hit.id ? null : current)), 2700);
         }
       }
       const remaining = exercise.sets.filter((item) => !item.completed && item.id !== live.id);
       setActiveSetId(remaining[0]?.id ?? null);
-      if (!remaining.length) setTimeout(() => haptic([15, 70, 30]), 120);
+
+      // Finishing an exercise throws sparks, the more exercises are done the hotter; a record is at least level 3.
+      const exercises = sessionRef.current.exercises;
+      const finished = !remaining.length;
+      const done = exercises.filter((item) => item.id === exercise.id || exerciseDone(item)).length;
+      const level = Math.max(finished ? burstLevel(done, exercises.length) : 0, isRecord ? 3 : 0);
+      if (isLive && level > 0) {
+        setBurst({ setId: live.id, level });
+        setTimeout(() => setBurst((current) => (current?.setId === live.id ? null : current)), 2000);
+        setTimeout(() => haptic(BURST_HAPTICS[level]), 60);
+      } else if (finished) {
+        setTimeout(() => haptic([15, 70, 30]), 120);
+      }
     }
     void flushSet(live.id);
   };
@@ -671,6 +714,7 @@ export default function ForgeSessionPage() {
       setCompletionChanges(null);
       haptic([20, 60, 20, 60, 40]);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      setStoryOpen(true);
     } catch { /* toast already shown */ } finally {
       setCompleting(false);
     }
@@ -720,6 +764,11 @@ export default function ForgeSessionPage() {
   const allSets = session.exercises.flatMap((exercise) => exercise.sets);
   const completedSets = allSets.filter((set) => set.completed).length;
   const progress = allSets.length ? completedSets / allSets.length : 0;
+  // Heat of the forge: the bar glows hotter with the workout, the card with its exercise.
+  const exerciseHeat = activeExercise?.sets.length ? activeExercise.sets.filter((set) => set.completed).length / activeExercise.sets.length : 0;
+  const cardGlow = active && exerciseHeat > 0
+    ? { borderColor: heatColor(0.25 + exerciseHeat * 0.6, 0.35 + exerciseHeat * 0.35), boxShadow: `0 0 ${Math.round(exerciseHeat * (14 + progress * 26))}px -6px ${heatColor(0.3 + exerciseHeat * 0.55, 0.45)}` }
+    : { borderColor: `${SAND}26` };
   const decision = activeExercise ? coachDecisionFor(session, activeExercise) : null;
   const exerciseBusy = activeExercise ? busyExerciseIds.includes(activeExercise.id) : false;
   const exerciseCoaching = activeExercise ? coachingIds.includes(activeExercise.id) : false;
@@ -749,7 +798,9 @@ export default function ForgeSessionPage() {
         </div>
       </div>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ background: 'rgba(255,247,235,0.07)' }} role="progressbar" aria-valuemin={0} aria-valuemax={allSets.length} aria-valuenow={completedSets} aria-label="Fortschritt">
-        <div className="h-full rounded-full" style={{ width: `${progress * 100}%`, background: `linear-gradient(90deg, ${SAND}, #f3d9a8)`, transition: 'width 0.5s cubic-bezier(0.22, 1, 0.36, 1)' }} />
+        <div className="h-full rounded-full" style={active
+          ? { width: `${progress * 100}%`, background: `linear-gradient(90deg, ${heatColor(0.2)}, ${heatColor(0.15 + progress * 0.85)})`, boxShadow: `0 0 ${4 + progress * 12}px ${heatColor(progress, 0.2 + progress * 0.45)}`, transition: 'width 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.5s' }
+          : { width: `${progress * 100}%`, background: `linear-gradient(90deg, ${SAND}, #f3d9a8)`, transition: 'width 0.5s cubic-bezier(0.22, 1, 0.36, 1)' }} />
       </div>
       {active && <div className="mt-3 flex gap-2">
         <button type="button" onClick={() => setConfirm('discard')} className="tap h-11 rounded-xl px-4 text-[13px]" style={{ color: DIM, border: `1px solid ${BORDER}` }}>Verwerfen</button>
@@ -761,7 +812,7 @@ export default function ForgeSessionPage() {
       </div>}
     </header>
 
-    {!active && !editing && <CompletionSummary session={session} onDone={() => navigate('/dashboard')} />}
+    {!active && !editing && <CompletionSummary session={session} onDone={() => navigate('/dashboard')} onStory={() => setStoryOpen(true)} />}
 
     {active && startCoachingError && !session.start_coaching && <div className="forge-msg-in flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.25)' }}>
       <p className="flex-1 text-[12px]" style={{ color: '#fca5a5' }}>{startCoachingError}</p>
@@ -775,7 +826,7 @@ export default function ForgeSessionPage() {
         <button type="button" onClick={() => setOverviewOpen(true)} className="tap flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-[13px]" style={{ color: TEXT, background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}>
           {onWrapUp ? <><Flag size={15} style={{ color: SAND }} />Abschluss</> : <><ListOrdered size={15} style={{ color: SAND }} />Übung {activeIndex + 1} von {session.exercises.length}</>}
           <span className="ml-1 flex items-center gap-1" aria-hidden="true">
-            {session.exercises.map((exercise, index) => <span key={exercise.id} className="h-1.5 rounded-full" style={{ width: index === activeIndex ? 14 : 6, background: exerciseDone(exercise) ? SAND : index === activeIndex ? 'rgba(232,197,138,0.7)' : 'rgba(255,247,235,0.15)', transition: 'all 0.25s' }} />)}
+            {session.exercises.map((exercise, index) => <span key={exercise.id} className="h-1.5 rounded-full" style={{ width: index === activeIndex ? 14 : 6, background: exerciseDone(exercise) ? (active ? heatColor(0.35 + (0.65 * (index + 1)) / session.exercises.length) : SAND) : index === activeIndex ? 'rgba(232,197,138,0.7)' : 'rgba(255,247,235,0.15)', transition: 'all 0.25s' }} />)}
             <span className="h-1.5 rounded-sm" style={{ width: onWrapUp ? 14 : 6, background: onWrapUp ? 'rgba(232,197,138,0.7)' : session.training_note || session.cardio_done ? SAND : 'transparent', border: `1px solid ${onWrapUp || session.training_note || session.cardio_done ? 'transparent' : 'rgba(255,247,235,0.25)'}`, transition: 'all 0.25s' }} />
           </span>
         </button>
@@ -796,7 +847,7 @@ export default function ForgeSessionPage() {
         />
       </div>}
 
-      {activeExercise && <section key={activeExercise.id} className={`card-forge overflow-hidden ${slide === 'left' ? 'forge-slide-left' : slide === 'right' ? 'forge-slide-right' : 'forge-anim'}`} style={{ borderColor: `${SAND}26` }}>
+      {activeExercise && <section key={activeExercise.id} className={`card-forge overflow-hidden ${slide === 'left' ? 'forge-slide-left' : slide === 'right' ? 'forge-slide-right' : 'forge-anim'}`} style={{ ...cardGlow, transition: 'border-color 0.6s, box-shadow 0.6s' }}>
         <div className="flex items-start gap-3 p-4 pb-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-[21px] font-semibold leading-tight" style={{ color: TEXT }}>{activeExercise.name}</h2>
@@ -830,7 +881,7 @@ export default function ForgeSessionPage() {
               readOnly={!editable || exerciseBusy}
               pending={isTempId(set.id)}
               justChecked={justCheckedId === set.id}
-              celebrate={prSetId === set.id}
+              burst={burst?.setId === set.id ? burst.level : null}
               weightDraft={weightDrafts[set.id]}
               onActivate={() => setActiveSetId(set.id)}
               onWeightInput={(raw) => onWeightInput(set, raw)}
@@ -895,16 +946,17 @@ export default function ForgeSessionPage() {
     </div>}
 
     {/* ── sheets & dialogs ── */}
-    {briefOpen && session.start_coaching && <ForgeSheet label="Coach-Briefing" onClose={closeBrief}>
-      <div className="forge-coach-brief space-y-4 p-1">
-        <div className="flex items-center gap-2.5"><span className="forge-coach-spark"><Sparkles size={16} /></span><p className="text-[10px] font-semibold uppercase tracking-[0.16em]" style={{ color: SAND }}>Dein Coach für heute</p></div>
-        <div>
-          <h2 className="text-[20px] font-semibold leading-snug" style={{ color: TEXT }}>{session.start_coaching.headline}</h2>
-          <p className="mt-2 text-[14px] leading-relaxed" style={{ color: 'rgba(242,236,226,0.78)' }}>{session.start_coaching.session_focus}</p>
-        </div>
-        <button type="button" onClick={closeBrief} className="btn-forge h-12 w-full text-[14px]">Los geht's</button>
-      </div>
-    </ForgeSheet>}
+    {briefOpen && session.start_coaching && <SessionIntro
+      name={session.name}
+      headline={session.start_coaching.headline}
+      focus={session.start_coaching.session_focus}
+      exercises={session.exercises.map((exercise) => exercise.name)}
+      onStart={closeBrief}
+    />}
+
+    {record && <RecordStrike key={record.id} record={record} />}
+
+    {storyOpen && session.status === 'completed' && <SessionStoryPlayer cover={storyCover(session)} load={loadStory} onClose={closeStory} />}
 
     {menuOpen && activeExercise && <ForgeSheet label="Übungsoptionen" onClose={() => setMenuOpen(false)}>
       <p className="px-1 pb-3 text-[15px] font-semibold" style={{ color: TEXT }}>{activeExercise.name}</p>

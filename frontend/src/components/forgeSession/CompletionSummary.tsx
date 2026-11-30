@@ -1,13 +1,15 @@
-import { Check } from 'lucide-react';
+import { Check, Hammer } from 'lucide-react';
 import type { ForgeSession } from '../../api/api';
 import { BORDER, DIM, SAND, TEXT, formatClock } from './shared';
 
 interface Props {
   session: ForgeSession;
   onDone: () => void;
+  /** Plays the story of this workout again. */
+  onStory: () => void;
 }
 
-export default function CompletionSummary({ session, onDone }: Props) {
+export default function CompletionSummary({ session, onDone, onStory }: Props) {
   const sets = session.exercises.flatMap((exercise) => exercise.sets);
   const completed = sets.filter((set) => set.completed).length;
   const volume = Math.round(session.exercises.flatMap((exercise) => exercise.sets)
@@ -31,6 +33,7 @@ export default function CompletionSummary({ session, onDone }: Props) {
       </dl>
     </div>
 
+    <button type="button" onClick={onStory} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={{ color: '#ffd38f', background: 'linear-gradient(160deg, #3a1d0c, #1d120a)', border: '1px solid rgba(255,170,80,0.4)' }}><Hammer size={17} />Trainings-Story ansehen</button>
     <button type="button" onClick={onDone} className="btn-forge h-12 w-full text-[14px]">Zum Dashboard</button>
   </section>;
 }

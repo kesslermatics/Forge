@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { motion } from 'motion/react';
-import type { WeeklyRecap } from './types';
+import type { RecapRecord, WeeklyRecap } from './types';
 import { CountUp } from './CountUp';
 import { WEEKDAYS, fmt, formatMinutes, signed } from './format';
 
@@ -61,7 +61,7 @@ export function TrainingSlide({ recap }: { recap: WeeklyRecap }) {
 }
 
 /** New bests slam onto the slide like stamped metal. */
-export function RecordsSlide({ recap }: { recap: WeeklyRecap }) {
+export function RecordsSlide({ recap }: { recap: { records: RecapRecord[] } }) {
   const records = recap.records;
   return <div className="recap-slide">
     <h2 className="recap-display text-[84px]">{records.length === 1 ? 'Ein neuer Bestwert' : `${records.length} neue Bestwerte`}</h2>
