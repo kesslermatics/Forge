@@ -96,7 +96,7 @@ export default function RingHero({ today }: { today: NutritionOverview['today'] 
       </button>
 
       {!goals && (
-        <button type="button" onClick={() => navigate('/settings#ziele')} className="tap mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}>
+        <button type="button" onClick={() => navigate('/settings#ziele')} className="tap mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
           <Target size={15} />Ziele festlegen
         </button>
       )}

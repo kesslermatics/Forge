@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FoodSummary, FoodUnit } from '../../api/api';
-import { SAND, foodKey, scaled } from './trackUtils';
+import { GOLD_METAL, ON_GOLD, foodKey, scaled } from './trackUtils';
 
 /** A food collected by swiping, not tracked yet. Nutrients are per 100 g/ml. */
 export interface BasketItem {
@@ -87,7 +87,7 @@ export function flyToBasket(from: DOMRect, label: string): Promise<void> {
   chip.textContent = label;
   Object.assign(chip.style, {
     position: 'fixed', left: `${from.left + 12}px`, top: `${from.top + from.height / 2 - 17}px`, height: '34px', maxWidth: '220px',
-    padding: '0 14px', display: 'flex', alignItems: 'center', borderRadius: '999px', background: SAND, color: '#16130f',
+    padding: '0 14px', display: 'flex', alignItems: 'center', borderRadius: '999px', background: GOLD_METAL, color: ON_GOLD,
     fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
     zIndex: '70', pointerEvents: 'none', boxShadow: '0 14px 30px -10px rgba(0,0,0,0.85)', willChange: 'transform, opacity',
   });

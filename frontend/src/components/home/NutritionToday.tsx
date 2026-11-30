@@ -1,7 +1,7 @@
 import { Plus, Target, UtensilsCrossed } from 'lucide-react';
 import type { TrackDay } from '../../api/api';
 import { MacroPills } from '../track/shared';
-import { CARBS, DIM, FAT, GOLD_LIGHT, PROTEIN, SAND, TEXT } from '../track/trackUtils';
+import { CARBS, DIM, FAT, GOLD_LIGHT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, TEXT } from '../track/trackUtils';
 import { FIBER, OVER, SALT, SUGAR, TRACK } from '../nutrition/overviewUtils';
 import { useDayInGoal } from '../track/moments';
 import { DayGoalBadge } from '../track/shared';
@@ -34,11 +34,11 @@ export default function NutritionToday({ day, onGoals, onTrack }: { day: TrackDa
   const left = goals ? Math.round(goals.kcal - day.totals.kcal) : 0;
   const over = share > OVER_SHARE;
   const inGoal = useDayInGoal(day.date, day.totals, goals);
-  return <section className="card-forge forge-anim forge-d1 relative overflow-hidden p-5" aria-label="Ernährung heute" style={{ borderColor: inGoal.reached ? `${SAND}55` : undefined }}>
+  return <section className="card-forge forge-anim forge-d1 relative overflow-hidden p-5" aria-label="Ernährung heute" style={{ borderColor: inGoal.reached ? `${SAND}66` : 'rgba(239,192,98,0.18)', background: 'linear-gradient(180deg, rgba(239,192,98,0.055), rgba(255,247,235,0.02) 60%)' }}>
     {inGoal.sweep && <span aria-hidden="true" className="track-gold-sweep pointer-events-none absolute inset-0" />}
     <div className="mb-3 flex items-center justify-between">
       <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: SAND }}><UtensilsCrossed size={12} />Ernährung heute</p>
-      <button type="button" onClick={onTrack} className="tap flex h-9 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[12px] font-semibold" style={{ color: '#16130f', background: SAND }}>
+      <button type="button" onClick={onTrack} className="tap flex h-9 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[12px] font-semibold" style={{ color: ON_GOLD, background: GOLD_METAL }}>
         <Plus size={15} />Tracken
       </button>
     </div>
@@ -48,7 +48,7 @@ export default function NutritionToday({ day, onGoals, onTrack }: { day: TrackDa
         {kcal.toLocaleString('de-DE')}
         <span className="ml-1.5 text-[14px] font-normal tracking-normal" style={{ color: DIM }}>{goals ? `/ ${goals.kcal.toLocaleString('de-DE')} kcal` : 'kcal'}</span>
       </p>
-      {inGoal.reached ? <DayGoalBadge /> : <button type="button" onClick={onGoals} className="tap mb-0.5 flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] tabular-nums" style={{ color: goals ? (over ? OVER : GOLD_LIGHT) : SAND, background: 'rgba(232,197,138,0.08)' }}>
+      {inGoal.reached ? <DayGoalBadge /> : <button type="button" onClick={onGoals} className="tap mb-0.5 flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] tabular-nums" style={{ color: goals ? (over ? OVER : GOLD_LIGHT) : SAND, background: 'rgba(239,192,98,0.08)' }}>
         <Target size={12} />{goals ? (left >= 0 ? `${left.toLocaleString('de-DE')} übrig` : `${(-left).toLocaleString('de-DE')} drüber`) : 'Ziele festlegen'}
       </button>}
     </div>

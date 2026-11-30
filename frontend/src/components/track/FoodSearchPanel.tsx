@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Clock3, History, Leaf, ListPlus, Loader2, Plus, Search, Sparkles, X } from 'lucide-react';
 import { getRecentFoods, searchFoods, type FoodSummary, type RecentFoods, type TrackContext } from '../../api/api';
 import { haptic } from '../navigation';
-import { ATTRIBUTION, BORDER, DIM, FAINT, SAND, TEXT, cacheSearch, cachedSearch, fmt, fmtAmount, foodKey, scaled } from './trackUtils';
+import { ATTRIBUTION, BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, cacheSearch, cachedSearch, fmt, fmtAmount, foodKey, scaled } from './trackUtils';
 
 interface Props {
   query: string;
@@ -73,7 +73,7 @@ function FoodRow({ item, state, onOpen, onQuickAdd, onSwipeAdd }: {
       style={{
         opacity: dx > 0 || holding ? 1 : 0,
         color: armed ? '#16130f' : SAND,
-        background: armed ? `linear-gradient(90deg, ${SAND}, #d4aa70)` : `rgba(232,197,138,${0.06 + progress * 0.12})`,
+        background: armed ? `${GOLD_METAL}` : `rgba(239,192,98,${0.06 + progress * 0.12})`,
         transition: dragging ? 'background 0.18s, color 0.18s' : 'background 0.18s, color 0.18s, opacity 0.3s',
       }}>
       <span className="flex" style={{ transform: `scale(${armed ? 1.18 : 0.7 + progress * 0.3}) rotate(${armed ? 0 : -12 + progress * 12}deg)`, transition: 'transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)' }}><ListPlus size={19} /></span>
@@ -115,7 +115,7 @@ function FoodRow({ item, state, onOpen, onQuickAdd, onSwipeAdd }: {
       <button type="button" onClick={() => { haptic('tap'); onOpen(); }} className="tap flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-3 pl-3 pr-2 text-left">
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            {item.tracked_count > 0 && !item.suggested && <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full" style={{ background: 'rgba(232,197,138,0.14)', color: SAND }} role="img" aria-label="Schon getrackt"><History size={11} /></span>}
+            {item.tracked_count > 0 && !item.suggested && <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full" style={{ background: 'rgba(239,192,98,0.14)', color: SAND }} role="img" aria-label="Schon getrackt"><History size={11} /></span>}
             <span className="truncate text-[16px] font-medium leading-snug" style={{ color: TEXT }}>{item.name}</span>
             {item.source === 'bls' && <Leaf size={13} className="shrink-0" style={{ color: '#83d6ad' }} aria-label="Grundnahrungsmittel" />}
           </span>
@@ -133,8 +133,8 @@ function FoodRow({ item, state, onOpen, onQuickAdd, onSwipeAdd }: {
         aria-label={`${item.name} mit ${fmtAmount(item.default_amount)} ${item.unit} hinzufügen`}
         className="tap relative mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
         style={done
-          ? { color: '#16130f', background: SAND, transition: 'background-color 0.12s' }
-          : { color: state?.status === 'error' ? '#fca5a5' : SAND, background: 'rgba(232,197,138,0.1)', border: `1px solid ${state?.status === 'error' ? 'rgba(248,113,113,0.4)' : `${SAND}40`}`, transition: 'background-color 0.12s' }}
+          ? { color: ON_GOLD, background: GOLD_METAL, transition: 'background-color 0.12s' }
+          : { color: state?.status === 'error' ? '#fca5a5' : SAND, background: 'rgba(239,192,98,0.1)', border: `1px solid ${state?.status === 'error' ? 'rgba(248,113,113,0.4)' : `${SAND}40`}`, transition: 'background-color 0.12s' }}
       >
         {/* Keyed by the tap count, so every tap replays the pop. */}
         <span key={done ? state.count : 'idle'} className={done ? 'track-add-pop flex' : 'flex'}>{done ? <Check size={18} /> : <Plus size={20} />}</span>

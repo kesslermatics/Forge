@@ -4,7 +4,7 @@ import ForgeSheet from '../ForgeSheet';
 import ConfirmDialog from '../ConfirmDialog';
 import { createMealSlot, deleteMealSlot, renameMealSlot, reorderMealSlots, type MealSlot } from '../../api/api';
 import { SlotIcon } from './shared';
-import { BORDER, DIM, SAND, SLOT_SUGGESTIONS, TEXT } from './trackUtils';
+import { BORDER, DIM, GOLD_METAL, ON_GOLD, SAND, SLOT_SUGGESTIONS, TEXT } from './trackUtils';
 
 interface Props {
   slots: MealSlot[];
@@ -78,7 +78,7 @@ export default function MealSlotsSheet({ slots, onChange, onClose }: Props) {
           {editingId === slot.id
             ? <form className="flex min-w-0 flex-1 items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); void saveRename(slot); }}>
               <input autoFocus value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={60} className="input-forge !py-2 text-[14px]" aria-label="Neuer Name" />
-              <button type="submit" aria-label="Namen speichern" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: '#16130f', background: SAND }}>{busy === `rename-${slot.id}` ? <Loader2 size={15} className="animate-spin" /> : <Check size={16} />}</button>
+              <button type="submit" aria-label="Namen speichern" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: ON_GOLD, background: GOLD_METAL }}>{busy === `rename-${slot.id}` ? <Loader2 size={15} className="animate-spin" /> : <Check size={16} />}</button>
             </form>
             : <span className="min-w-0 flex-1 truncate text-[14px] font-medium" style={{ color: TEXT }}>{slot.name}</span>}
           {editingId !== slot.id && <div className="flex shrink-0 items-center">

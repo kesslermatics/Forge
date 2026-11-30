@@ -31,7 +31,7 @@ export default function WeekBand({ week, streak, today }: { week: NutritionOverv
               <span className="text-[11px] font-medium" style={{ color: isToday ? SAND : FAINT }}>{WEEKDAYS[index]}</span>
               <span className="relative block" style={{ width: SIZE, height: SIZE, opacity: day.future ? 0.4 : 1 }}>
                 <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="-rotate-90" aria-hidden="true">
-                  <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" stroke={isToday ? 'rgba(232,197,138,0.22)' : TRACK} strokeWidth={STROKE} />
+                  <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" stroke={isToday ? 'rgba(239,192,98,0.22)' : TRACK} strokeWidth={STROKE} />
                   {pct > 0 && (
                     <circle
                       cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" stroke={STATUS_COLOR[status]} strokeWidth={STROKE} strokeLinecap="round"

@@ -12,7 +12,7 @@ import TopFoodsCard from './nutrition/TopFoodsCard';
 import WeekBand from './nutrition/WeekBand';
 import WeightTrend from './nutrition/WeightTrend';
 import type { Range } from './nutrition/overviewUtils';
-import { DIM, SAND, TEXT } from './track/trackUtils';
+import { DIM, GOLD_METAL, ON_GOLD, SAND, TEXT } from './track/trackUtils';
 
 /** Kept between visits so the page opens instantly and refreshes in the background. */
 let cached: NutritionOverview | null = null;
@@ -44,10 +44,10 @@ export default function NutritionPage() {
   const rangeKey = range === 7 ? '7' : '30';
 
   return (
-    <div className="space-y-5">
+    <div className="fuel space-y-5">
       <header className="forge-anim flex items-center justify-between gap-3">
         <h1 className="text-[24px] font-semibold tracking-tight" style={{ color: TEXT }}>Ernährung</h1>
-        <button type="button" onClick={() => navigate('/nutrition/track')} className="tap flex h-10 items-center gap-1.5 rounded-full pl-3 pr-4 text-[13px] font-semibold" style={{ color: '#16130f', background: SAND }}>
+        <button type="button" onClick={() => navigate('/nutrition/track')} className="tap flex h-10 items-center gap-1.5 rounded-full pl-3 pr-4 text-[13px] font-semibold" style={{ color: ON_GOLD, background: GOLD_METAL }}>
           <Plus size={16} />Tracken
         </button>
       </header>
@@ -56,7 +56,7 @@ export default function NutritionPage() {
         failed ? (
           <div className="card-forge flex flex-col items-center gap-3 px-6 py-10 text-center">
             <p className="text-[14px]" style={{ color: DIM }}>Die Übersicht konnte nicht geladen werden.</p>
-            <button type="button" onClick={() => { setFailed(false); load(); }} className="tap flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}>
+            <button type="button" onClick={() => { setFailed(false); load(); }} className="tap flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
               <RefreshCw size={14} />Erneut versuchen
             </button>
           </div>

@@ -7,7 +7,7 @@ import {
 } from '../../api/api';
 import { haptic } from '../navigation';
 import AmountInput from './AmountInput';
-import { BORDER, DIM, FAINT, SAND, TEXT, fmt, fmtAmount, parseAmount, photoToDataUrl, toAmountInput } from './trackUtils';
+import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, fmt, fmtAmount, parseAmount, photoToDataUrl, toAmountInput } from './trackUtils';
 
 interface Props {
     date: string;
@@ -320,7 +320,7 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
         const amount = optionAmount(card, first);
         const kcal = kcalFor(first, amount);
         return <div className="forge-expand mt-2.5">
-            <div className="rounded-xl p-3" style={{ background: 'rgba(232,197,138,0.07)', border: `1px solid ${SAND}55` }}>
+            <div className="rounded-xl p-3" style={{ background: 'rgba(239,192,98,0.07)', border: `1px solid ${SAND}55` }}>
                 <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                         <p className="text-[9px] font-semibold uppercase tracking-[0.14em]" style={{ color: SAND }}>Vorschlag</p>
@@ -362,16 +362,16 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
 
     const marker = (card: Card, index: number) => {
         const base = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold';
-        if (card.state === 'tracked') return <span key="tracked" className={`${base} track-add-pop`} style={{ color: '#16130f', background: SAND }}><Check size={17} /></span>;
-        if (card.state === 'pending') return <span className={base} style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}>
+        if (card.state === 'tracked') return <span key="tracked" className={`${base} track-add-pop`} style={{ color: ON_GOLD, background: GOLD_METAL }}><Check size={17} /></span>;
+        if (card.state === 'pending') return <span className={base} style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
             {index === activeIndex ? <Loader2 size={16} className="animate-spin" /> : <span className="h-1.5 w-1.5 rounded-full" style={{ background: FAINT }} />}
         </span>;
-        if (card.state === 'ambiguous') return <span className={base} style={{ color: SAND, background: 'rgba(232,197,138,0.14)' }}>?</span>;
+        if (card.state === 'ambiguous') return <span className={base} style={{ color: SAND, background: 'rgba(239,192,98,0.14)' }}>?</span>;
         if (card.state === 'removed') return <span className={base} style={{ color: FAINT, background: 'rgba(255,247,235,0.05)' }}><X size={15} /></span>;
         return <span className={base} style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.12)' }}>!</span>;
     };
 
-    const badge = (label: string) => <span className="rounded-full px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}>{label}</span>;
+    const badge = (label: string) => <span className="rounded-full px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>{label}</span>;
 
     const cardView = (card: Card, index: number) => {
         const { item, entry } = card;
@@ -393,7 +393,7 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
                         {editable
                             ? <button type="button" onClick={() => toggleEditing(index)} aria-expanded={card.editing} aria-label={`Menge von ${title} ändern`}
                                 className="tap -my-1 flex items-center gap-0.5 rounded-lg px-1.5 py-1 font-semibold tabular-nums"
-                                style={{ color: SAND, background: card.editing ? 'rgba(232,197,138,0.16)' : 'rgba(232,197,138,0.08)' }}>
+                                style={{ color: SAND, background: card.editing ? 'rgba(239,192,98,0.16)' : 'rgba(239,192,98,0.08)' }}>
                                 {amountText}<ChevronDown size={12} style={{ transform: card.editing ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
                             </button>
                             : amountText && <span className="tabular-nums">{amountText}</span>}
@@ -420,7 +420,7 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
             {card.state === 'ambiguous' && !card.editing && choiceList(index, card)}
             {card.state === 'tracked' && card.changing && choiceList(index, card)}
             {(card.state === 'ambiguous' || card.state === 'not_found' || card.state === 'error') && !card.editing && <button type="button" onClick={() => { onSearch(item.name); onClose(); }}
-                className="tap mt-2 flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold" style={{ color: SAND, background: 'rgba(232,197,138,0.08)' }}><Search size={14} />Selbst suchen</button>}
+                className="tap mt-2 flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><Search size={14} />Selbst suchen</button>}
         </li>;
     };
 
@@ -441,7 +441,7 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
                     return <button key={value} type="button" role="radio" aria-checked={active} disabled={!settings}
                         onClick={() => { if (!active) changeSettings({ ...(settings ?? { weigh_state: 'raw' }), weigh_state: value }); }}
                         className="tap h-10 rounded-lg text-[12.5px] font-semibold disabled:opacity-40"
-                        style={active ? { color: '#16130f', background: SAND } : { color: DIM }}>{WEIGH_LABEL[value]}</button>;
+                        style={active ? { color: ON_GOLD, background: GOLD_METAL } : { color: DIM }}>{WEIGH_LABEL[value]}</button>;
                 })}
             </div>
         </div>}

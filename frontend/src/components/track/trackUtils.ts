@@ -1,14 +1,22 @@
 import type { FoodSummary, NutritionGoals, TrackEntry, UserInfo } from '../../api/api';
 
-export const SAND = '#e8c58a';
+/**
+ * "Brennstoff" gold of the nutrition pages: richer and warmer than the app's sand. Kept under the old
+ * name SAND because every nutrition component uses it.
+ */
+export const SAND = '#efc062';
+/** Metallic gold for filled controls (add buttons, active tiles), like polished brass in the light. */
+export const GOLD_METAL = 'linear-gradient(135deg, #f9df98 0%, #eab64f 55%, #f4cf76 100%)';
+/** Dark text on gold. */
+export const ON_GOLD = '#1f1505';
 export const TEXT = '#f2ece0';
 export const DIM = 'rgba(242,236,226,0.52)';
 export const FAINT = 'rgba(242,236,226,0.32)';
-export const BORDER = 'rgba(232,197,138,0.12)';
+export const BORDER = 'rgba(239,192,98,0.16)';
 export const PANEL = '#1d1913';
 /* "Brennstoff": nutrition is the calm, golden side of the forge. Macros warm and slightly muted. */
-export const GOLD_LIGHT = '#f3d9a8';
-export const BRASS = '#b8935a';
+export const GOLD_LIGHT = '#f9df98';
+export const BRASS = '#b8893a';
 export const PROTEIN = '#f0826e';
 export const CARBS = '#f2b84b';
 export const FAT = '#7fcf9f';

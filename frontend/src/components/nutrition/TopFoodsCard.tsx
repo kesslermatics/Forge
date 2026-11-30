@@ -20,7 +20,7 @@ export default function TopFoodsCard({ foods, range }: { foods: OverviewFood[]; 
               onClick={() => navigate(`/nutrition/food/${food.source}/${encodeURIComponent(food.source_id)}`)}
               className="tap flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-left"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[13px] font-semibold tabular-nums" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}>{index + 1}</span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[13px] font-semibold tabular-nums" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>{index + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px]" style={{ color: TEXT }}>{food.name}</span>
                 <span className="block truncate text-[11px]" style={{ color: FAINT }}>{food.brand ? `${food.brand} · ` : ''}Ø {fmt(food.avg_kcal)} kcal</span>

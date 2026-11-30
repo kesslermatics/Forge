@@ -41,7 +41,7 @@ export default function WeightTrend({ weeks }: { weeks: OverviewWeek[] }) {
               return (
                 <rect
                   key={weeks[index].start} x={x(index) - width / 2} y={H - height} width={width} height={height} rx={5}
-                  fill="rgba(232,197,138,0.2)" className="nut-col" style={{ ['--d' as string]: `${index * 0.05}s` }}
+                  fill="rgba(239,192,98,0.2)" className="nut-col" style={{ ['--d' as string]: `${index * 0.05}s` }}
                 />
               );
             })}
@@ -57,7 +57,7 @@ export default function WeightTrend({ weeks }: { weeks: OverviewWeek[] }) {
           </div>
 
           <div className="mt-4 flex items-center gap-4 text-[11px]" style={{ color: DIM }}>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: 'rgba(232,197,138,0.3)' }} />Ø Kalorien</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: 'rgba(239,192,98,0.3)' }} />Ø Kalorien</span>
             <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded-full" style={{ background: SAND }} />Gewicht</span>
           </div>
 

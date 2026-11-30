@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Target } from 'lucide-react';
 import type { NutritionGoals, TrackMacros } from '../../api/api';
@@ -42,12 +42,22 @@ const RING_C = 2 * Math.PI * RING_R;
  */
 function Ring({ pct, color, from = 0 }: { pct: number; color: string; from?: number }) {
   const shown = useShown();
+  const gradient = `ring-${useId().replace(/:/g, '')}`;
   const offset = RING_C * (1 - Math.min(shown ? pct : from, 1));
+  // Gold rings shine like polished brass; over the goal the ring is plain copper.
+  const stroke = color === SAND ? `url(#${gradient})` : color;
   const added = Math.max(0, Math.min(pct, 1) - Math.min(from, 1));
   return <div className="relative shrink-0" style={{ width: RING, height: RING }}>
     <svg width={RING} height={RING} viewBox={`0 0 ${RING} ${RING}`} className="-rotate-90" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f9df98" />
+          <stop offset="0.55" stopColor="#e6ae45" />
+          <stop offset="1" stopColor="#f4cf76" />
+        </linearGradient>
+      </defs>
       <circle cx={RING / 2} cy={RING / 2} r={RING_R} fill="none" stroke={TRACK} strokeWidth={RING_STROKE} />
-      <circle cx={RING / 2} cy={RING / 2} r={RING_R} fill="none" stroke={color} strokeWidth={RING_STROKE} strokeLinecap="round"
+      <circle cx={RING / 2} cy={RING / 2} r={RING_R} fill="none" stroke={stroke} strokeWidth={RING_STROKE} strokeLinecap="round"
         strokeDasharray={RING_C} strokeDashoffset={offset}
         style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s', filter: `drop-shadow(0 0 6px ${color}55)`, opacity: pct > 0 ? 1 : 0 }} />
       {from > 0 && added > 0.004 && <circle cx={RING / 2} cy={RING / 2} r={RING_R} fill="none" stroke={GOLD_LIGHT} strokeWidth={RING_STROKE} strokeLinecap="round"
@@ -109,7 +119,7 @@ export function DayBudgetCard({ date, totals, goals, entryCount }: { date: strin
     </div>
     <p className="mt-1 text-[40px] font-light leading-none tabular-nums" style={{ color: TEXT }}>{big.toLocaleString('de-DE')}<span className="ml-1.5 text-[15px]" style={{ color: DIM }}>kcal</span></p>
     <div className="mt-4"><MacroPills totals={totals} /></div>
-    <button type="button" onClick={() => navigate('/settings#ziele')} className="tap mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-[13px] font-semibold" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}>
+    <button type="button" onClick={() => navigate('/settings#ziele')} className="tap mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-[13px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
       <Target size={14} />Ziele festlegen, um zu sehen, was übrig ist
     </button>
   </section>;
@@ -131,7 +141,7 @@ export function DayBudgetCard({ date, totals, goals, entryCount }: { date: strin
         <p className="mt-0.5 text-[11px]" style={{ color: FAINT }}>{entries}</p>
       </div>
     </div>
-    <div className="mt-5 grid grid-cols-3 gap-4 border-t pt-4" style={{ borderColor: 'rgba(232,197,138,0.1)' }}>
+    <div className="mt-5 grid grid-cols-3 gap-4 border-t pt-4" style={{ borderColor: 'rgba(239,192,98,0.1)' }}>
       {MACROS.map((line, index) => <MacroColumn key={line.key} line={line} eaten={totals[line.key]} goal={goals[line.key]} delay={0.15 + index * 0.06} glint={line.key === 'protein' && proteinGlint} />)}
     </div>
   </section>;

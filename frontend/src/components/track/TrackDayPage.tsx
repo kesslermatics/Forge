@@ -10,10 +10,7 @@ import MealSlotsSheet from './MealSlotsSheet';
 import EntryEditSheet from './EntryEditSheet';
 import { DayBudgetCard } from './Budget';
 import { MacroPills, SlotIcon } from './shared';
-import {
-  BORDER, CARBS, DIM, FAINT, FAT, PROTEIN, SAND, SLOT_SUGGESTIONS, TEXT, berlinToday, clearTrackFlash, dayLabel, fmt, fmtAmount,
-  isValidIsoDate, shiftDate, timeLabel,
-} from './trackUtils';
+import { BORDER, CARBS, DIM, FAINT, FAT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, SLOT_SUGGESTIONS, TEXT, berlinToday, clearTrackFlash, dayLabel, fmt, fmtAmount, isValidIsoDate, shiftDate, timeLabel } from './trackUtils';
 
 interface FeedGroup { id: string; name: string; kcal: number; entries: TrackEntry[] }
 
@@ -110,9 +107,9 @@ export default function TrackDayPage() {
     ...(day && day.unassigned.entry_count > 0 ? [{ id: 'unassigned', name: 'Ohne Mahlzeit', totals: day.unassigned.totals, count: day.unassigned.entry_count }] : []),
   ];
 
-  return <div className="space-y-4 pb-6">
+  return <div className="fuel space-y-4 pb-6">
     <header className="forge-anim flex items-center gap-3">
-      <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(232,197,138,0.08)' }}><ArrowLeft size={19} /></button>
+      <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
       <div className="min-w-0 flex-1">
         <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>Ernährung tracken</p>
         <h1 className="truncate text-[23px] font-semibold leading-tight tracking-tight" style={{ color: TEXT }}>{dayLabel(date)}</h1>
@@ -138,7 +135,7 @@ export default function TrackDayPage() {
           const open = unfolded.has(meal.id);
           return <div key={meal.id} className="card-forge forge-anim overflow-hidden" style={{ animationDelay: `${0.08 + index * 0.04}s` }}>
             <button type="button" onClick={() => openSlot(meal.id)} className="tap flex w-full items-center gap-3 p-3.5 text-left">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}><SlotIcon name={meal.id === 'unassigned' ? '' : meal.name} /></span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}><SlotIcon name={meal.id === 'unassigned' ? '' : meal.name} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold" style={{ color: TEXT }}>{meal.name}</span>
                 {meal.count ? <span className="mt-1 block"><MacroPills compact totals={meal.totals} /></span>
@@ -146,7 +143,7 @@ export default function TrackDayPage() {
               </span>
               <span className="shrink-0 text-right">
                 {meal.count ? <span className="block text-[16px] font-semibold tabular-nums" style={{ color: TEXT }}>{fmt(meal.totals.kcal)}<span className="ml-0.5 text-[10px] font-normal" style={{ color: DIM }}>kcal</span></span>
-                  : <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ color: '#16130f', background: SAND }}><Plus size={16} /></span>}
+                  : <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ color: ON_GOLD, background: GOLD_METAL }}><Plus size={16} /></span>}
               </span>
               {meal.count > 0 && <ChevronRight size={16} className="shrink-0" style={{ color: DIM }} />}
             </button>

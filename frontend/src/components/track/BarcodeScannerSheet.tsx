@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { CameraOff, Flashlight, Keyboard, Loader2, ScanBarcode, Search, X } from 'lucide-react';
 import { lookupBarcode, type FoodDetail } from '../../api/api';
 import { haptic, useBackDismiss } from '../navigation';
-import { DIM, SAND, TEXT } from './trackUtils';
+import { DIM, GOLD_METAL, ON_GOLD, SAND, TEXT } from './trackUtils';
 
 interface Props {
   /** Meal being tracked, so the product opens with the amount last used in it. */
@@ -170,7 +170,7 @@ export default function BarcodeScannerSheet({ slotId = null, onFound, onOpenSear
         <p className="mt-1 text-[12px]" style={{ color: DIM }}>{message}</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={resume} className="tap h-11 rounded-xl text-[13px] font-medium" style={{ color: TEXT, border: '1px solid rgba(255,247,235,0.14)' }}>Weiter scannen</button>
-          <button type="button" onClick={() => { stopCamera(); onOpenSearch(); }} className="tap flex h-11 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold" style={{ color: '#16130f', background: SAND }}><Search size={15} />Suchen</button>
+          <button type="button" onClick={() => { stopCamera(); onOpenSearch(); }} className="tap flex h-11 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold" style={{ color: ON_GOLD, background: GOLD_METAL }}><Search size={15} />Suchen</button>
         </div>
       </div>}
       {phase === 'scanning' && !manualOpen && <p className="text-center text-[12px]" style={{ color: 'rgba(242,236,226,0.8)' }}><ScanBarcode size={14} className="mr-1.5 inline" style={{ color: SAND }} />Halte den Barcode in den Rahmen</p>}

@@ -14,9 +14,7 @@ import { MealBasketBar, MealBasketSheet } from './MealBasket';
 import { flyToBasket, useMealBasket } from './basketStore';
 import { MealBudgetStrip } from './Budget';
 import { SlotIcon } from './shared';
-import {
-  BORDER, DIM, FAINT, SAND, TEXT, berlinToday, clearTrackFlash, fmt, fmtAmount, isValidIsoDate, peekTrackFlash, photoToDataUrl, shortDate,
-} from './trackUtils';
+import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, berlinToday, clearTrackFlash, fmt, fmtAmount, isValidIsoDate, peekTrackFlash, photoToDataUrl, shortDate } from './trackUtils';
 
 const EMPTY: TrackMacros = { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, fiber: 0, saturated: 0, salt: 0 };
 
@@ -245,9 +243,9 @@ export default function TrackSlotPage() {
 
   // Native scroll anchoring is off here; the layout effect above does it consistently (incl. iOS Safari).
   const basketShown = basket.items.length > 0;
-  return <div className={`space-y-4 ${basketShown ? 'pb-24' : 'pb-10'}`} style={{ overflowAnchor: 'none' }}>
+  return <div className={`fuel space-y-4 ${basketShown ? 'pb-24' : 'pb-10'}`} style={{ overflowAnchor: 'none' }}>
     <header className="forge-anim flex items-center gap-3">
-      <button type="button" onClick={goBack} aria-label="Zurück zur Tagesübersicht" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(232,197,138,0.08)' }}><ArrowLeft size={19} /></button>
+      <button type="button" onClick={goBack} aria-label="Zurück zur Tagesübersicht" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
       <div className="min-w-0 flex-1">
         <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>{date === berlinToday() ? 'Heute' : shortDate(date)}</p>
         <h1 className="flex items-center gap-2 truncate text-[23px] font-semibold leading-tight tracking-tight" style={{ color: TEXT }}>
@@ -290,11 +288,11 @@ export default function TrackSlotPage() {
       {tiles.map((tile) => <button key={tile.key} type="button" onClick={() => onTile(tile.key)} aria-disabled={tile.disabled || undefined}
         className="tap relative flex h-[66px] flex-col items-center justify-center gap-1.5 rounded-2xl"
         style={tile.active
-          ? { color: '#16130f', background: `linear-gradient(140deg, ${SAND}, #d4aa70)`, boxShadow: '0 10px 24px -14px rgba(232,197,138,0.7)' }
+          ? { color: ON_GOLD, background: GOLD_METAL, boxShadow: '0 10px 24px -14px rgba(239,192,98,0.7)' }
           : { color: tile.disabled ? FAINT : TEXT, background: 'rgba(255,247,235,0.035)', border: `1px solid ${BORDER}` }}>
         <span style={{ color: tile.active ? '#16130f' : tile.disabled ? FAINT : SAND }}>{tile.icon}</span>
         <span className="text-[11.5px] font-semibold leading-none">{tile.label}</span>
-        {tile.disabled && <span className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-px text-[8px] font-semibold uppercase tracking-wider" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}>Bald</span>}
+        {tile.disabled && <span className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-px text-[8px] font-semibold uppercase tracking-wider" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>Bald</span>}
       </button>)}
     </section>
     {/* No `capture`: the system offers camera and gallery, so a photo taken earlier can be tracked too. */}

@@ -3,9 +3,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, Leaf, Loader2, Pencil, Plus, X } from 'lucide-react';
 import { createTrackEntry, getFoodDetail, getMealSlots, getTrackDay, updateFoodNames, type FoodDetail, type FoodNutrient, type FoodSource, type MealSlot, type NutritionGoals } from '../../api/api';
 import { canGoBack, haptic, useGoBack } from '../navigation';
-import {
-  BORDER, CARBS, DIM, FAINT, FAT, PROTEIN, SAND, TEXT, afterAdding, berlinToday, clearSearchCache, fmt, fmtAmount, isValidIsoDate, parseAmount, scaled, setTrackFlash, toAmountInput,
-} from './trackUtils';
+import { BORDER, CARBS, DIM, FAINT, FAT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, TEXT, afterAdding, berlinToday, clearSearchCache, fmt, fmtAmount, isValidIsoDate, parseAmount, scaled, setTrackFlash, toAmountInput } from './trackUtils';
 import { OVER } from '../nutrition/overviewUtils';
 
 const GROUP_ORDER = ['Makronährstoffe', 'Fette', 'Kohlenhydrate', 'Ballaststoffe', 'Vitamine', 'Fettlösliche Vitamine', 'Wasserlösliche Vitamine', 'Mineralstoffe', 'Elemente'];
@@ -147,7 +145,7 @@ export default function FoodDetailPage() {
   };
 
   if (!food || !unit) return <div className="space-y-4">
-    <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(232,197,138,0.08)' }}><ArrowLeft size={19} /></button>
+    <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
     {error ? <div className="card-forge p-6 text-center text-[13px]" style={{ color: '#fca5a5' }}>{error}</div>
       : <div className="space-y-3"><div className="forge-skeleton h-16 rounded-2xl" /><div className="forge-skeleton h-40 rounded-3xl" /><div className="forge-skeleton h-28 rounded-3xl" /></div>}
   </div>;
@@ -173,9 +171,9 @@ export default function FoodDetailPage() {
     { label: 'Fett', value: scaled(food.fat, qty), share: ((food.fat ?? 0) * 9) / macroKcal, color: FAT },
   ];
 
-  return <div className="space-y-4 pb-32">
+  return <div className="fuel space-y-4 pb-32">
     <header className="forge-anim flex items-start gap-3">
-      <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(232,197,138,0.08)' }}><ArrowLeft size={19} /></button>
+      <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
       <div className="min-w-0 flex-1 pt-0.5">
         {editing ? <form onSubmit={(event) => { event.preventDefault(); void saveNames(); }} className="space-y-2">
           <input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} autoFocus maxLength={300}
@@ -186,7 +184,7 @@ export default function FoodDetailPage() {
             style={{ color: SAND, background: 'rgba(255,247,235,0.06)', border: `1px solid ${BORDER}` }} />
           <div className="flex gap-2">
             <button type="submit" disabled={!draft.name.trim() || savingNames} className="tap flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold disabled:opacity-40"
-              style={{ color: '#16130f', background: SAND }}>{savingNames ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Speichern</button>
+              style={{ color: ON_GOLD, background: GOLD_METAL }}>{savingNames ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Speichern</button>
             <button type="button" onClick={() => setEditing(false)} disabled={savingNames} className="tap flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-[13px]"
               style={{ color: TEXT, background: 'rgba(255,247,235,0.06)' }}><X size={15} />Abbrechen</button>
           </div>
@@ -276,7 +274,7 @@ export default function FoodDetailPage() {
               const active = item.id === unit.id;
               return <li key={item.id} role="option" aria-selected={active}>
                 <button type="button" onClick={() => changeUnit(item.id)} className="tap flex min-h-12 w-full items-center gap-2 rounded-2xl px-3 text-left text-[14px]"
-                  style={{ color: active ? SAND : TEXT, background: active ? 'rgba(232,197,138,0.1)' : 'transparent' }}>
+                  style={{ color: active ? SAND : TEXT, background: active ? 'rgba(239,192,98,0.1)' : 'transparent' }}>
                   <span className="min-w-0 flex-1">{item.label}</span>
                   {active && <Check size={16} className="shrink-0" />}
                 </button>
@@ -305,7 +303,7 @@ export default function FoodDetailPage() {
           </button>
           <button type="submit" disabled={!food.trackable || !qty || saving} aria-label={slot ? `Zu ${slot.name} hinzufügen` : 'Hinzufügen'}
             className="tap flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl disabled:opacity-40"
-            style={{ color: '#16130f', background: `linear-gradient(140deg, ${SAND}, #d4aa70)`, boxShadow: '0 10px 22px -12px rgba(232,197,138,0.8)' }}>
+            style={{ color: ON_GOLD, background: GOLD_METAL, boxShadow: '0 10px 22px -12px rgba(239,192,98,0.8)' }}>
             {saving ? <Loader2 size={19} className="animate-spin" /> : <Plus size={22} strokeWidth={2.4} />}
           </button>
         </div>
