@@ -1,4 +1,4 @@
-import type { RecapMuscle, RecapWeightPoint, WeeklyRecap } from '../components/recap/types';
+import type { MonthlyRecap, RecapMuscle, RecapWeightPoint, WeeklyRecap } from '../components/recap/types';
 
 /** Invented sample weeks for the recap preview; no real account data. */
 
@@ -233,3 +233,63 @@ export const RECAP_SCENARIOS: { id: string; name: string; recap: WeeklyRecap }[]
     },
   },
 ];
+
+const monthWeights = weightSeries('2026-11-30', 30, 67.6, -0.32, 0, 5);
+
+/** An invented month for the monthly recap preview. */
+export const MONTH_SCENARIO: { id: string; name: string; recap: MonthlyRecap } = {
+  id: 'month',
+  name: 'Monatsrückblick November',
+  recap: {
+    month: { year: 2026, month: 11, name: 'November', start: '2026-11-01', end: '2026-11-30' },
+    phase: 'cut',
+    headline: 'Der Monat, in dem die Kraft blieb und das Gewicht ging.',
+    hooks: [
+      { value: '+4,8 %', label: 'mehr Maximalkraft im Bankdrücken' },
+      { value: '6', label: 'Pottwale gestemmt' },
+      { value: '27 von 30', label: 'Tagen vollständig getrackt' },
+    ],
+    numbers: {
+      sessions: 15, volume_kg: 88420, minutes: 1010, tracked_days: 27, days_in_month: 30, avg_kcal: 1846,
+      previous: { sessions: 13, volume_kg: 79600, avg_kcal: 1990 },
+      best_week: { start: '2026-11-16', sessions: 4, volume_kg: 24680 },
+      comparison: { count: 6, singular: 'Pottwal', plural: 'Pottwale', unit_kg: 15000 },
+    },
+    strength: [
+      { exercise: 'Bankdrücken', points: [80.1, 81.0, 80.6, 82.2, 82.9, 83.4, 84.0].map((v, i) => ({ date: `2026-11-${String(3 + i * 4).padStart(2, '0')}`, e1rm_kg: v })), start_kg: 80.1, end_kg: 84.0, change_pct: 4.8 },
+      { exercise: 'Kniebeuge', points: [101, 102.5, 101.8, 103.6, 104.1, 104.9].map((v, i) => ({ date: `2026-11-${String(4 + i * 5).padStart(2, '0')}`, e1rm_kg: v })), start_kg: 101, end_kg: 104.9, change_pct: 3.9 },
+      { exercise: 'Rudern am Kabel', points: [78.2, 78.0, 77.6, 78.4, 77.9].map((v, i) => ({ date: `2026-11-${String(5 + i * 6).padStart(2, '0')}`, e1rm_kg: v })), start_kg: 78.1, end_kg: 77.9, change_pct: -0.3 },
+    ],
+    muscles: muscles({ Brust: 13, Rücken: 11.5, Latissimus: 9, Schultern: 10, Bizeps: 7.5, Trizeps: 8, Quadrizeps: 10.5, Beinbeuger: 5.5, Gesäß: 6, Waden: 2, Bauch: 3, Trapez: 4 }),
+    body: {
+      points: monthWeights, change_kg: -1.3, rate_kg_per_week: -0.32,
+      goal: { target_kg: 64, target_date: '2027-03-01' }, projection: { earliest: '2027-02-14', latest: '2027-03-12' }, photos: null,
+    },
+    retention: { weight_change_kg: -1.3, strength_change_pct: 2.8, verdict: 'kept' },
+    metabolism: {
+      weeks: [2310, 2290, 2280, 2265, 2250, 2245, 2236, 2230].map((value, index) => ({
+        end: new Date(Date.UTC(2026, 9, 12 + index * 7)).toISOString().slice(0, 10), expenditure_kcal: value, intake_kcal: [1890, 1920, 1810, 1870, 1850, 1790, 1880, 1846][index],
+      })),
+      current_kcal: 2230, uncertainty_kcal: 98, confidence: 'high',
+      adaptation: { change_kcal: -60, explained_by_weight_kcal: -29, unexplained_kcal: -31, possible: false }, missing: null,
+    },
+    patterns: {
+      weekdays: [1790, 1760, 1810, 1770, 1980, 2140, 1960].map((value, index) => ({ day: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][index], avg_kcal: value })),
+      target_kcal: 1800, weekend_gap_kcal: 238,
+      insights: [{ label: 'Schlaf und Kraft', detail: 'Nach weniger als 6,5 Stunden Schlaf lag deine Trainingsleistung bei 96, nach mindestens 7,5 Stunden bei 103 (100 = dein Trend).' }],
+    },
+    review: {
+      items: [{ week: 46, label: 'Kalorienziel pro Tag', from: '1.900', to: '1.800', decision: 'accepted' }, { week: 48, label: 'Zieldatum', from: '7. Feb.', to: '1. März', decision: 'kept' }],
+      summary: 'Die 100 kcal weniger aus Woche 46 haben gewirkt: seitdem fällt dein Trend wieder mit gut 0,3 kg pro Woche. Das Zieldatum hast du behalten, das Tempo spricht eher für Anfang März.',
+    },
+    coach: [
+      { title: 'Deine Kraft trägt die Diät', body: 'Bankdrücken und Kniebeuge sind trotz 1,3 kg weniger gestiegen. Das spricht dafür, dass du kaum Muskeln verlierst. Dein Protein von 2,1 g pro Kilo hilft dabei.' },
+      { title: 'Freitag bis Sonntag', body: 'Am Wochenende isst du gut 240 kcal mehr am Tag. Das kostet dich etwa 0,1 kg pro Woche, ist aber im Tempo schon eingepreist.' },
+    ],
+    proposals: [
+      { id: 'target_date', kind: 'target_date', label: 'Zieldatum', from: '7. Feb.', to: '28. Feb.', reason: 'Dein Tempo ist seit zwei Monaten stabil und zeigt auf Ende Februar bis Mitte März. Ein Zieldatum, das dazu passt, nimmt den Druck raus, ohne dass du langsamer wirst.' },
+    ],
+    no_change: null,
+    focus: ['Waden: zwei Sätze Wadenheben an jedem Beintag, im November kamen sie kaum vor.', 'Schlaf vor schweren Einheiten: mindestens 7,5 Stunden.'],
+  },
+};

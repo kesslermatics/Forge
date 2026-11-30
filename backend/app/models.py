@@ -53,6 +53,7 @@ class User(Base):
     day_notes = relationship("DayNote", back_populates="user", cascade="all, delete-orphan")
     weekly_recaps = relationship("WeeklyRecap", back_populates="user", cascade="all, delete-orphan")
     coach_dossier = relationship("CoachDossier", back_populates="user", cascade="all, delete-orphan", uselist=False)
+    monthly_recaps = relationship("MonthlyRecap", back_populates="user", cascade="all, delete-orphan")
     weight_clothing_items = relationship("WeightClothingItem", back_populates="user", cascade="all, delete-orphan")
     forge_exercises = relationship("ForgeExercise", back_populates="user", cascade="all, delete-orphan")
     forge_machine_profiles = relationship("ForgeMachineProfile", back_populates="user", cascade="all, delete-orphan")
@@ -354,6 +355,28 @@ class WeeklyRecap(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User", back_populates="weekly_recaps")
+
+
+class MonthlyRecap(Base):
+    """The story of one calendar month: the long view (strength curves, body, metabolism, patterns) and strategic proposals.
+
+    Same structure as ``WeeklyRecap``; kept in its own table so the two never collide.
+    """
+
+    __tablename__ = "monthly_recaps"
+    __table_args__ = (UniqueConstraint("user_id", "month_start", name="uq_monthly_recap_user_month"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    month_start = Column(Date, nullable=False)
+    payload = Column(JSON, nullable=False)
+    facts = Column(JSON, nullable=False, default=dict)
+    decisions = Column(JSON, nullable=False, default=dict)
+    model = Column(String(120), nullable=True)
+    seen_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", back_populates="monthly_recaps")
 
 
 class CoachDossier(Base):

@@ -33,7 +33,11 @@ Forge is a private, full-stack training coach for planning workouts, logging ses
 
 Every Monday night the past week (Monday to Sunday) becomes a full-screen story in the app: training, new bests, muscle balance, nutrition, a food "receipt", weight trend, energy balance, the coach's insights and proposals for the coming week. Python computes every number and decides which goal changes are allowed (enough data, adherence first, at most ±150 kcal per week, a calorie floor, a healthy pace; otherwise a new target date). The LLM only writes the words, picks the hook facts and invents a new weight comparison each week. Each recap, the user's decisions and a rewritten long-term coach dossier are stored, so later recaps and the Coach chat (`get_weekly_recaps`) remember earlier weeks. An unseen recap glows on the home screen; afterwards the header button opens the archive.
 
-Dokploy schedule on the backend app, Monday 03:30 (Europe/Berlin): `python -m app.services.weekly_recap`. `RECAP_MODEL` optionally sets a different OpenRouter model for it.
+The LLM sees when the calorie goal last changed and may hold an allowed proposal back with a concrete reason (too early after a change, an explained outlier); it can never add or change numbers.
+
+The **monthly recap** shows what only becomes visible over weeks: the month in numbers, strength curves of the main lifts, average weekly sets per muscle, the weight trend, first and last progress photo of the month, whether strength held while weight went down, the course of the energy expenditure with an adaptation check, weekday and recovery patterns (only statistically reliable ones) and what became of the weekly proposals. It makes the strategic proposals: target date, protein target (below 1.6–1.8 g/kg) and an optional two-week diet break after eight weeks in a deficit; calorie fine-tuning stays with the weekly recap.
+
+Dokploy schedules on the backend app (Europe/Berlin): Monday 03:30 `python -m app.services.weekly_recap`, 1st of the month 04:00 `python -m app.services.monthly_recap`. `RECAP_MODEL` optionally sets a different OpenRouter model for both.
 
 ## Architecture
 
@@ -232,7 +236,7 @@ Browser routes use `Authorization: Bearer <JWT>`. The dedicated read-only Coach-
 | Remote MCP | `/mcp` | Bearer-key-authenticated Streamable HTTP tools for external agents |
 | Forge | `/api/forge/*` | Exercise library, plans, programs, sessions, AI drafts/chat, and progress photos |
 | Coaching | `/api/briefing/*` | Reports, analysis, trends, and the coach chat |
-| Weekly recaps | `/api/recaps/*` | Latest recap, archive, seen flag and decisions on proposals |
+| Recaps | `/api/recaps/*` | Weekly and monthly recaps: home-screen recap, archive, seen flag and decisions on proposals |
 | Health | `/`, `/health` | Service availability |
 
 ## Personal API keys and MCP

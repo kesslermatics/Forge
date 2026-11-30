@@ -1,4 +1,4 @@
-import type { WeeklyRecap } from '../components/recap/types';
+import type { MonthlyRecap, WeeklyRecap } from '../components/recap/types';
 
 /**
  * API utility for communicating with the FastAPI backend.
@@ -1284,19 +1284,24 @@ export const saveDayNote = (date: string, text: string, keepalive = false) =>
 
 export type RecapDecision = 'accepted' | 'kept';
 
-export interface StoredRecap {
+interface StoredRecapBase {
   id: string;
-  week_start: string;
+  period_start: string;
   seen: boolean;
   /** Decisions already made on the recap's proposals, by proposal id. */
   decisions: Record<string, RecapDecision>;
-  recap: WeeklyRecap;
 }
+
+export type StoredRecap =
+  | (StoredRecapBase & { kind: 'week'; recap: WeeklyRecap })
+  | (StoredRecapBase & { kind: 'month'; recap: MonthlyRecap });
 
 export interface RecapSummary {
   id: string;
-  week_start: string;
-  week_number: number | null;
+  kind: 'week' | 'month';
+  period_start: string;
+  /** "Woche 48" or "November 2026". */
+  label: string;
   headline: string | null;
   seen: boolean;
 }

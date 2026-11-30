@@ -3,12 +3,12 @@ import { Hammer } from 'lucide-react';
 import { decideRecapProposal, getLatestRecap, getRecap, markRecapSeen } from '../../api/api';
 import type { StoredRecap } from '../../api/api';
 import { BackDismiss } from '../navigation';
-import WeeklyRecapPlayer from './WeeklyRecapPlayer';
+import RecapPlayer from './RecapPlayer';
 import { ArchiveSheet, RecapCard } from './RecapHomeParts';
 import type { RecapProposal } from './types';
 
 /**
- * Weekly recap on the home screen: a glowing card while the newest one is unseen, afterwards
+ * Weekly and monthly recaps on the home screen: a glowing card while the newest one is unseen, afterwards
  * only the header button (`RecapHeaderButton`) that opens the archive. Playing a recap marks it seen.
  */
 export function useWeeklyRecap(onGoalsChanged?: () => void) {
@@ -53,7 +53,7 @@ export function useWeeklyRecap(onGoalsChanged?: () => void) {
     : null;
 
   const headerButton = latest
-    ? <button type="button" onClick={() => setArchiveOpen(true)} aria-label="Wochenrückblicke öffnen"
+    ? <button type="button" onClick={() => setArchiveOpen(true)} aria-label="Rückblicke öffnen"
       className="tap relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
       style={{ color: '#ffb35c', background: 'rgba(255,140,40,0.12)', border: '1px solid rgba(255,160,80,0.28)' }}>
       <Hammer size={18} />
@@ -65,7 +65,7 @@ export function useWeeklyRecap(onGoalsChanged?: () => void) {
     {archiveOpen && <ArchiveSheet onOpen={(id) => void openById(id)} onClose={() => setArchiveOpen(false)} />}
     {playing && <>
       <BackDismiss onClose={close} />
-      <WeeklyRecapPlayer key={playing.id} recap={playing.recap} decisions={playing.decisions} onDecision={onDecision} onClose={close} />
+      <RecapPlayer key={playing.id} playable={playing.kind === 'month' ? { kind: 'month', recap: playing.recap } : { kind: 'week', recap: playing.recap }} decisions={playing.decisions} onDecision={onDecision} onClose={close} />
     </>}
   </>;
 

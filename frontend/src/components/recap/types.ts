@@ -70,7 +70,7 @@ export interface RecapWeightPoint {
 
 export interface RecapProposal {
   id: string;
-  kind: 'kcal' | 'protein' | 'target_date';
+  kind: 'kcal' | 'protein' | 'target_date' | 'diet_break';
   label: string;
   from: string;
   to: string;
@@ -124,6 +124,70 @@ export interface WeeklyRecap {
   coach: { title: string; body: string }[];
   proposals: RecapProposal[];
   /** Why there is no proposal this week (only set when `proposals` is empty). */
+  no_change?: string | null;
+  focus: string[];
+}
+
+export interface RecapStrengthCurve {
+  exercise: string;
+  /** Best estimated 1RM per session. */
+  points: { date: string; e1rm_kg: number }[];
+  start_kg: number;
+  end_kg: number;
+  change_pct: number;
+}
+
+export interface RecapPhoto {
+  id: string;
+  date: string;
+  view: string;
+}
+
+export interface MonthlyRecap {
+  month: { year: number; month: number; name: string; start: string; end: string };
+  phase: Phase;
+  headline: string;
+  hooks: RecapHook[];
+  numbers: {
+    sessions: number;
+    volume_kg: number;
+    minutes: number;
+    tracked_days: number;
+    days_in_month: number;
+    avg_kcal: number;
+    previous: { sessions: number; volume_kg: number; avg_kcal: number | null } | null;
+    best_week: { start: string; sessions: number; volume_kg: number } | null;
+    comparison: RecapComparison | null;
+  };
+  strength: RecapStrengthCurve[];
+  /** Average effective sets per week over the month. */
+  muscles: RecapMuscle[];
+  body: {
+    points: RecapWeightPoint[];
+    change_kg: number;
+    rate_kg_per_week: number;
+    goal: { target_kg: number; target_date: string } | null;
+    projection: { earliest: string; latest: string } | null;
+    photos: { first: RecapPhoto; last: RecapPhoto } | null;
+  };
+  retention: { weight_change_kg: number; strength_change_pct: number | null; verdict: 'kept' | 'gained' | 'losing' | 'stable' | 'unclear' };
+  metabolism: {
+    weeks: { end: string; expenditure_kcal: number | null; intake_kcal: number | null }[];
+    current_kcal: number | null;
+    uncertainty_kcal: number | null;
+    confidence: Confidence | null;
+    adaptation: { change_kcal: number; explained_by_weight_kcal: number; unexplained_kcal: number; possible: boolean } | null;
+    missing: string | null;
+  };
+  patterns: {
+    weekdays: { day: string; avg_kcal: number | null }[];
+    target_kcal: number;
+    weekend_gap_kcal: number | null;
+    insights: { label: string; detail: string }[];
+  };
+  review: { items: { week: number | null; label: string; from: string; to: string; decision: 'accepted' | 'kept' | 'open' }[]; summary: string };
+  coach: { title: string; body: string }[];
+  proposals: RecapProposal[];
   no_change?: string | null;
   focus: string[];
 }

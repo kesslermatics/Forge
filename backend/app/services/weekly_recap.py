@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import (
-    CoachDossier, ForgeProgramRoutine, ForgeTrainingProgram, NutritionEntry, NutritionMealSlot, ProfileGoal, User,
+    CoachDossier, ForgeProgramRoutine, ForgeTrainingProgram, MonthlyRecap, NutritionEntry, NutritionMealSlot, ProfileGoal, User,
     WeeklyRecap, WeightEntry,
 )
 from app.services import day_notes, energy_balance, nutrition_native, profile_goals
@@ -181,8 +181,8 @@ def _records(db: Session, user: User, start: date, workouts: list[dict]) -> list
     return [{k: v for k, v in record.items() if k != "_gain"} for record in records[:3]]
 
 
-def _muscles(workouts: list[dict]) -> list[dict]:
-    """Effective sets per muscle group (primary 1, secondary 0.5) for every group with landmarks."""
+def _muscles(workouts: list[dict], weeks: float = 1.0) -> list[dict]:
+    """Effective sets per week and muscle group (primary 1, secondary 0.5) for every group with landmarks."""
     if not workouts:
         return []
     sets: dict[str, float] = defaultdict(float)
@@ -198,7 +198,7 @@ def _muscles(workouts: list[dict]) -> list[dict]:
                 if name and name != primary:
                     sets[name] += 0.5 * count
     return [
-        {"muscle": MUSCLE_LABELS.get(muscle, muscle), "sets": round(sets.get(muscle, 0.0) * 2) / 2,
+        {"muscle": MUSCLE_LABELS.get(muscle, muscle), "sets": round(sets.get(muscle, 0.0) / weeks * 2) / 2,
          "mev": mev, "mav_low": mav_low, "mav_high": mav_high}
         for muscle, (mev, mav_low, mav_high, _mrv) in LANDMARKS.items()
     ]
@@ -437,6 +437,13 @@ def _allowed_proposals(phase: str, goal, energy: dict, nutrition: dict, extra: d
     return proposals, flags
 
 
+def _goal_history(db: Session, user: User, today: date) -> list[dict]:
+    """The last calorie targets with the day they started, so the LLM sees how recent a change is."""
+    goals = nutrition_native.load_goals(db, user.id)[-4:]
+    return [{"valid_from": goal.valid_from.isoformat(), "kcal": round(goal.kcal), "protein": round(goal.protein),
+             "days_ago": (today - goal.valid_from).days} for goal in goals]
+
+
 # ── hooks and comparison ─────────────────────────────────────────────────────────
 
 def _hook_candidates(training: dict, records: list[dict], nutrition: dict, extra: dict, food: dict | None, weight: dict) -> list[dict]:
@@ -528,6 +535,9 @@ Rules:
   If allowed_proposals is empty, flags.no_change_reason says why: data_too_thin (say what data is missing), eating_above_goal
   (the gap is adherence, not the goal; say so kindly and concretely), goals_fit, no_calorie_goal, no_weight_goal,
   target_date_missing_or_passed (suggest setting a new date in the profile).
+- You judge whether an allowed proposal is the right step now. Withhold it (withhold) when acting would be premature, e.g. the
+  calorie goal changed less than about two weeks ago (goal_history) so its effect cannot show yet, day notes explain the
+  deviation (illness, holiday, travel), or the trend only just turned. Otherwise keep it. Never withhold without a concrete reason.
 - Training is insight only: never propose plan changes. A muscle under its minimum for several weeks may be a focus point.
 
 Return one JSON object:
@@ -537,6 +547,7 @@ Return one JSON object:
   "comparison": {"singular": "Eisbär", "plural": "Eisbären", "unit_kg": 450},
   "coach": [{"title": "max 70 characters", "body": "max 320 characters"}],
   "proposal_reasons": {"<proposal id>": "why, max 300 characters"},
+  "withhold": {"<proposal id>": "only if you hold a proposal back: the concrete reason in German, max 200 characters"},
   "focus": ["concrete action for the coming week, max 140 characters"],
   "dossier": "updated long-term memory in German, max 1500 characters"
 }
@@ -551,13 +562,13 @@ Return one JSON object:
 """
 
 
-async def _write_texts(context: dict) -> dict | None:
+async def _write_texts(context: dict, system_prompt: str = SYSTEM_PROMPT) -> dict | None:
     try:
         client = _openai_client()
         response = await asyncio.wait_for(client.chat.completions.create(
             model=settings.recap_model or settings.openai_model,
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": json.dumps(context, ensure_ascii=False, default=str)},
             ],
             response_format={"type": "json_object"},
@@ -687,12 +698,20 @@ async def generate(db: Session, user: User, week_start: date, force: bool = Fals
         ],
         "hook_candidates": candidates,
         "allowed_proposals": [{key: proposal[key] for key in ("id", "label", "from", "to", "facts")} for proposal in proposals],
+        "goal_history": _goal_history(db, user, today),
         "flags": flags,
         "previous_recaps": [_memory_line(recap) for recap in previous],
         "dossier": dossier.text if dossier else "",
         "used_comparisons": sorted(used_objects),
     }
     written = await _write_texts(context) or {}
+
+    # The LLM may hold back an allowed proposal (too early after the last change, explained outlier, ...).
+    withhold = written.get("withhold") if isinstance(written.get("withhold"), dict) else {}
+    withheld = {p["id"]: _text(withhold.get(p["id"]), 200) for p in proposals if _text(withhold.get(p["id"]), 200)}
+    if withheld:
+        flags["withheld"] = withheld
+        proposals = [p for p in proposals if p["id"] not in withheld]
 
     comparison = _comparison(written.get("comparison"), training["volume_kg"], used_objects)
     training["comparison"] = comparison
@@ -722,7 +741,7 @@ async def generate(db: Session, user: User, week_start: date, force: bool = Fals
              "reason": _text(reasons.get(p["id"]), 300) or FALLBACK_REASONS[p["kind"]]}
             for p in proposals
         ],
-        "no_change": None if proposals else NO_CHANGE_TEXT.get(flags.get("no_change_reason", ""), "").format(gap=_de(flags.get("adherence_gap_kcal", 0))) or None,
+        "no_change": None if proposals else (next(iter(withheld.values()), None) or NO_CHANGE_TEXT.get(flags.get("no_change_reason", ""), "").format(gap=_de(flags.get("adherence_gap_kcal", 0))) or None),
         "focus": focus,
     }
     facts = {"allowed_proposals": proposals, "flags": flags, "hook_candidates": candidates, "texts_written": bool(written)}
@@ -752,7 +771,8 @@ class RecapError(ValueError):
 def serialize(recap: WeeklyRecap) -> dict:
     return {
         "id": str(recap.id),
-        "week_start": recap.week_start.isoformat(),
+        "kind": "week",
+        "period_start": recap.week_start.isoformat(),
         "seen": recap.seen_at is not None,
         "decisions": {key: value.get("decision") for key, value in (recap.decisions or {}).items()},
         "recap": recap.payload,
@@ -763,8 +783,9 @@ def summary(recap: WeeklyRecap) -> dict:
     payload = recap.payload or {}
     return {
         "id": str(recap.id),
-        "week_start": recap.week_start.isoformat(),
-        "week_number": (payload.get("week") or {}).get("number"),
+        "kind": "week",
+        "period_start": recap.week_start.isoformat(),
+        "label": f"Woche {(payload.get('week') or {}).get('number', '')}",
         "headline": payload.get("headline"),
         "seen": recap.seen_at is not None,
     }
@@ -804,9 +825,18 @@ def coach_tool_recaps(db: Session, user: User, args: dict) -> dict:
     recaps = (db.query(WeeklyRecap).filter(WeeklyRecap.user_id == user.id)
               .order_by(WeeklyRecap.week_start.desc()).limit(max(1, min(limit, 26))).all())
     dossier = db.get(CoachDossier, user.id)
+    months = (db.query(MonthlyRecap).filter(MonthlyRecap.user_id == user.id)
+              .order_by(MonthlyRecap.month_start.desc()).limit(3).all())
     return {
         "recaps": [{**_memory_line(recap), "focus": (recap.payload or {}).get("focus", []),
                     "coach_insights": (recap.payload or {}).get("coach", [])} for recap in recaps],
+        "monthly_recaps": [
+            {"month_start": recap.month_start.isoformat(), "headline": (recap.payload or {}).get("headline"),
+             "coach_insights": (recap.payload or {}).get("coach", []), "focus": (recap.payload or {}).get("focus", []),
+             "retention": (recap.payload or {}).get("retention"), "metabolism_adaptation": ((recap.payload or {}).get("metabolism") or {}).get("adaptation"),
+             "decisions": {key: value.get("decision") for key, value in (recap.decisions or {}).items()}}
+            for recap in months
+        ],
         "dossier": dossier.text if dossier else None,
     }
 

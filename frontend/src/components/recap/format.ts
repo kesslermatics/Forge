@@ -37,3 +37,5 @@ export const formatMinutes = (minutes: number) => {
   const rest = Math.round(minutes % 60);
   return hours ? `${hours}\u00a0Std. ${rest}\u00a0Min.` : `${rest}\u00a0Min.`;
 };
+
+export const monthYear = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });

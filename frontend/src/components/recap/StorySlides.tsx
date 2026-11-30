@@ -144,22 +144,17 @@ export function CoverSlide({ recap }: { recap: WeeklyRecap }) {
   </div>;
 }
 
-export function CoachSlide({ recap }: { recap: WeeklyRecap }) {
+/** One coach insight per slide, so even long ones stay readable on a phone. */
+export function CoachInsightSlide({ insight, index, total }: { insight: { title: string; body: string }; index: number; total: number }) {
   return <div className="recap-slide">
-    <h2 className="text-[34px] font-semibold leading-[1.08] tracking-tight">Was mir aufgefallen ist</h2>
-    <div className="mt-9 flex flex-col gap-8">
-      {recap.coach.map((insight, index) => <motion.section
-        key={insight.title}
-        className="pl-4"
-        style={{ borderLeft: '3px solid var(--recap-accent)' }}
-        initial={{ opacity: 0, x: -12 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ delay: 0.5 + index * 1.4, duration: 0.5 }}
-      >
-        <h3 className="text-[20px] font-semibold leading-snug" style={{ color: 'var(--recap-accent)' }}>{insight.title}</h3>
-        <p className="recap-dim mt-2 text-[15.5px] leading-[1.6]">{insight.body}</p>
-      </motion.section>)}
-    </div>
+    <p className="recap-dim text-[16px] font-medium">Was mir aufgefallen ist{total > 1 ? ` (${index + 1} von ${total})` : ''}</p>
+    <motion.h2 className="mt-5 text-[32px] font-semibold leading-[1.12] tracking-tight" style={{ color: 'var(--recap-accent)' }}
+      initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.5 }}>
+      {insight.title}
+    </motion.h2>
+    <motion.p className="mt-6 text-[19px] leading-[1.55]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9, duration: 0.6 }}>
+      {insight.body}
+    </motion.p>
   </div>;
 }
 
@@ -193,8 +188,15 @@ function ProposalCard({ proposal, decision, busy, error, onDecide }: {
 }
 
 /** The only slide that waits: proposals to accept or keep, then the focus for the coming week. */
-export function ProposalsSlide({ recap, decisions: initialDecisions = {}, onDecision, onDone }: {
-  recap: WeeklyRecap;
+export function ProposalsSlide({ recap, title = 'Für nächste Woche', decisions: initialDecisions = {}, onDecision, onDone }: {
+  recap: {
+    proposals: RecapProposal[];
+    focus: string[];
+    no_change?: string | null;
+    /** Weekly recaps only: without a reason text, thin data explains why nothing changes. */
+    energy?: WeeklyRecap['energy'];
+  };
+  title?: string;
   /** Decisions already stored for this recap. */
   decisions?: Record<string, Decision>;
   /** Applies the decision; a rejected promise keeps the card open and shows the message. */
@@ -204,7 +206,7 @@ export function ProposalsSlide({ recap, decisions: initialDecisions = {}, onDeci
   const [decisions, setDecisions] = useState<Record<string, Decision>>(initialDecisions);
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const unsure = recap.energy.expenditure_kcal == null || recap.energy.confidence === 'low';
+  const unsure = recap.energy != null && (recap.energy.expenditure_kcal == null || recap.energy.confidence === 'low');
   const noChange = recap.no_change ?? (unsure
     ? 'Deine Ziele bleiben, bis dein Verbrauch sicher geschätzt ist. Vorher wäre jede Anpassung geraten.'
     : 'Deine Ziele passen zu dem, was dein Körper gerade macht. Es bleibt alles, wie es ist.');
@@ -221,7 +223,7 @@ export function ProposalsSlide({ recap, decisions: initialDecisions = {}, onDeci
     }
   };
   return <div className="recap-slide overflow-y-auto" data-recap-scroll>
-    <h2 className="text-[34px] font-semibold leading-[1.08] tracking-tight">Für nächste Woche</h2>
+    <h2 className="text-[34px] font-semibold leading-[1.08] tracking-tight">{title}</h2>
     <div className="mt-7 flex flex-col gap-4">
       {recap.proposals.length
         ? recap.proposals.map((proposal) => <ProposalCard key={proposal.id} proposal={proposal} decision={decisions[proposal.id]}

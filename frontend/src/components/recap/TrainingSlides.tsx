@@ -97,14 +97,14 @@ const statusOf = (muscle: WeeklyRecap['muscles'][number]): keyof typeof STATUS =
  * Every muscle group, most-trained first, coloured by where its weekly sets land: under the minimum
  * for growth, working, or in the productive range. The biggest gap is called out below.
  */
-export function MusclesSlide({ recap }: { recap: WeeklyRecap }) {
+export function MusclesSlide({ recap, title = 'Wo deine Sätze hingingen' }: { recap: { muscles: WeeklyRecap['muscles'] }; title?: string }) {
   const muscles = [...recap.muscles].sort((a, b) => b.sets - a.sets || b.mev - a.mev);
   const scale = Math.max(10, ...muscles.map((muscle) => muscle.sets)) * 1.12;
   const below = muscles.filter((muscle) => muscle.sets < muscle.mev).sort((a, b) => (a.sets - a.mev) - (b.sets - b.mev));
   const worst = below[0];
   const revealAt = 0.5 + muscles.length * 0.07 + 0.5;
   return <div className="recap-slide">
-    <h2 className="text-[32px] font-semibold leading-[1.08] tracking-tight">Wo deine Sätze hingingen</h2>
+    <h2 className="text-[32px] font-semibold leading-[1.08] tracking-tight">{title}</h2>
     <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium" aria-label="Legende">
       {Object.values(STATUS).map((status) => <li key={status.label} className="flex items-center gap-1.5">
         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: status.color }} />{status.label}
@@ -127,7 +127,7 @@ export function MusclesSlide({ recap }: { recap: WeeklyRecap }) {
               className="text-[14px] font-bold tabular-nums"
               style={{ color: status === 'under' ? STATUS.under.color : 'var(--recap-fg)' }}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 + index * 0.07 }}
-            >{fmt(muscle.sets)}</motion.span>
+            >{fmt(muscle.sets, muscle.sets % 1 ? 1 : 0)}</motion.span>
           </div>
         </li>;
       })}
@@ -136,7 +136,7 @@ export function MusclesSlide({ recap }: { recap: WeeklyRecap }) {
       {worst && <motion.p className="text-[19px] font-semibold leading-snug" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: revealAt }}>
         {worst.sets === 0
           ? <>{worst.muscle}: diese Woche kein einziger Satz, für Muskelaufbau braucht es mindestens {fmt(worst.mev)}. </>
-          : <>{worst.muscle}: {fmt(worst.sets)} {worst.sets === 1 ? 'Satz' : 'Sätze'}, für Muskelaufbau braucht es mindestens {fmt(worst.mev)}. </>}
+          : <>{worst.muscle}: {fmt(worst.sets, worst.sets % 1 ? 1 : 0)} {worst.sets === 1 ? 'Satz' : 'Sätze'}, für Muskelaufbau braucht es mindestens {fmt(worst.mev)}. </>}
         {below.length > 1 && <span className="recap-dim font-normal">{below.length - 1 === 1 ? 'Eine weitere Gruppe liegt' : `${below.length - 1} weitere Gruppen liegen`} unter dem Minimum.</span>}
       </motion.p>}
     </div>

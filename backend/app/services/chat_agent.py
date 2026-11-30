@@ -227,7 +227,8 @@ TOOL_DECLARATIONS = TOOL_DECLARATIONS + ANALYTICS_DECLARATIONS + [{
         "name": "get_weekly_recaps",
         "description": (
             "The last weekly recaps (Monday to Sunday) with headline, key numbers, the coach's insights, focus points, "
-            "proposed goal changes and whether the user accepted or kept them, plus the long-term coach dossier "
+            "proposed goal changes and whether the user accepted or kept them, the last monthly recaps (strength vs. weight, "
+            "metabolic adaptation, strategic decisions) and the long-term coach dossier "
             "(patterns and preferences learned over the weeks). Use it for questions about past weeks or earlier advice."
         ),
         "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 26}}, "required": []},
