@@ -318,7 +318,7 @@ export default function Dashboard() {
 
                             {/* ── Chart ── */}
                             <div className="mt-3">
-                                <WeightJourney entries={weightHistory} goal={weightGoal} latest={weightLatest} />
+                                <WeightJourney entries={weightHistory} goal={weightGoal} />
                             </div>
 
                             {/* ── Weekly avg change ── */}

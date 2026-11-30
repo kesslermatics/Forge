@@ -1,20 +1,39 @@
-import { useRef, useState } from 'react';
-import type { PointerEvent } from 'react';
-import type { WeightHistoryData, WeightHistoryEntry, WeightMeasurement } from '../api/api';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { PointerEvent, WheelEvent } from 'react';
+import { animate, useReducedMotion } from 'motion/react';
+import type { AnimationPlaybackControls } from 'motion/react';
+import type { WeightHistoryData, WeightHistoryEntry } from '../api/api';
 import { SAND, TEXT } from './track/trackUtils';
-import { shortDay } from './nutrition/overviewUtils';
+import { arrivalDay, dayIndex, dayIso, levelAt, weightTrend } from './weightTrend';
 
 const W = 320;
-const H = 160;
-const PAD_X = 10;
-const TOP = 26;
-const BOTTOM = 22;
+const H = 168;
+const PAD_X = 6;
+const TOP = 20;
+const BOTTOM = 24;
+const INNER_W = W - PAD_X * 2;
+const INNER_H = H - TOP - BOTTOM;
 const GREEN = '#4ade80';
-const DAY = 86_400_000;
-const MIN_SPAN_KG = 2;
+const AMBER = '#f59e0b';
+const DIM = 'rgba(242,236,226,0.45)';
 
-const time = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
+// "Now" sits at three quarters of the width, with about five past days to its left and two ahead.
+const FOCUS_X = PAD_X + INNER_W * 0.75;
+const DAYS_LEFT = 5.5;
+const DAY_W = (INNER_W * 0.75) / DAYS_LEFT;
+const DAYS_RIGHT = (INNER_W * 0.25) / DAY_W;
+// The forecast always reaches at least this far beyond today (and to the goal date and arrival).
+const MIN_HORIZON = 21;
+const MIN_HALF_KG = 0.8;
+const DRAG_SLOP = 5;
+
 const kg = (value: number) => value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const berlinToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const dateOf = (day: number) => new Date(`${dayIso(day)}T12:00:00Z`);
+const dayLong = (day: number) => dateOf(day).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayShort = (day: number) => dateOf(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const weekday = (day: number) => dateOf(day).toLocaleDateString('de-DE', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /** Smooth path with horizontal tangents: round like a trend line, never overshoots a point. */
 function smooth(points: { x: number; y: number }[]): string {
@@ -27,132 +46,297 @@ function smooth(points: { x: number; y: number }[]): string {
 }
 
 /**
- * Weight over time inside the range between the starting weight and the target (both dashed).
- * Works from the first weigh-in on; tap or drag across the chart to read single days.
+ * Weight on a day-by-day timeline that can be swiped into the past and the future.
+ * Today sits at three quarters of the width, vertically centred on the trend; weigh-ins are dots,
+ * the Kalman trend is the solid line and its forecast (with a ±1σ band) runs on dashed up to the goal.
+ * Tap a dot to read that weigh-in.
  */
-export default function WeightJourney({ entries, goal, latest }: { entries: WeightHistoryEntry[]; goal: WeightHistoryData['goal'] | null; latest?: WeightMeasurement | null }) {
+export default function WeightJourney({ entries, goal }: { entries: WeightHistoryEntry[]; goal: WeightHistoryData['goal'] | null }) {
+  const reduceMotion = useReducedMotion();
+  const uid = useId().replace(/:/g, '');
+  const today = dayIndex(berlinToday());
+  const targetKg = goal?.target_kg ?? null;
+  const startKg = goal?.start_kg ?? entries[0]?.weight_kg ?? null;
+  const targetDay = goal?.target_date ? dayIndex(goal.target_date) : null;
+  const losing = targetKg !== null && startKg !== null && targetKg < startKg;
+
+  const model = useMemo(() => {
+    const firstGuess = weightTrend(entries, today);
+    if (!firstGuess) return null;
+    const eta = targetKg !== null && entries.length >= 5 ? arrivalDay(firstGuess, today, targetKg, losing) : null;
+    const end = Math.max(today + MIN_HORIZON, (targetDay ?? 0) + 7, eta !== null ? Math.min(eta + 7, today + 400) : 0);
+    const trend = weightTrend(entries, end)!;
+    return { trend, eta, end, weighed: new Map(entries.map((entry) => [dayIndex(entry.date), entry.weight_kg])) };
+  }, [entries, today, targetKg, targetDay, losing]);
+
+  const [focus, setFocus] = useState(today);
   const [selected, setSelected] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  if (entries.length === 0) return null;
+  const motionRef = useRef<AnimationPlaybackControls | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; focus: number; moved: boolean; samples: { t: number; f: number }[] } | null>(null);
+  const wheelTimer = useRef<number | undefined>(undefined);
 
-  const startKg = goal?.start_kg ?? entries[0].weight_kg;
-  const targetKg = goal?.target_kg ?? null;
+  const minFocus = model ? Math.min(today, model.trend.first + Math.floor(DAYS_LEFT) - 1) : today;
+  const maxFocus = model ? Math.max(today, model.end - Math.floor(DAYS_RIGHT)) : today;
 
-  // Daily weigh-ins swing with water and food, so from four weigh-ins on the line shows a centred 7-day trend.
-  const times = entries.map((entry) => time(entry.date));
-  const useTrend = entries.length >= 4;
-  const line = entries.map((_, index) => {
-    if (!useTrend) return entries[index].weight_kg;
-    const nearby = entries.filter((__, other) => Math.abs(times[other] - times[index]) <= 3 * DAY);
-    return nearby.reduce((sum, item) => sum + item.weight_kg, 0) / nearby.length;
-  });
+  // A new day jumps back to today.
+  const [shownToday, setShownToday] = useState(today);
+  if (shownToday !== today) { setShownToday(today); setFocus(today); }
+  useEffect(() => () => { motionRef.current?.stop(); window.clearTimeout(wheelTimer.current); }, []);
 
-  const t0 = Math.min(time(goal?.start_date ?? entries[0].date), times[0]);
-  // The last weigh-in always sits at the right edge, so the chart fills up and compresses as time passes.
-  const t1 = Math.max(times[times.length - 1], t0 + DAY);
-  const x = (t: number) => PAD_X + ((t - t0) / (t1 - t0)) * (W - PAD_X * 2);
+  if (!model || entries.length === 0) return null;
+  const { trend, eta, weighed } = model;
 
-  const values = [...line, ...entries.map((entry) => entry.weight_kg), startKg, ...(targetKg !== null ? [targetKg] : [])];
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  const centre = (low + high) / 2;
-  const span = Math.max(high - low, MIN_SPAN_KG) * 1.3;
-  const lo = centre - span / 2;
-  const y = (value: number) => TOP + (1 - (value - lo) / span) * (H - TOP - BOTTOM);
+  const glideTo = (target: number, velocity = 0) => {
+    motionRef.current?.stop();
+    const to = clamp(Math.round(target), minFocus, maxFocus);
+    if (reduceMotion) { setFocus(to); return; }
+    motionRef.current = animate(focus, to, { type: 'spring', stiffness: 260, damping: 32, velocity, onUpdate: setFocus });
+  };
 
-  const points = entries.map((entry, index) => ({ x: x(times[index]), y: y(line[index]), raw: y(entry.weight_kg) }));
-  const startY = y(startKg);
-  const targetY = targetKg !== null ? y(targetKg) : null;
-  const startOnTop = targetY === null || startY <= targetY;
+  // ── geometry ──
+  const x = (day: number) => FOCUS_X + (day - focus) * DAY_W;
+  const fromDay = Math.floor(focus - DAYS_LEFT - 1);
+  const toDay = Math.ceil(focus + DAYS_RIGHT + 1);
+  const centre = levelAt(trend, clamp(focus, trend.first, model.end));
 
-  const active = selected ?? entries.length - 1;
-  const picked = entries[active];
-  // Without a selection "Zuletzt" is the last single weighing, not the day's mean the chart works with.
-  const lastMeasurement = selected === null && latest && latest.date === picked.date ? latest : null;
-  const current = lastMeasurement ? { date: lastMeasurement.date, weight_kg: lastMeasurement.weight_kg } : picked;
-  const losing = targetKg !== null && targetKg < startKg;
-  const reached = targetKg !== null && (losing ? current.weight_kg <= targetKg : current.weight_kg >= targetKg);
-  const remaining = targetKg !== null ? Math.abs(current.weight_kg - targetKg) : null;
+  // Scale so the visible weigh-ins and trend fit; values fade in at the edges so the scale never jumps.
+  let half = MIN_HALF_KG;
+  for (let day = fromDay; day <= toDay; day++) {
+    const weight = clamp(Math.min(day - (focus - DAYS_LEFT - 1), focus + DAYS_RIGHT + 1 - day), 0, 1);
+    const point = trend.at(day);
+    const values = [weighed.get(day), point && !point.forecast ? point.level : undefined];
+    for (const value of values) if (value !== undefined) half = Math.max(half, Math.abs(value - centre) * 1.2 * weight);
+    // Ahead of the last weigh-in the forecast band is kept in view up to a few kilos.
+    if (point?.forecast && entries.length >= 5) half = Math.max(half, (Math.abs(point.level - centre) + Math.min(point.sd, 2.5)) * 1.15 * weight);
+  }
+  const y = (value: number) => TOP + INNER_H / 2 - ((value - centre) / half) * (INNER_H / 2);
 
-  const pick = (event: PointerEvent<SVGSVGElement>, toggle: boolean) => {
+  const visible = trend.points.filter((point) => point.day >= fromDay && point.day <= toDay);
+  const past = visible.filter((point) => point.day <= trend.lastObserved);
+  // Below five weigh-ins the slope is mostly noise, so no forecast is drawn yet.
+  const future = entries.length >= 5 ? visible.filter((point) => point.day >= trend.lastObserved) : [];
+  const band = future.length > 1
+    ? `M${future.map((point) => `${x(point.day).toFixed(1)} ${y(point.level + point.sd).toFixed(1)}`).join(' L')} L${[...future].reverse().map((point) => `${x(point.day).toFixed(1)} ${y(point.level - point.sd).toFixed(1)}`).join(' L')} Z`
+    : null;
+  const dots = [...weighed].filter(([day]) => day >= fromDay && day <= toDay);
+  const todayPoint = trend.at(today);
+
+  // ── header ──
+  const focusDay = Math.round(focus);
+  const focusPoint = trend.at(focusDay);
+  let label: string;
+  let value: number | null;
+  let spread: number | null = null;
+  if (selected !== null) {
+    label = `Gewogen · ${dayLong(selected)}`;
+    value = weighed.get(selected) ?? null;
+  } else if (focusPoint && focusDay > trend.lastObserved && focusDay > today) {
+    label = `Prognose · ${dayLong(focusDay)}`;
+    value = focusPoint.level;
+    spread = focusPoint.sd;
+  } else {
+    label = `Trend · ${focusDay === today ? 'heute' : dayLong(focusDay)}`;
+    value = focusPoint?.level ?? null;
+  }
+  const currentLevel = todayPoint?.level ?? trend.points[trend.points.length - 1].level;
+  const reached = targetKg !== null && (losing ? currentLevel <= targetKg : currentLevel >= targetKg);
+  const onTime = eta !== null && (targetDay === null || eta <= targetDay);
+  const forecastAtTarget = targetDay !== null && targetDay > today ? trend.at(targetDay) : null;
+
+  // ── interaction ──
+  const toViewBox = (clientX: number) => {
+    const box = svgRef.current?.getBoundingClientRect();
+    return box && box.width > 0 ? ((clientX - box.left) / box.width) * W : null;
+  };
+  const tap = (clientX: number) => {
+    const px = toViewBox(clientX);
+    if (px === null) return;
+    const day = focus + (px - FOCUS_X) / DAY_W;
+    const nearest = dots.reduce<number | null>((best, [candidate]) => (best === null || Math.abs(candidate - day) < Math.abs(best - day) ? candidate : best), null);
+    setSelected((previous) => (nearest === null || Math.abs(nearest - day) > 0.6 || previous === nearest ? null : nearest));
+  };
+  const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    motionRef.current?.stop();
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, focus, moved: false, samples: [{ t: event.timeStamp, f: focus }] };
+  };
+  const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const state = drag.current;
+    if (!state || state.id !== event.pointerId) return;
     const box = svgRef.current?.getBoundingClientRect();
     if (!box || box.width === 0) return;
-    const px = ((event.clientX - box.left) / box.width) * W;
-    let best = 0;
-    points.forEach((point, index) => { if (Math.abs(point.x - px) < Math.abs(points[best].x - px)) best = index; });
-    setSelected((previous) => (toggle && previous === best && event.pointerType !== 'mouse' ? null : best));
+    const dx = event.clientX - state.x;
+    if (!state.moved) {
+      if (Math.abs(dx) < DRAG_SLOP || Math.abs(dx) < Math.abs(event.clientY - state.y)) return;
+      state.moved = true;
+      setSelected(null);
+      svgRef.current?.setPointerCapture(event.pointerId);
+    }
+    const next = clamp(state.focus - ((dx / box.width) * W) / DAY_W, minFocus - 0.4, maxFocus + 0.4);
+    state.samples = [...state.samples.filter((sample) => event.timeStamp - sample.t < 100), { t: event.timeStamp, f: next }];
+    setFocus(next);
   };
+  const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
+    const state = drag.current;
+    drag.current = null;
+    if (!state || state.id !== event.pointerId) return;
+    if (!state.moved) { tap(event.clientX); return; }
+    const [oldest, newest] = [state.samples[0], state.samples[state.samples.length - 1]];
+    const elapsed = (newest.t - oldest.t) / 1000;
+    const velocity = elapsed > 0 ? (newest.f - oldest.f) / elapsed : 0; // days per second
+    glideTo(newest.f + velocity * 0.25, velocity);
+  };
+  const onPointerCancel = () => {
+    if (drag.current?.moved) glideTo(focus);
+    drag.current = null;
+  };
+  const onWheel = (event: WheelEvent<SVGSVGElement>) => {
+    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    motionRef.current?.stop();
+    setSelected(null);
+    setFocus((previous) => clamp(previous + event.deltaX / 40, minFocus, maxFocus));
+    window.clearTimeout(wheelTimer.current);
+    wheelTimer.current = window.setTimeout(() => setFocus((previous) => clamp(Math.round(previous), minFocus, maxFocus)), 160);
+  };
+
+  const ticks: number[] = [];
+  for (let day = Math.ceil(focus - DAYS_LEFT); day <= Math.floor(focus + DAYS_RIGHT); day++) ticks.push(day);
+  const targetY = targetKg !== null ? y(targetKg) : null;
+  const startY = startKg !== null && goal?.start_kg != null ? y(startKg) : null;
+  const inside = (value: number) => value >= TOP - 2 && value <= H - BOTTOM + 2;
 
   return (
     <div>
       <div className="flex min-h-[34px] items-end justify-between gap-3">
         <div>
-          <div className="text-[10px]" style={{ color: 'rgba(242,236,226,0.45)' }}>{selected === null ? 'Zuletzt' : 'Gewogen'} · {shortDay(current.date)}</div>
+          <div className="text-[10px]" style={{ color: DIM }}>{label}</div>
           <div className="text-[15px] font-semibold tabular-nums leading-tight" style={{ color: TEXT }}>
-            {kg(current.weight_kg)}<span className="ml-0.5 text-[10px] font-normal" style={{ color: 'rgba(242,236,226,0.45)' }}>kg</span>
+            {value !== null ? kg(value) : '–'}
+            <span className="ml-0.5 text-[10px] font-normal" style={{ color: DIM }}>kg</span>
+            {spread !== null && <span className="ml-1 text-[10px] font-normal" style={{ color: DIM }}>± {kg(spread)}</span>}
           </div>
         </div>
-        {remaining !== null && (
-          <div className="pb-0.5 text-right text-[11px] tabular-nums" style={{ color: reached ? GREEN : 'rgba(242,236,226,0.6)' }}>
-            {reached ? 'Ziel erreicht' : <>noch <span className="font-semibold" style={{ color: TEXT }}>{kg(remaining)}</span> kg bis zum Ziel</>}
+        {targetKg !== null && (
+          <div className="pb-0.5 text-right text-[11px] leading-snug tabular-nums" style={{ color: 'rgba(242,236,226,0.6)' }}>
+            {reached ? <span style={{ color: GREEN }}>Ziel erreicht</span> : (
+              <>
+                <div>noch <span className="font-semibold" style={{ color: TEXT }}>{kg(Math.abs(currentLevel - targetKg))}</span> kg</div>
+                {entries.length < 5 ? <div style={{ color: DIM }}>Prognose ab 5 Messungen</div>
+                  : eta === null ? <div style={{ color: AMBER }}>Trend läuft vom Ziel weg</div>
+                    : (
+                      <button type="button" className="tap" onClick={() => { setSelected(null); glideTo(Math.min(eta, maxFocus)); }} style={{ color: onTime ? GREEN : AMBER }}>
+                        Ziel ≈ {dayShort(eta)}{targetDay !== null && !onTime ? ` · ${Math.ceil((eta - targetDay) / 7)} Wo. später` : ''}
+                      </button>
+                    )}
+              </>
+            )}
           </div>
         )}
       </div>
 
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${W} ${H}`}
-        className="mt-1 block w-full select-none"
-        style={{ touchAction: 'pan-y' }}
-        role="img"
-        aria-label={`Gewichtsverlauf, ${entries.length} Messungen${targetKg !== null ? `, Ziel ${kg(targetKg)} kg` : ''}`}
-        onPointerDown={(event) => pick(event, true)}
-        onPointerMove={(event) => { if (event.pointerType === 'mouse' || event.buttons > 0) pick(event, false); }}
-        onPointerLeave={(event) => { if (event.pointerType === 'mouse') setSelected(null); }}
-      >
-        {targetY !== null && (
-          <rect x={PAD_X} y={Math.min(startY, targetY)} width={W - PAD_X * 2} height={Math.abs(targetY - startY)} rx={8} fill="rgba(74,222,128,0.06)" />
-        )}
+      <div className="relative">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          className="mt-1 block w-full cursor-grab select-none active:cursor-grabbing"
+          style={{ touchAction: 'pan-y' }}
+          role="img"
+          aria-label={`Gewichtsverlauf, ${entries.length} Messungen${targetKg !== null ? `, Ziel ${kg(targetKg)} kg` : ''}. Zum Blättern wischen.`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+          onWheel={onWheel}
+        >
+          <defs>
+            <clipPath id={`${uid}-plot`}><rect x={PAD_X} y={TOP - 6} width={INNER_W} height={INNER_H + 12} /></clipPath>
+            <linearGradient id={`${uid}-fade`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="white" stopOpacity={0} />
+              <stop offset="0.06" stopColor="white" stopOpacity={1} />
+              <stop offset="0.94" stopColor="white" stopOpacity={1} />
+              <stop offset="1" stopColor="white" stopOpacity={0} />
+            </linearGradient>
+            <mask id={`${uid}-edges`}><rect x={0} y={0} width={W} height={H} fill={`url(#${uid}-fade)`} /></mask>
+          </defs>
 
-        <line x1={PAD_X} x2={W - PAD_X} y1={startY} y2={startY} stroke="rgba(242,236,226,0.3)" strokeWidth={1} strokeDasharray="4 4" />
-        <text x={PAD_X + 2} y={startOnTop ? startY - 5 : startY + 12} fontSize={9.5} fill="rgba(242,236,226,0.5)">Start {kg(startKg)}</text>
-        {targetY !== null && targetKg !== null && (
-          <>
-            <line x1={PAD_X} x2={W - PAD_X} y1={targetY} y2={targetY} stroke={GREEN} strokeOpacity={0.75} strokeWidth={1} strokeDasharray="4 4" />
-            <text x={W - PAD_X - 2} y={startOnTop ? targetY + 12 : targetY - 5} fontSize={9.5} textAnchor="end" fill={GREEN}>Ziel {kg(targetKg)}</text>
-          </>
-        )}
+          <g clipPath={`url(#${uid}-plot)`} mask={`url(#${uid}-edges)`}>
+            {/* future side */}
+            <rect x={x(today + 0.5)} y={TOP - 6} width={Math.max(0, W - x(today + 0.5))} height={INNER_H + 12} fill="rgba(242,236,226,0.025)" />
+            {ticks.map((day) => (
+              <line key={`grid-${day}`} x1={x(day)} x2={x(day)} y1={TOP - 4} y2={H - BOTTOM + 4} stroke="rgba(242,236,226,0.05)" strokeWidth={1} />
+            ))}
 
-        {points.length > 1 && (
-          <path d={smooth(points)} fill="none" stroke={SAND} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="nut-draw" />
-        )}
-        {useTrend && points.map((point, index) => (
-          <circle key={`raw-${entries[index].date}`} cx={point.x} cy={point.raw} r={2.2} fill={SAND} opacity={0.4} />
-        ))}
-        {points.map((point, index) => {
-          const last = index === points.length - 1;
-          const isActive = index === active && (selected !== null || last);
-          return (
-            <circle
-              key={entries[index].date}
-              cx={point.x}
-              cy={useTrend ? point.y : point.raw}
-              r={isActive ? 5 : useTrend ? 0 : 3.6}
-              fill={isActive ? '#16130f' : SAND}
-              stroke={SAND}
-              strokeWidth={isActive ? 2.4 : 0}
-              className="nut-pop"
-              style={{ ['--d' as string]: `${Math.min(0.3 + index * 0.02, 0.9)}s` }}
-            />
-          );
-        })}
-        {selected !== null && (
-          <line x1={points[selected].x} x2={points[selected].x} y1={TOP - 8} y2={H - BOTTOM + 4} stroke="rgba(232,197,138,0.3)" strokeWidth={1} />
-        )}
+            {startY !== null && inside(startY) && (
+              <line x1={0} x2={W} y1={startY} y2={startY} stroke="rgba(242,236,226,0.25)" strokeWidth={1} strokeDasharray="4 4" />
+            )}
+            {targetY !== null && inside(targetY) && (
+              <line x1={0} x2={W} y1={targetY} y2={targetY} stroke={GREEN} strokeOpacity={0.7} strokeWidth={1} strokeDasharray="4 4" />
+            )}
+            {targetDay !== null && (
+              <line x1={x(targetDay)} x2={x(targetDay)} y1={TOP - 4} y2={H - BOTTOM + 4} stroke={GREEN} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="2 3" />
+            )}
 
-        <text x={PAD_X} y={H - 5} fontSize={9.5} fill="rgba(242,236,226,0.35)">{shortDay(new Date(t0).toISOString().slice(0, 10))}</text>
-        <text x={W - PAD_X} y={H - 5} fontSize={9.5} textAnchor="end" fill="rgba(242,236,226,0.35)">{shortDay(new Date(t1).toISOString().slice(0, 10))}</text>
-      </svg>
+            {band && <path d={band} fill={SAND} opacity={0.08} className="wj-fade-in" />}
+            {future.length > 1 && (
+              <path d={smooth(future.map((point) => ({ x: x(point.day), y: y(point.level) })))} fill="none" stroke={SAND} strokeOpacity={0.75} strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" className="wj-fade-in" />
+            )}
+            {past.length > 1 && (
+              <path d={smooth(past.map((point) => ({ x: x(point.day), y: y(point.level) })))} fill="none" stroke={SAND} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="nut-draw" />
+            )}
+
+            {dots.map(([day, weight], index) => (
+              <circle
+                key={`raw-${day}`}
+                cx={x(day)} cy={y(weight)} r={selected === day ? 4.5 : 2.8}
+                fill={selected === day ? '#16130f' : SAND} stroke={SAND} strokeWidth={selected === day ? 2 : 0}
+                opacity={selected === day ? 1 : 0.55}
+                className="nut-pop" style={{ ['--d' as string]: `${0.3 + index * 0.03}s` }}
+              />
+            ))}
+            {targetDay !== null && targetKg !== null && (
+              <circle cx={x(targetDay)} cy={y(targetKg)} r={3.5} fill="#16130f" stroke={GREEN} strokeWidth={1.6} />
+            )}
+            {todayPoint && (
+              <circle cx={x(today)} cy={y(todayPoint.level)} r={5} fill="#16130f" stroke={SAND} strokeWidth={2.4} className="nut-pop" style={{ ['--d' as string]: '0.9s' }} />
+            )}
+            {selected !== null && (
+              <line x1={x(selected)} x2={x(selected)} y1={TOP - 4} y2={H - BOTTOM + 4} stroke="rgba(232,197,138,0.35)" strokeWidth={1} />
+            )}
+          </g>
+
+          {/* goal labels, pinned to the edge when the line is out of view */}
+          {targetY !== null && targetKg !== null && (
+            <text x={W - PAD_X - 2} y={inside(targetY) ? targetY - 4 : targetY < TOP ? TOP + 6 : H - BOTTOM - 4} fontSize={9.5} textAnchor="end" fill={GREEN} opacity={inside(targetY) ? 1 : 0.7}>
+              Ziel {kg(targetKg)}{inside(targetY) ? '' : targetY > H - BOTTOM ? ' ↓' : ' ↑'}
+            </text>
+          )}
+          {startY !== null && startKg !== null && inside(startY) && (
+            <text x={PAD_X + 2} y={startY - 4} fontSize={9.5} fill="rgba(242,236,226,0.45)">Start {kg(startKg)}</text>
+          )}
+          {forecastAtTarget && targetDay !== null && x(targetDay) > PAD_X + 20 && x(targetDay) < W - PAD_X - 20 && (
+            <text x={x(targetDay)} y={TOP - 9} fontSize={9} textAnchor="middle" fill={GREEN} opacity={0.8}>Zieldatum</text>
+          )}
+
+          {ticks.map((day) => {
+            const isToday = day === today;
+            const opacity = clamp(Math.min(x(day) - PAD_X, W - PAD_X - x(day)) / 14, 0, 1);
+            return (
+              <text key={`tick-${day}`} x={x(day)} y={H - 6} fontSize={9} textAnchor="middle" opacity={opacity}
+                fill={isToday ? SAND : day > today ? 'rgba(242,236,226,0.28)' : 'rgba(242,236,226,0.4)'} fontWeight={isToday ? 600 : 400}>
+                {isToday ? 'Heute' : dateOf(day).getUTCDate() === 1 ? dayShort(day) : `${weekday(day)} ${dateOf(day).getUTCDate()}`}
+              </text>
+            );
+          })}
+        </svg>
+
+        {focusDay !== today && (
+          <button type="button" onClick={() => { setSelected(null); glideTo(today); }}
+            className="tap absolute top-1 rounded-full px-2 py-0.5 text-[10px]"
+            style={{ [focusDay > today ? 'left' : 'right']: 4, background: 'rgba(232,197,138,0.12)', color: SAND }}>
+            {focusDay > today ? '← Heute' : 'Heute →'}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
