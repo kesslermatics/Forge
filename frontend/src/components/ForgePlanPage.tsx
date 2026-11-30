@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, CalendarDays, ChevronRight, Copy, GripVertical, History, Library, Loader2, Pencil, Plus, RotateCw, Trash2, X } from 'lucide-react';
-import { completeForgeCourse, createForgePlan, createForgeProgram, deleteForgePlan, getForgePlanOverview, getForgePlans, getForgePrograms, startForgeSession, updateForgeProgram } from '../api/api';
-import type { ForgePlan, ForgePlanInput, ForgePlanOverview, ForgeProgram, ForgeProgramInput } from '../api/api';
+import { BookOpen, ChevronRight, Copy, History, Library, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { completeForgeCourse, createForgePlan, deleteForgePlan, getForgePlanOverview, getForgePlans, getForgePrograms, startForgeSession } from '../api/api';
+import type { ForgePlan, ForgePlanInput, ForgePlanOverview, ForgeProgram } from '../api/api';
 import ConfirmDialog from './ConfirmDialog';
 import ForgeProgramExportDialog from './ForgeProgramExportDialog';
 import ForgeSheet from './ForgeSheet';
-import SortableList from './forge/SortableList';
 import ProgramHero from './forge/ProgramHero';
 import ProgramCheck from './forge/ProgramCheck';
+import ProgramEditorSheet from './forge/ProgramEditorSheet';
 import TrainingDayCard from './forge/TrainingDayCard';
 import { DIM as W_DIM, EMBER, EMBER_BORDER, TEXT as W_TEXT } from './forge/workshop';
 
 const SAND = '#e8c58a'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(232,197,138,0.12)';
-const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 /** Copy only the structure of a plan (exercises, set types, profiles, notes). */
 const copyInput = (plan: ForgePlan, position: number): ForgePlanInput => ({
@@ -30,8 +29,6 @@ const copyInput = (plan: ForgePlan, position: number): ForgePlanInput => ({
   })),
 });
 
-type RoutineDraft = { key: string; plan_id: string; weekdays: number[] };
-
 export default function ForgePlanPage() {
   const navigate = useNavigate();
   const [plans, setPlans] = useState<ForgePlan[]>([]);
@@ -39,17 +36,13 @@ export default function ForgePlanPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [programSheet, setProgramSheet] = useState(false);
-  const [programName, setProgramName] = useState('');
-  const [programMode, setProgramMode] = useState<ForgeProgramInput['mode']>('rotation');
-  const [routines, setRoutines] = useState<RoutineDraft[]>([]);
   const [menuPlan, setMenuPlan] = useState<ForgePlan | null>(null);
   const [deletePlan, setDeletePlan] = useState<ForgePlan | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [overview, setOverview] = useState<ForgePlanOverview | null>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
   const activeProgram = useMemo(() => programs.find((program) => program.is_active) ?? programs[0] ?? null, [programs]);
-  const planById = useMemo(() => new Map(plans.map((plan) => [plan.id, plan])), [plans]);
 
   useEffect(() => {
     Promise.all([getForgePlans(), getForgePrograms()])
@@ -76,46 +69,6 @@ export default function ForgePlanPage() {
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Training konnte nicht gestartet werden.');
     } finally { setStartingId(null); }
-  };
-
-  const openProgram = () => {
-    setProgramName(activeProgram?.name ?? 'Mein Trainingsplan');
-    setProgramMode(activeProgram?.mode ?? 'rotation');
-    setRoutines(activeProgram
-      ? activeProgram.routines.map((routine) => ({ key: crypto.randomUUID(), plan_id: routine.plan.id, weekdays: routine.weekdays }))
-      : plans.map((plan) => ({ key: crypto.randomUUID(), plan_id: plan.id, weekdays: [] })));
-    setProgramSheet(true);
-  };
-
-  const switchMode = (mode: ForgeProgramInput['mode']) => {
-    if (mode === programMode) return;
-    setProgramMode(mode);
-    if (mode === 'rotation') { setRoutines((current) => current.map((routine) => ({ ...routine, weekdays: [] }))); return; }
-    // A weekly plan lists each routine once and merges its days.
-    setRoutines((current) => {
-      const merged = new Map<string, number[]>();
-      current.forEach((routine) => merged.set(routine.plan_id, [...new Set([...(merged.get(routine.plan_id) ?? []), ...routine.weekdays])].sort()));
-      return [...merged].map(([plan_id, weekdays]) => ({ key: crypto.randomUUID(), plan_id, weekdays }));
-    });
-  };
-
-  const toggleWeekday = (planId: string, day: number) => setRoutines((current) => {
-    const existing = current.find((routine) => routine.plan_id === planId);
-    if (!existing) return [...current, { key: crypto.randomUUID(), plan_id: planId, weekdays: [day] }];
-    const weekdays = existing.weekdays.includes(day) ? existing.weekdays.filter((value) => value !== day) : [...existing.weekdays, day].sort();
-    return weekdays.length ? current.map((routine) => (routine.plan_id === planId ? { ...routine, weekdays } : routine)) : current.filter((routine) => routine.plan_id !== planId);
-  });
-
-  const saveProgram = async () => {
-    if (!programName.trim()) { setError('Gib dem Programm einen Namen.'); return; }
-    setBusy(true); setError(null);
-    try {
-      const input: ForgeProgramInput = { name: programName.trim(), mode: programMode, is_active: true, routines: routines.map(({ plan_id, weekdays }) => ({ plan_id, weekdays })) };
-      const saved = activeProgram ? await updateForgeProgram(activeProgram.id, input) : await createForgeProgram(input);
-      setPrograms((current) => [...current.filter((program) => program.id !== saved.id), saved]);
-      setProgramSheet(false);
-    } catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Ablauf konnte nicht gespeichert werden.'); }
-    finally { setBusy(false); }
   };
 
   const duplicate = async (plan: ForgePlan) => {
@@ -149,7 +102,7 @@ export default function ForgePlanPage() {
     <header><h1 className="forge-display text-[38px]" style={{ color: TEXT }}>Dein Training</h1></header>
     {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
 
-    <ProgramHero program={activeProgram} canEdit={plans.length > 0} onEdit={openProgram} onExport={() => setExportOpen(true)} />
+    <ProgramHero program={activeProgram} canEdit={plans.length > 0} onEdit={() => setEditorOpen(true)} onExport={() => setExportOpen(true)} />
 
     <section className="space-y-3">
       <div className="flex items-end justify-between">
@@ -175,45 +128,14 @@ export default function ForgePlanPage() {
       </button>)}
     </nav>
 
-    {programSheet && <ForgeSheet label="Programm bearbeiten" onClose={() => setProgramSheet(false)} fullscreen>
-      <header className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: BORDER }}>
-        <h2 className="text-[18px] font-semibold" style={{ color: TEXT }}>Ablauf</h2>
-        <button type="button" onClick={() => setProgramSheet(false)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
-      </header>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
-        <input value={programName} onChange={(event) => setProgramName(event.target.value)} className="input-forge h-12 w-full text-[15px]" placeholder="Programmname" aria-label="Programmname" />
-        <div className="grid grid-cols-2 gap-1 rounded-2xl p-1" style={{ background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}>
-          {(['rotation', 'weekly'] as const).map((mode) => <button key={mode} type="button" onClick={() => switchMode(mode)} aria-pressed={programMode === mode} className="tap flex h-11 items-center justify-center gap-2 rounded-xl text-[13px] font-medium" style={{ color: programMode === mode ? '#16130f' : DIM, background: programMode === mode ? SAND : 'transparent' }}>{mode === 'rotation' ? <><RotateCw size={15} />Rotation</> : <><CalendarDays size={15} />Wochenplan</>}</button>)}
-        </div>
-        {programMode === 'rotation' ? <div className="space-y-3">
-          <p className="text-[12px]" style={{ color: DIM }}>Die Tage laufen der Reihe nach durch, egal an welchem Wochentag. Gedrückt halten zum Verschieben.</p>
-          <SortableList className="space-y-2" items={routines} getKey={(routine) => routine.key} onReorder={(from, to) => setRoutines((current) => { const next = [...current]; const [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next; })} renderItem={(routine, index) => <div className="flex items-center gap-3 rounded-2xl p-3" style={{ background: '#211c15', border: `1px solid ${BORDER}` }}>
-            <GripVertical size={16} style={{ color: 'rgba(242,236,226,0.25)' }} aria-hidden="true" />
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold" style={{ color: '#16130f', background: SAND }}>{index + 1}</span>
-            <span className="min-w-0 flex-1 truncate text-[14px]" style={{ color: TEXT }}>{planById.get(routine.plan_id)?.name ?? 'Gelöschter Tag'}</span>
-            <button type="button" data-nodrag onClick={() => setRoutines((current) => current.filter((item) => item.key !== routine.key))} aria-label="Aus Ablauf entfernen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={17} /></button>
-          </div>} />
-          {!routines.length && <p className="rounded-2xl p-4 text-center text-[12.5px]" style={{ color: DIM, border: `1px dashed ${BORDER}` }}>Noch keine Tage im Ablauf.</p>}
-          <div>
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-wider" style={{ color: DIM }}>Tag anhängen</p>
-            <div className="flex flex-wrap gap-1.5">{plans.map((plan) => <button key={plan.id} type="button" disabled={routines.length >= 30} onClick={() => setRoutines((current) => [...current, { key: crypto.randomUUID(), plan_id: plan.id, weekdays: [] }])} className="tap flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] disabled:opacity-40" style={{ color: SAND, border: `1px dashed ${SAND}55` }}><Plus size={14} />{plan.name}</button>)}</div>
-            <p className="mt-2 text-[11px]" style={{ color: 'rgba(242,236,226,0.35)' }}>Ein Tag darf mehrfach vorkommen, z. B. Push · Pull · Push.</p>
-          </div>
-        </div> : <div className="space-y-2">
-          <p className="text-[12px]" style={{ color: DIM }}>Tipp die Wochentage an, an denen du den Tag trainierst.</p>
-          {plans.map((plan) => {
-            const days = routines.find((routine) => routine.plan_id === plan.id)?.weekdays ?? [];
-            return <div key={plan.id} className="rounded-2xl p-3" style={{ background: '#211c15', border: `1px solid ${days.length ? `${SAND}44` : BORDER}` }}>
-              <p className="truncate text-[14px] font-medium" style={{ color: TEXT }}>{plan.name}</p>
-              <div className="mt-2 grid grid-cols-7 gap-1">{WEEKDAYS.map((day, index) => <button key={day} type="button" onClick={() => toggleWeekday(plan.id, index)} aria-pressed={days.includes(index)} className="tap h-10 rounded-xl text-[12px] font-medium" style={{ color: days.includes(index) ? '#16130f' : DIM, background: days.includes(index) ? SAND : 'rgba(255,247,235,0.05)' }}>{day}</button>)}</div>
-            </div>;
-          })}
-        </div>}
-      </div>
-      <footer className="border-t p-4" style={{ borderColor: BORDER, paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        <button type="button" onClick={() => void saveProgram()} disabled={busy} className="btn-forge flex h-12 w-full items-center justify-center gap-2 text-[14px]">{busy && <Loader2 size={16} className="animate-spin" />}Ablauf speichern</button>
-      </footer>
-    </ForgeSheet>}
+    {editorOpen && <ProgramEditorSheet program={activeProgram} plans={plans} overview={overview}
+      onClose={() => setEditorOpen(false)}
+      onSaved={(saved) => {
+        setPrograms((current) => [...current.filter((program) => program.id !== saved.id), saved]);
+        setEditorOpen(false);
+        // The program check on the page follows the saved program.
+        getForgePlanOverview().then(setOverview).catch(() => undefined);
+      }} />}
 
     {menuPlan && <ForgeSheet label="Aktionen" onClose={() => setMenuPlan(null)}>
       <div className="flex items-center justify-between pb-3"><p className="truncate text-[15px] font-semibold" style={{ color: TEXT }}>{menuPlan.name}</p><button type="button" onClick={() => setMenuPlan(null)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={18} /></button></div>
