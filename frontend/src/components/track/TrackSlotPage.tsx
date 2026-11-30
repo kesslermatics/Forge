@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Camera, ChevronRight, MessageSquareText, ScanBarcode, Search, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Camera, Check, ChevronRight, MessageSquareText, ScanBarcode, Search, Trash2, Undo2 } from 'lucide-react';
 import {
   createTrackEntry, deleteTrackEntry, getMealSlots, getTrackDay, getTrackEntries, updateTrackEntry,
   type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type TrackEntry, type TrackMacros,
@@ -14,6 +14,8 @@ import { MealBasketBar, MealBasketSheet } from './MealBasket';
 import { flyToBasket, useMealBasket } from './basketStore';
 import { MealBudgetStrip } from './Budget';
 import { SlotIcon } from './shared';
+import { useGoalStamps } from './goalStamps';
+import GoalStampBanner from './GoalStampBanner';
 import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, berlinToday, clearTrackFlash, fmt, fmtAmount, isValidIsoDate, peekTrackFlash, photoToDataUrl, shortDate } from './trackUtils';
 
 const EMPTY: TrackMacros = { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, fiber: 0, saturated: 0, salt: 0 };
@@ -47,8 +49,10 @@ async function fetchSlot(date: string, slotId: string | null): Promise<{ slot: M
   }
 }
 
-type Undo = { kind: 'added' | 'deleted'; entries: TrackEntry[]; label: string };
-const addedLabel = (entry: TrackEntry) => `${entry.name} · ${fmtAmount(entry.amount)} ${entry.unit} hinzugefügt`;
+type UndoText = { title: string; detail: string };
+type Undo = { kind: 'added' | 'deleted'; entries: TrackEntry[] } & UndoText;
+const UNDO_MS = 4500;
+const addedText = (entry: TrackEntry): UndoText => ({ title: entry.name, detail: `${fmtAmount(entry.amount)} ${entry.unit} · ${fmt(entry.kcal)} kcal` });
 
 export default function TrackSlotPage() {
   const navigate = useNavigate();
@@ -79,7 +83,7 @@ export default function TrackSlotPage() {
   // An entry added on the product page arrives via the flash store for instant feedback.
   const [addedOnProduct] = useState(peekTrackFlash);
   const [fresh, setFresh] = useState<Set<string>>(() => new Set(addedOnProduct ? [addedOnProduct.id] : []));
-  const [undo, setUndo] = useState<Undo | null>(() => addedOnProduct ? { kind: 'added', entries: [addedOnProduct], label: addedLabel(addedOnProduct) } : null);
+  const [undo, setUndo] = useState<Undo | null>(() => addedOnProduct ? { kind: 'added', entries: [addedOnProduct], ...addedText(addedOnProduct) } : null);
   const undoTimer = useRef<number>(0);
   const searchRef = useRef<HTMLInputElement>(null);
   // The tracked list sits above the search panel: when it grows or shrinks, scroll by the same amount
@@ -114,17 +118,17 @@ export default function TrackSlotPage() {
     window.setTimeout(() => setFresh((current) => { const next = new Set(current); next.delete(id); return next; }), 800);
   }, []);
 
-  const showUndo = useCallback((kind: Undo['kind'], entries: TrackEntry[], label: string) => {
+  const showUndo = useCallback((kind: Undo['kind'], entries: TrackEntry[], text: UndoText) => {
     window.clearTimeout(undoTimer.current);
-    setUndo({ kind, entries, label });
-    undoTimer.current = window.setTimeout(() => setUndo(null), 4500);
+    setUndo({ kind, entries, ...text });
+    undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
   }, []);
 
   useEffect(() => {
     if (!addedOnProduct) return;
     clearTrackFlash();
     haptic('success');
-    undoTimer.current = window.setTimeout(() => setUndo(null), 4500);
+    undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
     const freshTimer = window.setTimeout(() => setFresh(new Set()), 800);
     return () => window.clearTimeout(freshTimer);
   }, [addedOnProduct]);
@@ -147,7 +151,7 @@ export default function TrackSlotPage() {
 
   const quickAdd = async (item: FoodSummary) => {
     const entry = await addEntry(item.source, item.source_id, item.default_amount);
-    showUndo('added', [entry], addedLabel(entry));
+    showUndo('added', [entry], addedText(entry));
   };
 
   const removeEntry = async (entry: TrackEntry, offerUndo: boolean) => {
@@ -157,7 +161,7 @@ export default function TrackSlotPage() {
     try {
       await deleteTrackEntry(entry.id);
       haptic('delete');
-      if (offerUndo) showUndo('deleted', [entry], `${entry.name} entfernt`);
+      if (offerUndo) showUndo('deleted', [entry], { title: entry.name, detail: `${fmtAmount(entry.amount)} ${entry.unit} entfernt` });
       else setUndo(null);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Löschen fehlgeschlagen.');
@@ -206,7 +210,8 @@ export default function TrackSlotPage() {
       setBasketOpen(true);
     } finally {
       setBasketBusy(false);
-      if (tracked.length) showUndo('added', tracked, tracked.length === 1 ? addedLabel(tracked[0]) : `${tracked.length} Produkte · ${fmt(tracked.reduce((sum, entry) => sum + entry.kcal, 0))} kcal hinzugefügt`);
+      if (tracked.length) showUndo('added', tracked, tracked.length === 1 ? addedText(tracked[0])
+        : { title: `${tracked.length} Produkte`, detail: `zusammen ${fmt(tracked.reduce((sum, entry) => sum + entry.kcal, 0))} kcal` });
     }
   };
 
@@ -234,6 +239,7 @@ export default function TrackSlotPage() {
   // The whole day, live: the other meals as loaded plus this meal as it changes.
   const dayTotals = dayBase ? { kcal: dayBase.others.kcal + totals.kcal, protein: dayBase.others.protein + totals.protein,
     carbs: dayBase.others.carbs + totals.carbs, fat: dayBase.others.fat + totals.fat } : null;
+  const stamp = useGoalStamps(date, dayTotals, dayBase?.goals ?? null, addedOnProduct);
   const tiles = [
     { key: 'search', icon: <Search size={19} />, label: 'Suche', active: true, disabled: false },
     { key: 'barcode', icon: <ScanBarcode size={19} />, label: 'Barcode', active: false, disabled: false },
@@ -316,12 +322,22 @@ export default function TrackSlotPage() {
       onOpen={() => { setBasketError(null); setBasketOpen(true); }} onTrack={() => void trackBasket()} />}
 
     {undo && <div className="pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4" style={{ bottom: `calc(var(--forge-nav-h, 64px) + ${basketShown ? 96 : 20}px)`, transition: 'bottom 0.2s' }}>
-      <div role="status" className="forge-toast pointer-events-auto flex max-w-md items-center gap-2 rounded-2xl py-2 pl-4 pr-2 text-[13px] shadow-2xl" style={{ color: TEXT, background: '#2a2318', border: `1px solid ${SAND}44` }}>
-        <span className="min-w-0 flex-1 truncate">{undo.label}</span>
-        <button type="button" onClick={() => void undoLast()} className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 font-semibold" style={{ color: SAND }}><Undo2 size={15} />Rückgängig</button>
-        <button type="button" onClick={() => setUndo(null)} aria-label="Hinweis schließen" className="tap flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ color: DIM }}><X size={14} /></button>
+      {/* Full name on up to two lines, amount and kcal below; a thin bar runs down until it goes. */}
+      <div key={`${undo.kind}-${undo.entries.map((entry) => entry.id).join()}`} role="status"
+        className="forge-toast pointer-events-auto relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-2xl py-3 pl-4 pr-3 shadow-2xl"
+        style={{ background: 'linear-gradient(160deg, #2a2112, #1c160d)', border: '1px solid rgba(239,192,98,0.3)' }}>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={undo.kind === 'added' ? { background: GOLD_METAL, color: ON_GOLD } : { background: 'rgba(255,247,235,0.08)', color: DIM }}>
+          {undo.kind === 'added' ? <Check size={16} strokeWidth={2.8} /> : <Trash2 size={15} />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-[13.5px] font-semibold leading-snug" style={{ color: TEXT }}>{undo.title}</span>
+          <span className="mt-0.5 block text-[11.5px] tabular-nums" style={{ color: DIM }}>{undo.detail}</span>
+        </span>
+        <button type="button" onClick={() => void undoLast()} className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold" style={{ color: SAND, border: '1px solid rgba(239,192,98,0.4)' }}><Undo2 size={14} />Rückgängig</button>
+        <span aria-hidden="true" className="weight-countdown absolute bottom-0 left-0 h-[2px]" style={{ background: SAND, opacity: 0.6, animationDuration: `${UNDO_MS}ms`, animationDirection: 'reverse' }} />
       </div>
     </div>}
+    {stamp && <GoalStampBanner key={stamp.id} stamp={stamp} />}
 
     {scanOpen && <BarcodeScannerSheet
       slotId={realSlotId}
