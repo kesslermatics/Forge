@@ -6,11 +6,40 @@ import { Loader2 } from 'lucide-react';
 import { LanguageContext } from '../i18n';
 import type { Lang } from '../i18n';
 import BottomNav from './nav/BottomNav';
+import { isTabSwitch } from './nav/tabs';
 
 const SAND = '#e8c58a';
 
 const NAV_HEIGHT = 64;
 const scrollPositions = new Map<string, number>();
+
+/**
+ * After a tab press the new page appears without its entrance fade (see `isTabSwitch`): everything
+ * that shows up within the first moment is marked to skip it. Later content keeps its animation.
+ */
+const SKIP_WINDOW_MS = 1200;
+function TabSwitchMarker() {
+    const { key } = useLocation();
+    useLayoutEffect(() => {
+        const main = document.querySelector('main');
+        if (!main || !isTabSwitch()) return;
+        const skip = (root: Element) => {
+            if (root.classList.contains('forge-anim')) root.classList.add('forge-anim-skip');
+            root.querySelectorAll('.forge-anim').forEach((element) => element.classList.add('forge-anim-skip'));
+        };
+        skip(main);
+        // Runs before the next paint, so content arriving with the page's data never starts faded.
+        // A loading spinner often turns into the page in the same element, so class changes count too.
+        const observer = new MutationObserver((records) => records.forEach((record) => {
+            if (record.type === 'attributes' && record.target instanceof Element && record.target.classList.contains('forge-anim') && !record.target.classList.contains('forge-anim-skip')) record.target.classList.add('forge-anim-skip');
+            record.addedNodes.forEach((node) => { if (node instanceof Element) skip(node); });
+        }));
+        observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        const stop = window.setTimeout(() => observer.disconnect(), SKIP_WINDOW_MS);
+        return () => { window.clearTimeout(stop); observer.disconnect(); };
+    }, [key]);
+    return null;
+}
 
 /** New screens start at the top; going back restores where you were, like a native app. */
 function ScrollManager() {
@@ -110,6 +139,7 @@ export default function AppLayout() {
 
     return <LanguageContext.Provider value={lang}>
         <ScrollManager />
+        <TabSwitchMarker />
         <div className="min-h-dvh flex flex-col" style={{ background: '#16130f' }}>
             <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-28"><Outlet context={{ user, refreshUser }} /></main>
             <BottomNav hidden={keyboardOpen} />

@@ -558,3 +558,6 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 @keyframes nav-live { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,150,50,0.35)); } 50% { filter: drop-shadow(0 0 9px rgba(255,150,50,0.85)); } }
 .nav-live { animation: nav-live 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .nav-live { animation: none; filter: drop-shadow(0 0 6px rgba(255,150,50,0.6)); } }
+
+/* Pages reached through the tab bar appear at once, without the fade from transparent. */
+.forge-anim.forge-anim-skip { animation: none; }

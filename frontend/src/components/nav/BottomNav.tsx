@@ -6,7 +6,7 @@ import { haptic } from '../navigation';
 import { hasLeaveGuard, requestLeave } from '../forge/leaveGuard';
 import { AnvilIcon, ApertureIcon, CoachIcon, FuelIcon, HearthIcon } from './navIcons';
 import QuickMenu from './QuickMenu';
-import { TABS, rememberPath, rememberedPath, tabOf } from './tabs';
+import { TABS, markTabSwitch, rememberPath, rememberedPath, tabOf } from './tabs';
 import type { TabDef, TabId } from './tabs';
 import { useNavStatus } from './useNavStatus';
 
@@ -51,6 +51,7 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
 
   const open = (tab: TabDef) => {
     haptic('tap');
+    markTabSwitch();
     const live = tab.id === 'plan' && status.session ? `/forge/session/${status.session.id}` : null;
     if (live) {
       if (pathname === live) window.scrollTo({ top: 0, behavior: 'smooth' });

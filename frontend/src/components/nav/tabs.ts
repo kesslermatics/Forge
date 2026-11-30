@@ -39,3 +39,11 @@ export function rememberPath(path: string) {
 }
 
 export const rememberedPath = (tab: TabDef) => readMemory()[tab.id] ?? tab.root;
+
+/**
+ * Switching tabs shows the page at once: the entrance fade of a page (from transparent) reads as the
+ * screen dimming for half a second. A tab press marks the next page changes as a switch.
+ */
+let switchedAt = 0;
+export const markTabSwitch = () => { switchedAt = Date.now(); };
+export const isTabSwitch = () => Date.now() - switchedAt < 400;
