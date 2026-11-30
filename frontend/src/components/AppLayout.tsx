@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate, useNavigationType, NavLink } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { getMe, logoutUser, isAuthenticated, ApiError } from '../api/api';
 import type { UserInfo } from '../api/api';
-import { Loader2, Home, UtensilsCrossed, Camera, Dumbbell, MessageSquare } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { LanguageContext } from '../i18n';
 import type { Lang } from '../i18n';
-import { hasLeaveGuard, requestLeave } from './forge/leaveGuard';
+import BottomNav from './nav/BottomNav';
 
 const SAND = '#e8c58a';
 
@@ -112,20 +112,7 @@ export default function AppLayout() {
         <ScrollManager />
         <div className="min-h-dvh flex flex-col" style={{ background: '#16130f' }}>
             <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-28"><Outlet context={{ user, refreshUser }} /></main>
-            <nav className="fixed bottom-0 left-0 right-0 z-40" aria-hidden={keyboardOpen || undefined} style={{ background: 'rgba(22,19,15,0.92)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(232,197,138,0.1)', transform: keyboardOpen ? 'translateY(110%)' : 'none', transition: 'transform 0.2s ease' }}>
-                <div className="max-w-2xl mx-auto grid grid-cols-5 h-16"><Tab to="/dashboard" icon={<Home size={21} />} label="Home" /><Tab to="/forge" except="/forge/progress" icon={<Dumbbell size={21} />} label="Plan" /><Tab to="/chat" icon={<MessageSquare size={21} />} label="Coach" /><Tab to="/nutrition/track" activePrefix="/nutrition" icon={<UtensilsCrossed size={21} />} label="Ernährung" /><Tab to="/forge/progress" icon={<Camera size={21} />} label="Progress" /></div>
-            </nav>
+            <BottomNav hidden={keyboardOpen} />
         </div>
     </LanguageContext.Provider>;
-}
-
-/**
- * `activePrefix`: the tab also counts as active on every page below this path (e.g. all nutrition pages).
- * `except`: pages below `to` that belong to another tab (Progress lives under /forge but is its own tab).
- */
-function Tab({ to, icon, label, activePrefix, except }: { to: string; icon: React.ReactNode; label: string; activePrefix?: string; except?: string }) {
-    const navigate = useNavigate();
-    const { pathname } = useLocation();
-    const underPrefix = activePrefix ? pathname === activePrefix || pathname.startsWith(`${activePrefix}/`) : false;
-    return <NavLink to={to} onClick={(event) => { if (hasLeaveGuard()) { event.preventDefault(); requestLeave(() => navigate(to)); } }} className="relative flex flex-col items-center justify-center gap-1 tap">{({ isActive: linkActive }) => { const excluded = except ? pathname === except || pathname.startsWith(`${except}/`) : false; const isActive = (linkActive || underPrefix) && !excluded; return <><span style={{ color: isActive ? SAND : 'rgba(255,247,235,0.35)', transition: 'color 0.2s' }}>{icon}</span><span className="text-[10px] font-medium tracking-wide" style={{ color: isActive ? SAND : 'rgba(255,247,235,0.3)', transition: 'color 0.2s' }}>{label}</span>{isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full" style={{ background: SAND }} />}</>; }}</NavLink>;
 }

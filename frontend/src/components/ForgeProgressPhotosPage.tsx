@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Camera, ChevronLeft, ChevronRight, Film, Loader2, LockKeyhole, Plus, Undo2, X } from 'lucide-react';
 import {
   createForgeProgressPhoto, deleteForgeProgressPhoto, fetchForgeProgressPhotoImage,
@@ -7,6 +8,7 @@ import {
 import type { ForgeProgressPhoto, ForgeProgressPhotoView } from '../api/api';
 import ConfirmDialog from './ConfirmDialog';
 import { haptic } from './navigation';
+import { refreshNavStatus } from './nav/useNavStatus';
 import ProgressCamera from './progress/ProgressCamera';
 import CompareSlider from './progress/CompareSlider';
 import PhotoViewer from './progress/PhotoViewer';
@@ -47,7 +49,9 @@ export default function ForgeProgressPhotosPage() {
   const requested = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [camera, setCamera] = useState<ForgeProgressPhotoView | null>(null);
+  const [params, setParams] = useSearchParams();
+  // `?camera=1` (quick menu, app shortcut) opens the camera straight away.
+  const [camera, setCamera] = useState<ForgeProgressPhotoView | null>(() => params.get('camera') ? storedView() : null);
   const [uploading, setUploading] = useState<{ url: string; view: ForgeProgressPhotoView } | null>(null);
   const [saved, setSaved] = useState<ForgeProgressPhoto | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -60,6 +64,7 @@ export default function ForgeProgressPhotosPage() {
   const [timelapse, setTimelapse] = useState(false);
 
   useEffect(() => { urlsRef.current = urls; }, [urls]);
+  useEffect(() => { if (params.get('camera')) setParams({}, { replace: true }); }, [params, setParams]);
   useEffect(() => () => Object.values(urlsRef.current).forEach((url) => URL.revokeObjectURL(url)), []);
 
   useEffect(() => {
@@ -114,6 +119,7 @@ export default function ForgeProgressPhotosPage() {
       setCompareView(view);
       setPair(null);
       haptic('success');
+      refreshNavStatus();
     } catch (caught: unknown) {
       URL.revokeObjectURL(localUrl);
       setError(caught instanceof Error ? caught.message : 'Foto konnte nicht gespeichert werden.');
@@ -135,6 +141,7 @@ export default function ForgeProgressPhotosPage() {
       setPair(null);
       if (viewer !== null) setViewer(rest.length ? Math.min(viewer, rest.length - 1) : null);
       haptic('delete');
+      refreshNavStatus();
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Foto konnte nicht gelöscht werden.');
     } finally { setBusy(false); }

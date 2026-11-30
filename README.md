@@ -59,6 +59,10 @@ The live session uses the same forge look without getting in the way of logging:
 
 The progress page stays neutral so skin tones look true: cool steel for structure, ember only on the camera button. "Foto machen" opens an in-app camera (rear camera first, for mirror photos) with the last photo of the chosen view laid over the live image as a ghost, a 3/10-second self-timer, camera flip and gallery import; when the browser camera is unavailable it falls back to the phone's own camera. The photo is saved the moment it is taken (today, chosen view) and develops in place, with undo, a details sheet for date/view/note and an offer for the next view. Below: before and after of one view with a drag seam on the image, a flipbook of the view, and the history by day with the weight of each day. Photos are never cropped; images are encoded in the browser (WebP, or JPEG where WebP encoding is missing) and normalized again on the server.
 
+### Tab bar
+
+Each area lights up in its own colour (fire for home, plan and coach, gold for nutrition, steel for progress) and a glowing bar slides to the active tab; the icons are drawn for Forge (hearth, anvil, coach with spark, fuel flame, aperture). While a session runs, "Plan" becomes the live training with its clock and leads straight back into it. Tapping the open tab goes to its start page or scrolls up; every tab remembers where you were for as long as the app runs. A long press (or right click) opens a quick menu: start the next training, track a meal, ask the coach a prepared question, take a progress photo. Small dots mark an unread recap (home) and a progress photo older than a week. The installed app offers the same jumps as app shortcuts (Android).
+
 ## Architecture
 
 ```text

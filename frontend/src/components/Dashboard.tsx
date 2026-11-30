@@ -20,6 +20,7 @@ import NutritionToday from './home/NutritionToday';
 import WeightGoalCard from './home/WeightGoalCard';
 import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
+import { refreshNavStatus } from './nav/useNavStatus';
 
 const SAND = '#e8c58a';
 const TEXT_DIM = 'rgba(242,236,226,0.45)';
@@ -159,6 +160,7 @@ export default function Dashboard() {
         try {
             await deleteForgeSession(activeForgeSession.id);
             setActiveForgeSession(null);
+            refreshNavStatus();
             refreshForgeDashboard();
         } catch (caught: unknown) {
             setForgeError(caught instanceof Error ? caught.message : 'Session konnte nicht verworfen werden.');

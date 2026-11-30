@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../i18n';
 import { createChatConversation, streamChatMessage } from '../api/api';
 import type { ChatAgentDetail, ChatConversation, ChatMessage, ChatStreamEvent } from '../api/api';
@@ -24,7 +25,9 @@ export default function ChatPage() {
     const { lang } = useLanguage();
     const [active, setActive] = useState<ChatConversation | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [input, setInput] = useState('');
+    const [params, setParams] = useSearchParams();
+    // `?ask=` (the coach's quick menu) puts a question ready to send.
+    const [input, setInput] = useState(() => params.get('ask') ?? '');
     const [loading, setLoading] = useState(false);
     const [initializing, setInitializing] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -62,6 +65,12 @@ export default function ChatPage() {
             endRef.current?.scrollIntoView({ behavior: 'smooth' });
         }
     }, [messages, loading, toolSteps]);
+
+    useEffect(() => {
+        if (initializing || !params.get('ask')) return;
+        textareaRef.current?.focus();
+        setParams({}, { replace: true });
+    }, [initializing, params, setParams]);
 
     const handleStreamEvent = (event: ChatStreamEvent) => {
         if (event.type === 'tool_started' && event.tool && event.label) {

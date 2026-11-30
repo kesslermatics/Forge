@@ -6,6 +6,7 @@ import { BackDismiss } from '../navigation';
 import RecapPlayer from './RecapPlayer';
 import { ArchiveSheet, RecapCard } from './RecapHomeParts';
 import type { RecapProposal } from './types';
+import { refreshNavStatus } from '../nav/useNavStatus';
 
 /**
  * Weekly and monthly recaps on the home screen: a glowing card while the newest one is unseen, afterwards
@@ -23,7 +24,7 @@ export function useWeeklyRecap(onGoalsChanged?: () => void) {
   const play = useCallback((stored: StoredRecap) => {
     setPlaying(stored);
     if (!stored.seen) {
-      markRecapSeen(stored.id).then((seen) => setLatest((current) => (current?.id === seen.id ? seen : current))).catch(() => { });
+      markRecapSeen(stored.id).then((seen) => { setLatest((current) => (current?.id === seen.id ? seen : current)); refreshNavStatus(); }).catch(() => { });
     }
   }, []);
 

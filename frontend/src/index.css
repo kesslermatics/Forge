@@ -553,3 +553,8 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 @keyframes photo-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .photo-fade-in { animation: photo-fade-in 0.45s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .photo-develop, .photo-safelight, .photo-fade-in { animation: none; } .photo-safelight { opacity: 0; } }
+
+/* Tab bar: a running session breathes in the "Plan" tab. */
+@keyframes nav-live { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,150,50,0.35)); } 50% { filter: drop-shadow(0 0 9px rgba(255,150,50,0.85)); } }
+.nav-live { animation: nav-live 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .nav-live { animation: none; filter: drop-shadow(0 0 6px rgba(255,150,50,0.6)); } }

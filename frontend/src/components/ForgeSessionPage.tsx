@@ -33,6 +33,7 @@ import type { RecordHit } from './forgeSession/ForgeFx';
 import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
 import './recap/recap.css';
+import { refreshNavStatus } from './nav/useNavStatus';
 import {
   BORDER, DIM, FORGE_BUTTON, SAND, SET_ROW_COLUMNS, TEXT, coachDecisionFor, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
   needsCoaching, parseWeightInput, toUpdateInput,
@@ -730,6 +731,7 @@ export default function ForgeSessionPage() {
       const server = await enqueue(() => completeForgeSession(current.id, applyPlanChanges), 'Session konnte nicht abgeschlossen werden.');
       commitSession(server);
       setCompletionChanges(null);
+      refreshNavStatus();
       haptic([20, 60, 20, 60, 40]);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setStoryOpen(true);
