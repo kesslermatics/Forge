@@ -918,6 +918,13 @@ export interface ForgePlanOverview {
   };
 }
 export const getForgePlanOverview = () => apiRequest<ForgePlanOverview>('/api/forge/plan-overview', { cache: 'no-store' });
+
+/** The training archive (`GET /api/forge/history-overview`): sessions newest first, records newest first. */
+export interface ForgeHistoryOverview {
+  sessions: { id: string; name: string; plan_id: string | null; date: string; minutes: number; volume_kg: number; sets: number; records: number }[];
+  records: { date: string; session_id: string; exercise: string; weight_kg: number | null; reps: number; e1rm_kg: number; previous_e1rm_kg: number }[];
+}
+export const getForgeHistoryOverview = () => apiRequest<ForgeHistoryOverview>('/api/forge/history-overview', { cache: 'no-store' });
 export const createForgePlan = (data: ForgePlanInput) =>
   apiRequest<ForgePlan>('/api/forge/plans', { method: 'POST', body: JSON.stringify(data) });
 export const updateForgePlan = (id: string, data: ForgePlanInput) =>

@@ -87,7 +87,7 @@ from app.services.ai_service import (
     generate_forge_session_start_coaching,
 )
 from app.services.forge_session_agent import run_session_agent
-from app.services import day_notes, forge_home, forge_plan_overview, nutrition_native, profile_goals, session_story
+from app.services import day_notes, forge_history, forge_home, forge_plan_overview, nutrition_native, profile_goals, session_story
 from app.services.google_health_service import export_completed_session
 
 router = APIRouter(prefix="/api/forge", tags=["Forge"])
@@ -3122,6 +3122,12 @@ async def complete_session(
         clear_applied_plan_id=applied_plan_id,
     )
     return _serialize_session(session)
+
+
+@router.get("/history-overview")
+def get_history_overview(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Every completed session with volume and new records, plus the records in the order they were set."""
+    return forge_history.overview(db, current_user)
 
 
 @router.get("/plan-overview")

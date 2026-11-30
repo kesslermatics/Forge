@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { Check, Plus, Search, X } from 'lucide-react';
 import type { ForgeExercise } from '../../api/api';
 import ForgeSheet from '../ForgeSheet';
-import EquipmentIcon from './EquipmentIcon';
+import MuscleGlyph from './MuscleGlyph';
+import { FilterButton, FilterPanel, FilterSummary } from './ExerciseFilter';
 import ExerciseFormSheet from './ExerciseFormSheet';
 import { EQUIPMENT, equipmentLabel, muscleLabel, muscleOrder, relativeDays } from './labels';
 
-const SAND = '#e8c58a'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(232,197,138,0.12)';
+const SAND = '#ffb35c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(255,154,60,0.15)';
 const RECENT_LIMIT = 6;
 
 interface Props {
@@ -30,7 +31,7 @@ interface Props {
 
 const lastUsed = (exercise: ForgeExercise) => exercise.last_performance?.completed_at ?? null;
 
-/** Full-screen exercise picker: search, muscle and equipment chips, recent first, inline create. */
+/** Full-screen exercise picker: search with a filter panel (no chips), recent first, inline create. */
 export default function ExercisePickerSheet({
   exercises, title, multiple = false, disabledIds = [], disabledLabel = 'Schon drin', preferMuscle = null,
   confirmLabel = (count) => (count ? `${count} ${count === 1 ? 'Übung' : 'Übungen'} hinzufügen` : 'Übungen auswählen'),
@@ -40,6 +41,7 @@ export default function ExercisePickerSheet({
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('');
   const [equipment, setEquipment] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [form, setForm] = useState<{ name: string } | null>(null);
 
@@ -93,9 +95,9 @@ export default function ExercisePickerSheet({
     const isSelected = selected.includes(exercise.id);
     const used = relativeDays(lastUsed(exercise));
     return <button key={exercise.id} type="button" onClick={() => choose(exercise)} disabled={disabled} aria-pressed={multiple ? isSelected : undefined} className="tap flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left disabled:opacity-45" style={{ background: isSelected ? 'rgba(232,197,138,0.1)' : 'transparent', border: `1px solid ${isSelected ? `${SAND}55` : 'transparent'}` }}>
-      <EquipmentIcon equipment={exercise.equipment} size={40} />
+      <MuscleGlyph primary={exercise.primary_muscle_group} secondary={exercise.secondary_muscle_groups} size={42} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14.5px] font-medium" style={{ color: TEXT }}>{exercise.name}</span>
+        <span className="line-clamp-2 text-[14.5px] font-medium leading-snug" style={{ color: TEXT }}>{exercise.name}</span>
         <span className="mt-0.5 block truncate text-[11.5px]" style={{ color: DIM }}>{muscleLabel(exercise.primary_muscle_group)} · {equipmentLabel(exercise.equipment)}{used ? ` · ${used}` : ''}</span>
       </span>
       {disabled ? <span className="shrink-0 text-[11px]" style={{ color: DIM }}>{disabledLabel}</span>
@@ -104,21 +106,22 @@ export default function ExercisePickerSheet({
     </button>;
   };
 
-  const chip = (active: boolean, label: string, onClick: () => void) => <button type="button" onClick={onClick} aria-pressed={active} className="tap h-9 shrink-0 rounded-full px-3.5 text-[12.5px]" style={{ color: active ? '#16130f' : TEXT, background: active ? SAND : 'rgba(255,247,235,0.05)', border: `1px solid ${active ? SAND : BORDER}` }}>{label}</button>;
-
   return <ForgeSheet label={title} onClose={onClose} fullscreen>
     <header className="space-y-3 border-b px-4 pb-3 pt-3" style={{ borderColor: BORDER }}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[18px] font-semibold" style={{ color: TEXT }}>{title}</h2>
         <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
       </div>
-      <label className="flex h-12 items-center gap-2 rounded-2xl px-3.5" style={{ background: 'rgba(255,247,235,0.05)', border: `1px solid ${BORDER}` }}>
+      <div className="flex gap-2">
+      <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3.5" style={{ background: 'rgba(255,247,235,0.05)', border: `1px solid ${BORDER}` }}>
         <Search size={17} style={{ color: DIM }} />
         <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" enterKeyHint="search" placeholder={`${library.length} Übungen durchsuchen`} className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" style={{ color: TEXT }} aria-label="Übung suchen" />
         {query && <button type="button" onClick={() => setQuery('')} aria-label="Suche leeren" className="tap p-1" style={{ color: DIM }}><X size={16} /></button>}
       </label>
-      <div className="forge-chip-row -mx-4 flex gap-1.5 overflow-x-auto px-4">{chip(!muscle, 'Alle', () => setMuscle(''))}{muscles.map((item) => chip(muscle === item, muscleLabel(item), () => setMuscle(muscle === item ? '' : item)))}</div>
-      {equipmentOptions.length > 1 && <div className="forge-chip-row -mx-4 flex gap-1.5 overflow-x-auto px-4">{equipmentOptions.map((item) => chip(equipment === item.value, item.label, () => setEquipment(equipment === item.value ? '' : item.value)))}</div>}
+        <FilterButton open={filterOpen} active={Boolean(muscle || equipment)} onClick={() => setFilterOpen(!filterOpen)} />
+      </div>
+      {filterOpen && <FilterPanel muscles={muscles} equipment={equipmentOptions} muscle={muscle} equipmentValue={equipment} onMuscle={setMuscle} onEquipment={setEquipment} />}
+      <FilterSummary parts={[muscle && muscleLabel(muscle), equipment && equipmentLabel(equipment)].filter(Boolean) as string[]} count={matches.length} onClear={() => { setMuscle(''); setEquipment(''); }} />
     </header>
 
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6 pt-2">
