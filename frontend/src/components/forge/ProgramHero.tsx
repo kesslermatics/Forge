@@ -37,8 +37,9 @@ function RotationChain({ program }: { program: ForgeProgram }) {
               : { color: TEXT, background: '#211b14', border: `1px solid ${EMBER_BORDER}` }}>
           {done ? <Check size={13} strokeWidth={2.6} /> : index + 1}
         </span>
-        <span className={`min-w-0 flex-1 truncate ${isNext ? 'forge-display text-[22px]' : 'text-[14px] font-medium'}`} style={{ color: isNext ? HOT : done ? FAINT : TEXT }}>{routine.plan.name}</span>
-        {isNext && <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.16em]" style={{ color: EMBER }}>Als Nächstes</span>}
+        <span className={`min-w-0 flex-1 ${isNext ? 'forge-display line-clamp-2 text-[22px]' : 'truncate text-[14px] font-medium'}`} style={{ color: isNext ? HOT : done ? FAINT : TEXT }}>
+          {routine.plan.name}{isNext && <span className="sr-only"> (als Nächstes)</span>}
+        </span>
       </li>;
     })}
   </ol>;
@@ -81,7 +82,7 @@ export default function ProgramHero({ program, canEdit, onEdit, onExport }: { pr
     <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: EMBER }}>
       {weekly ? <CalendarDays size={12} /> : <RotateCw size={12} />}{program ? (weekly ? 'Wochenplan' : 'Rotation') : 'Programm'}
     </p>
-    <h2 className="forge-display mt-1.5 truncate text-[30px]" style={{ color: TEXT }}>{program?.name ?? 'Noch kein Programm'}</h2>
+    <h2 className="forge-display mt-1 line-clamp-2 text-[30px]" style={{ color: TEXT }}>{program?.name ?? 'Noch kein Programm'}</h2>
     {program ? (weekly ? <WeekStrip program={program} /> : <RotationChain program={program} />)
       : <p className="mt-2 text-[13px] leading-relaxed" style={{ color: DIM }}>Leg fest, in welcher Reihenfolge oder an welchen Tagen du trainierst.</p>}
     <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">

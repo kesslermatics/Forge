@@ -903,8 +903,13 @@ export const generateForgePlanEditDraft = (data: { instructions: string; name: s
 export const getForgePlans = () => apiRequest<ForgePlan[]>('/api/forge/plans');
 
 /** How each training day has been going, and the program check (`GET /api/forge/plan-overview`). */
+/** A best set: weight (null = bodyweight) × reps, its estimated 1RM and the day. */
+export interface ForgeBestSet { weight_kg: number | null; reps: number; e1rm_kg: number | null; date: string }
+
 export interface ForgePlanOverview {
   days: Record<string, { last_date: string | null; sessions: number; volumes: { date: string; volume_kg: number }[]; records_28d: number }>;
+  /** Per library exercise: best set ever (by estimated 1RM) and the best set of the last session. */
+  exercises: Record<string, { record: ForgeBestSet | null; last: ForgeBestSet | null }>;
   program_check: null | {
     mode: ForgeProgramMode;
     /** Sessions per week the check assumes (weekly plan: scheduled days; rotation: trained over four weeks). */

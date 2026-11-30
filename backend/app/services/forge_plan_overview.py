@@ -1,5 +1,5 @@
-"""Facts for the plan page: how each training day has been going, and what the program gives every
-muscle group per week.
+"""Facts for the plan pages: how each training day has been going, the best and the last set of every
+exercise, and what the program gives every muscle group per week.
 
 Program check: working sets per muscle group and week as the plan is written (primary muscle 1,
 secondary 0.5, the same counting as the weekly recap), next to the weekly landmarks. A weekly plan
@@ -45,6 +45,25 @@ def _records_by_session(history_oldest_first: list[dict]) -> dict[str, int]:
             best[key] = max(previous or 0.0, top["e1rm_kg"])
         counts[workout["id"]] = count
     return counts
+
+
+def _exercise_bests(history: list[dict]) -> dict[str, dict]:
+    """Per library exercise: the best set ever (by estimated 1RM) and the best set of the last session."""
+    bests: dict[str, dict] = {}
+    for workout in history:  # oldest first, so "last" ends as the newest
+        for exercise in workout.get("exercises", []):
+            exercise_id = exercise.get("exercise_id")
+            top = _best(_working(exercise))
+            if not exercise_id or not top:
+                continue
+            entry = bests.setdefault(exercise_id, {"record": None, "last": None})
+            entry["last"] = {**top, "date": workout["local_date"]}
+            record = entry["record"]
+            if top["e1rm_kg"] and (record is None or (record["e1rm_kg"] or 0) < top["e1rm_kg"]):
+                entry["record"] = {**top, "date": workout["local_date"]}
+            elif record is None:
+                entry["record"] = {**top, "date": workout["local_date"]}
+    return bests
 
 
 def _plan_sets(plan: ForgeTrainingPlan) -> dict[str, float]:
@@ -110,4 +129,4 @@ def overview(db: Session, user: User) -> dict:
     program = (db.query(ForgeTrainingProgram)
                .filter(ForgeTrainingProgram.user_id == user.id, ForgeTrainingProgram.is_active.is_(True))
                .order_by(ForgeTrainingProgram.created_at.desc()).first())
-    return {"days": days, "program_check": _program_check(program, history)}
+    return {"days": days, "exercises": _exercise_bests(history), "program_check": _program_check(program, history)}

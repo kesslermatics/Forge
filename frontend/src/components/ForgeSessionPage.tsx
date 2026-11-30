@@ -807,7 +807,7 @@ export default function ForgeSessionPage() {
         <button type="button" onClick={() => void leave()} aria-label="Zurück zum Dashboard" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><ArrowLeft size={19} /></button>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>{active ? 'Live Session' : editing ? 'Abgeschlossen · Bearbeiten' : 'Abgeschlossen'}</p>
-          <h1 className="recap-display mt-1.5 truncate pb-1 text-[30px] leading-[1.05]" style={{ color: active ? heatColor(0.75 + progress * 0.25) : TEXT, transition: 'color 0.8s' }}>{session.name}</h1>
+          <h1 className="recap-display mt-1.5 truncate text-[30px] leading-[1.12]" style={{ color: active ? heatColor(0.75 + progress * 0.25) : TEXT, transition: 'color 0.8s' }}>{session.name}</h1>
           {session.description && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug" style={{ color: DIM }}>{session.description}</p>}
         </div>
         <div className="text-right">

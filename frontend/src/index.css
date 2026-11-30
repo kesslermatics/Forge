@@ -95,7 +95,8 @@ body {
 .forge-display {
   font-family: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
   font-weight: 800;
-  line-height: 0.95;
+  /* Tall enough that truncated or clamped names never cut off ascenders, umlauts or descenders. */
+  line-height: 1.12;
   letter-spacing: -0.005em;
   font-variant-numeric: tabular-nums;
 }

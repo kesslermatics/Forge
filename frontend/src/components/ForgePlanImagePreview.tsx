@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { fetchForgePlanImage } from '../api/api';
 import type { ForgePlan } from '../api/api';
 
-export default function ForgePlanImagePreview({ plan, className }: { plan: ForgePlan; className: string }) {
+/** `fit`: contain (thumbnail, whole image) or cover (banner, fills the frame). */
+export default function ForgePlanImagePreview({ plan, className, fit = 'contain' }: { plan: ForgePlan; className: string; fit?: 'contain' | 'cover' }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,6 +27,6 @@ export default function ForgePlanImagePreview({ plan, className }: { plan: Forge
 
   if (!plan.has_image) return null;
   return <div className={`pointer-events-none shrink-0 overflow-hidden ${className}`}>
-    {imageUrl && <img src={imageUrl} alt={`Bild für ${plan.name}`} className="h-full w-full object-contain" />}
+    {imageUrl && <img src={imageUrl} alt={`Bild für ${plan.name}`} className={`h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} />}
   </div>;
 }

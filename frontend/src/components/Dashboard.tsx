@@ -190,7 +190,7 @@ export default function Dashboard() {
             <header className="forge-anim flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                     <p className="text-[13px]" style={{ color: TEXT_DIM }}>{greeting},</p>
-                    <h1 className="forge-display mt-1 truncate pb-0.5 text-[38px] leading-[1.02]" style={{ color: '#f2ece0' }}>
+                    <h1 className="forge-display mt-1 truncate text-[38px]" style={{ color: '#f2ece0' }}>
                         {user?.first_name || user?.username}
                     </h1>
                 </div>

@@ -1,24 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, CalendarDays, ChevronDown, Copy, Dumbbell, GripVertical, History, Loader2, MoreHorizontal, Plus,
-  Replace, RotateCcw, Sparkles, Trash2, Undo2, X,
+  ArrowLeft, CalendarDays, ChevronDown, Copy, Dumbbell, GripVertical, History, ImagePlus, Loader2, MoreHorizontal, Play, Plus,
+  Replace, RotateCcw, Sparkles, Trash2, Trophy, Undo2, X,
 } from 'lucide-react';
-import { createForgePlan, deleteForgePlan, generateForgePlanEditDraft, getForgeExercises, getForgePlans, updateForgePlan } from '../api/api';
-import type { ForgeExercise, ForgePlan, ForgePlanInput, ForgePlanType } from '../api/api';
+import { createForgePlan, deleteForgePlan, generateForgePlanEditDraft, getForgeExercises, getForgePlanOverview, getForgePlans, getForgePrograms, startForgeSession, updateForgePlan } from '../api/api';
+import type { ForgeBestSet, ForgeExercise, ForgePlan, ForgePlanInput, ForgePlanOverview, ForgePlanType } from '../api/api';
 import ConfirmDialog from './ConfirmDialog';
 import ForgePlanImageCard from './ForgePlanImageCard';
 import ForgeSheet from './ForgeSheet';
-import EquipmentIcon from './forge/EquipmentIcon';
+import ForgePlanImagePreview from './ForgePlanImagePreview';
+import MuscleGlyph from './forge/MuscleGlyph';
+import MuscleBars from './forge/MuscleBars';
+import { FORGE_BUTTON } from './forgeSession/shared';
 import ExercisePickerSheet from './forge/ExercisePickerSheet';
 import SortableList from './forge/SortableList';
 import Stepper from './forge/Stepper';
 import SwipeToDelete from './forge/SwipeToDelete';
 import { requestLeave, setLeaveGuard } from './forge/leaveGuard';
 import { useGoBack } from './navigation';
-import { estimateMinutes, machineCapable, muscleLabel } from './forge/labels';
+import { equipmentLabel, estimateMinutes, machineCapable, relativeDays } from './forge/labels';
 
-const SAND = '#e8c58a'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(232,197,138,0.12)';
+// Workshop colours of the training area: ember accents instead of sand.
+const SAND = '#ffb35c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(255,154,60,0.15)';
+const HOT = '#ffd38f';
+
+const kg = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: value % 1 ? 2 : 0 });
+const setLabel = (best: ForgeBestSet) => (best.weight_kg ? `${kg(best.weight_kg)} × ${best.reps}` : `${best.reps} Wdh.`);
 const MAX_SETS = 12;
 const STORAGE_PREFIX = 'forge-day-draft:';
 
@@ -91,6 +99,10 @@ export default function ForgeTrainingDayPage() {
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState<'delete' | 'course' | null>(null);
+  const [imageOpen, setImageOpen] = useState(false);
+  const [overview, setOverview] = useState<ForgePlanOverview | null>(null);
+  const [programId, setProgramId] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const removedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dirty = useMemo(() => comparable(draft) !== comparable(baseline), [draft, baseline]);
@@ -115,6 +127,9 @@ export default function ForgeTrainingDayPage() {
       }
     }).catch((caught: unknown) => { if (!cancelled) setError(caught instanceof Error ? caught.message : 'Trainingstag konnte nicht geladen werden.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
+    // History and the program are extras for this page: records per exercise, starting within the program.
+    getForgePlanOverview().then((data) => { if (!cancelled) setOverview(data); }).catch(() => undefined);
+    getForgePrograms().then((programs) => { if (!cancelled) setProgramId((programs.find((item) => item.is_active) ?? programs[0])?.id ?? null); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [planId, storageKey]);
 
@@ -196,6 +211,18 @@ export default function ForgeTrainingDayPage() {
     } finally { setSaving(false); }
   };
 
+  const start = async () => {
+    if (!plan || starting) return;
+    setStarting(true); setError(null);
+    try {
+      const session = await startForgeSession(plan.id, programId);
+      navigate(`/forge/session/${session.id}?prepare=1`);
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : 'Training konnte nicht gestartet werden.');
+      setStarting(false);
+    }
+  };
+
   const discard = () => { setDraft(baseline); setRestored(false); setAiResult(null); setError(null); };
 
   const reworkWithAi = async () => {
@@ -262,33 +289,50 @@ export default function ForgeTrainingDayPage() {
   const totalWarmups = entries.reduce((sum, entry) => sum + entry.warmups, 0);
   const totalWorkings = entries.reduce((sum, entry) => sum + entry.workings, 0);
   const minutes = estimateMinutes(entries.map((entry) => ({ warmups: entry.warmups, workings: entry.workings })));
-  const focus = [...entries.reduce((map, entry) => {
-    const muscle = byId.get(entry.exercise_id)!.primary_muscle_group;
-    return map.set(muscle, (map.get(muscle) ?? 0) + entry.workings);
-  }, new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([muscle]) => muscle);
+  const muscleEntries = entries.map((entry) => {
+    const exercise = byId.get(entry.exercise_id)!;
+    return { primary: exercise.primary_muscle_group, secondary: exercise.secondary_muscle_groups, sets: entry.workings };
+  });
+  const dayStats = plan ? overview?.days[plan.id] : undefined;
+  const lastTrained = relativeDays(dayStats?.last_date ? `${dayStats.last_date}T12:00:00` : null);
   const replacing = picker?.mode === 'replace' ? draft.exercises.find((entry) => entry.key === picker.key) : null;
 
   return <div className="space-y-5 pb-28 forge-anim">
-    <header className="flex items-center gap-3">
-      <button type="button" onClick={() => requestLeave(goBack)} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(232,197,138,0.08)' }} aria-label="Zurück"><ArrowLeft size={19} /></button>
-      <p className="min-w-0 flex-1 text-[10px] uppercase tracking-[0.18em]" style={{ color: SAND }}>{plan ? 'Trainingstag' : 'Neuer Trainingstag'}</p>
-      {plan && <button type="button" onClick={() => setMenuOpen(true)} className="tap flex h-11 w-11 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }} aria-label="Weitere Aktionen"><MoreHorizontal size={20} /></button>}
-    </header>
-
-    {restored && dirty && <div className="forge-msg-in flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'rgba(232,197,138,0.08)', border: `1px solid ${SAND}33` }}>
-      <p className="flex-1 text-[12.5px]" style={{ color: TEXT }}>Ungespeicherte Änderungen wiederhergestellt.</p>
-      <button type="button" onClick={discard} className="tap h-9 rounded-lg px-3 text-[12px]" style={{ color: DIM }}>Verwerfen</button>
-    </div>}
-
-    <section className="space-y-2">
-      <input value={draft.name} onChange={(event) => update({ name: event.target.value })} maxLength={255} placeholder="Name, z. B. Push A" aria-label="Name des Trainingstags" className="w-full bg-transparent text-[26px] font-semibold tracking-tight outline-none placeholder:text-[rgba(242,236,226,0.25)]" style={{ color: TEXT }} />
-      <textarea value={draft.description} onChange={(event) => update({ description: event.target.value })} maxLength={500} rows={2} placeholder="Fokus oder kurze Beschreibung (optional)" aria-label="Beschreibung" className="w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none placeholder:text-[rgba(242,236,226,0.3)]" style={{ color: 'rgba(242,236,226,0.75)' }} />
-      <div className="grid grid-cols-2 gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Art des Trainingstags" style={{ background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}>
-        {([['workout', 'Workout', Dumbbell], ['course', 'Kurs', CalendarDays]] as const).map(([value, label, Icon]) => <button key={value} type="button" role="radio" aria-checked={draft.plan_type === value} onClick={() => setPlanType(value)} className="tap flex h-10 items-center justify-center gap-2 rounded-xl text-[13px] font-medium" style={{ color: draft.plan_type === value ? '#16130f' : DIM, background: draft.plan_type === value ? SAND : 'transparent' }}><Icon size={15} />{label}</button>)}
+    {/* Hero: the day's image as a banner (or an ember glow), name and description on top of it. */}
+    <section className="relative -mx-4 -mt-6 overflow-hidden px-4 pb-4 pt-6" style={{ background: plan?.has_image ? undefined : 'radial-gradient(120% 90% at 85% 0%, rgba(255,122,26,0.22), transparent 60%)' }}>
+      {plan?.has_image && <>
+        <ForgePlanImagePreview plan={plan} fit="cover" className="absolute inset-0 h-full w-full" />
+        <span aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(22,19,15,0.35) 0%, rgba(22,19,15,0.55) 45%, #16130f 100%)' }} />
+      </>}
+      <div className="relative">
+        <header className="flex items-center gap-3">
+          <button type="button" onClick={() => requestLeave(goBack)} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(22,19,15,0.55)', backdropFilter: 'blur(6px)' }} aria-label="Zurück"><ArrowLeft size={19} /></button>
+          <p className="min-w-0 flex-1 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: SAND }}>{plan ? (draft.plan_type === 'course' ? 'Kurs' : 'Trainingstag') : 'Neuer Trainingstag'}</p>
+          {plan && <button type="button" onClick={() => setMenuOpen(true)} className="tap flex h-11 w-11 items-center justify-center rounded-full" style={{ color: TEXT, background: 'rgba(22,19,15,0.55)', backdropFilter: 'blur(6px)' }} aria-label="Weitere Aktionen"><MoreHorizontal size={20} /></button>}
+        </header>
+        <div className={plan?.has_image ? 'pt-24' : 'pt-5'}>
+          <input value={draft.name} onChange={(event) => update({ name: event.target.value })} maxLength={255} placeholder="Name, z. B. Push A" aria-label="Name des Trainingstags" className="forge-display w-full bg-transparent text-[40px] outline-none placeholder:text-[rgba(242,236,226,0.25)]" style={{ color: TEXT }} />
+          <textarea value={draft.description} onChange={(event) => update({ description: event.target.value })} maxLength={500} rows={2} placeholder="Fokus oder kurze Beschreibung (optional)" aria-label="Beschreibung" className="mt-1 w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none placeholder:text-[rgba(242,236,226,0.3)]" style={{ color: 'rgba(242,236,226,0.8)' }} />
+        </div>
+        {plan && draft.plan_type === 'workout' && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] tabular-nums" style={{ color: DIM }}>
+          <span><span className="font-semibold" style={{ color: TEXT }}>{entries.length}</span> Übungen</span>
+          <span><span className="font-semibold" style={{ color: TEXT }}>{totalWorkings}</span> Sätze{totalWarmups ? ` + ${totalWarmups} W` : ''}</span>
+          <span>ca. <span className="font-semibold" style={{ color: TEXT }}>{minutes}</span> Min.</span>
+          {lastTrained && <span>zuletzt {lastTrained}</span>}
+          {(dayStats?.records_28d ?? 0) > 0 && <span className="flex items-center gap-1 font-semibold" style={{ color: SAND }}><Trophy size={12} />{dayStats!.records_28d} in 4 Wochen</span>}
+        </p>}
       </div>
     </section>
 
-    {plan && <ForgePlanImageCard plan={plan} onUpdated={setPlan} />}
+    {/* The type is chosen once when creating; afterwards it lives in the menu. */}
+    {!plan && <div className="grid grid-cols-2 gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Art des Trainingstags" style={{ background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}>
+      {([['workout', 'Workout', Dumbbell], ['course', 'Kurs', CalendarDays]] as const).map(([value, label, Icon]) => <button key={value} type="button" role="radio" aria-checked={draft.plan_type === value} onClick={() => setPlanType(value)} className="tap flex h-10 items-center justify-center gap-2 rounded-xl text-[13px] font-medium" style={{ color: draft.plan_type === value ? '#16130f' : DIM, background: draft.plan_type === value ? SAND : 'transparent' }}><Icon size={15} />{label}</button>)}
+    </div>}
+
+    {restored && dirty && <div className="forge-msg-in flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'rgba(255,154,60,0.08)', border: `1px solid ${BORDER}` }}>
+      <p className="flex-1 text-[12.5px]" style={{ color: TEXT }}>Ungespeicherte Änderungen wiederhergestellt.</p>
+      <button type="button" onClick={discard} className="tap h-9 rounded-lg px-3 text-[12px]" style={{ color: DIM }}>Verwerfen</button>
+    </div>}
 
     {draft.plan_type === 'course' ? <section className="card-forge space-y-3 p-4">
       <p className="text-[13px]" style={{ color: DIM }}>Ein Kurs wird auf dem Dashboard mit einem Tipp als erledigt markiert, ohne Sätze zu tracken.</p>
@@ -296,14 +340,14 @@ export default function ForgeTrainingDayPage() {
       <div className="flex gap-1.5">{[30, 45, 60, 90].map((value) => <button key={value} type="button" onClick={() => update({ duration: value })} className="tap h-9 flex-1 rounded-full text-[12.5px]" style={{ color: draft.duration === value ? '#16130f' : TEXT, background: draft.duration === value ? SAND : 'rgba(255,247,235,0.05)' }}>{value} min</button>)}</div>
     </section> : <>
       <section className="space-y-2.5">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <h2 className="text-[16px] font-semibold" style={{ color: TEXT }}>{entries.length} {entries.length === 1 ? 'Übung' : 'Übungen'}</h2>
-            <p className="mt-0.5 text-[12px] tabular-nums" style={{ color: DIM }}>{totalWarmups ? `${totalWarmups} W + ` : ''}{totalWorkings} Sätze · ca. {minutes} Min</p>
-          </div>
-          {entries.length > 1 && <p className="text-right text-[11px]" style={{ color: 'rgba(242,236,226,0.35)' }}>Gedrückt halten<br />zum Verschieben</p>}
+        {muscleEntries.length > 0 && <div className="rounded-2xl p-3.5" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${BORDER}` }}>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em]" style={{ color: SAND }}>Sätze pro Muskel</p>
+          <MuscleBars entries={muscleEntries} />
+        </div>}
+        <div className="flex items-end justify-between gap-3 pt-1">
+          <h2 className="text-[16px] font-semibold" style={{ color: TEXT }}>Übungen</h2>
+          {entries.length > 1 && <p className="text-right text-[11px]" style={{ color: 'rgba(242,236,226,0.35)' }}>Gedrückt halten zum Verschieben</p>}
         </div>
-        {focus.length > 0 && <div className="flex flex-wrap gap-1.5">{focus.map((muscle) => <span key={muscle} className="rounded-full px-2.5 py-1 text-[11px]" style={{ color: SAND, background: 'rgba(232,197,138,0.08)' }}>{muscleLabel(muscle)}</span>)}</div>}
 
         <SortableList
           className="space-y-2"
@@ -319,15 +363,19 @@ export default function ForgeTrainingDayPage() {
             const open = expanded === entry.key && !dragging;
             const profiles = exercise.machine_profiles.length ? exercise.machine_profiles : exercise.available_machine_profiles;
             const profile = profiles.find((item) => item.id === entry.machine_profile_id) ?? null;
+            const bests = overview?.exercises[exercise.id];
             return <SwipeToDelete onDelete={() => removeExercise(entry.key)} disabled={dragging || open}>
               <article className="overflow-hidden rounded-2xl" style={{ background: '#211c15', border: `1px solid ${open ? `${SAND}44` : BORDER}` }}>
                 <button type="button" onClick={() => setExpanded(open ? null : entry.key)} aria-expanded={open} className="flex w-full items-center gap-3 p-3 text-left">
                   <GripVertical size={16} className="shrink-0" style={{ color: 'rgba(242,236,226,0.25)' }} aria-hidden="true" />
                   <span className="w-5 shrink-0 text-center text-[12px] font-semibold tabular-nums" style={{ color: SAND }}>{index + 1}</span>
-                  <EquipmentIcon equipment={exercise.equipment} size={38} />
+                  <MuscleGlyph primary={exercise.primary_muscle_group} secondary={exercise.secondary_muscle_groups} size={42} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14.5px] font-medium" style={{ color: TEXT }}>{exercise.name}</span>
-                    <span className="mt-0.5 block truncate text-[11.5px]" style={{ color: DIM }}>{muscleLabel(exercise.primary_muscle_group)} · {entry.warmups ? `${entry.warmups} W + ` : ''}{entry.workings} {entry.workings === 1 ? 'Satz' : 'Sätze'}{profile ? ` · ${profile.name}` : ''}</span>
+                    <span className="line-clamp-2 text-[14.5px] font-medium leading-snug" style={{ color: TEXT }}>{exercise.name}</span>
+                    <span className="mt-0.5 block truncate text-[11.5px]" style={{ color: DIM }}>{entry.warmups ? `${entry.warmups} W + ` : ''}{entry.workings} {entry.workings === 1 ? 'Satz' : 'Sätze'} · {profile ? profile.name : equipmentLabel(exercise.equipment)}</span>
+                    {bests?.last && <span className="mt-0.5 block truncate text-[11.5px] tabular-nums" style={{ color: DIM }}>
+                      zuletzt {setLabel(bests.last)}{bests.record && <> · <span style={{ color: SAND }}>Rekord {setLabel(bests.record)}</span></>}
+                    </span>}
                   </span>
                   <ChevronDown size={17} className="shrink-0" style={{ color: DIM, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
                 </button>
@@ -338,10 +386,14 @@ export default function ForgeTrainingDayPage() {
                   </div>
                   {machineCapable(exercise.equipment) && profiles.length > 0 && <div>
                     <p className="mb-2 text-[11px] font-medium uppercase tracking-wider" style={{ color: DIM }}>Gerät</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {[{ id: null, name: 'In der Session wählen' }, ...profiles].map((item) => {
+                    <div className="overflow-hidden rounded-xl" role="radiogroup" aria-label="Gerät" style={{ border: `1px solid ${BORDER}` }}>
+                      {[{ id: null, name: 'In der Session wählen' }, ...profiles].map((item, position) => {
                         const selected = entry.machine_profile_id === item.id;
-                        return <button key={item.id ?? 'none'} type="button" onClick={() => updateExercise(entry.key, { machine_profile_id: item.id })} aria-pressed={selected} className="tap h-9 rounded-full px-3 text-[12.5px]" style={{ color: selected ? '#16130f' : TEXT, background: selected ? SAND : 'rgba(255,247,235,0.04)', border: `1px solid ${selected ? SAND : BORDER}` }}>{item.name}</button>;
+                        return <button key={item.id ?? 'none'} type="button" role="radio" aria-checked={selected} onClick={() => updateExercise(entry.key, { machine_profile_id: item.id })}
+                          className="tap flex min-h-11 w-full items-center gap-3 px-3.5 text-left text-[13px]" style={{ color: selected ? HOT : TEXT, background: selected ? 'rgba(255,154,60,0.08)' : 'transparent', borderTop: position ? `1px solid ${BORDER}` : 'none' }}>
+                          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full" style={{ border: `1.5px solid ${selected ? SAND : 'rgba(242,236,226,0.3)'}` }}>{selected && <span className="h-2 w-2 rounded-full" style={{ background: SAND }} />}</span>
+                          {item.name}
+                        </button>;
                       })}
                     </div>
                   </div>}
@@ -357,11 +409,11 @@ export default function ForgeTrainingDayPage() {
           }}
         />
 
-        <button type="button" onClick={() => setPicker({ mode: 'add' })} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-medium" style={{ color: SAND, border: `1px dashed ${SAND}66` }}><Plus size={17} />Übungen hinzufügen</button>
+        <button type="button" onClick={() => setPicker({ mode: 'add' })} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-medium" style={{ color: SAND, border: '1px dashed rgba(255,154,60,0.45)' }}><Plus size={17} />Übungen hinzufügen</button>
         <p className="text-center text-[11px]" style={{ color: 'rgba(242,236,226,0.35)' }}>Gewichte und Wiederholungen legt der Coach in jeder Session fest.</p>
       </section>
 
-      <section className="rounded-2xl p-4" style={{ background: 'rgba(232,197,138,0.05)', border: `1px solid ${SAND}2a` }}>
+      <section className="rounded-2xl p-4" style={{ background: 'linear-gradient(160deg, rgba(255,122,26,0.08), rgba(255,247,235,0.02))', border: `1px solid ${BORDER}` }}>
         <p className="flex items-center gap-2 text-[14px] font-medium" style={{ color: TEXT }}><Sparkles size={16} style={{ color: SAND }} />Mit KI umbauen</p>
         <p className="mt-0.5 text-[11.5px]" style={{ color: DIM }}>Die KI ändert nur den Entwurf. Du prüfst und speicherst selbst.</p>
         {aiResult && <div className="forge-msg-in mt-3 flex items-start gap-2 rounded-xl p-3" style={{ background: 'rgba(22,19,15,0.5)' }}>
@@ -370,11 +422,17 @@ export default function ForgeTrainingDayPage() {
           <button type="button" onClick={() => { setDraft(aiResult.previous); setAiResult(null); }} className="tap flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px]" style={{ color: SAND }}><RotateCcw size={13} />Zurück</button>
         </div>}
         <textarea value={aiText} onChange={(event) => setAiText(event.target.value)} disabled={aiBusy} rows={2} maxLength={2000} className="input-forge mt-3 w-full resize-none text-[14px]" placeholder="z. B. Ersetz Bankdrücken durch die Brustpresse und mach den Tag 40 Minuten kurz" />
-        <button type="button" onClick={() => void reworkWithAi()} disabled={aiBusy || aiText.trim().length < 3} className="btn-forge mt-2 flex h-11 w-full items-center justify-center gap-2 text-[13.5px] disabled:opacity-40">{aiBusy ? <><Loader2 size={15} className="animate-spin" />KI baut um…</> : <><Sparkles size={15} />Umbauen</>}</button>
+        <button type="button" onClick={() => void reworkWithAi()} disabled={aiBusy || aiText.trim().length < 3} className="tap mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[13.5px] font-semibold disabled:opacity-40" style={{ color: HOT, background: 'rgba(255,154,60,0.1)', border: '1px solid rgba(255,154,60,0.35)' }}>{aiBusy ? <><Loader2 size={15} className="animate-spin" />KI baut um…</> : <><Sparkles size={15} />Umbauen</>}</button>
       </section>
     </>}
 
     {error && <p className="rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>}
+
+    {plan && draft.plan_type === 'workout' && !dirty && !removed && entries.length > 0 && <div className="fixed inset-x-0 bottom-[76px] z-30 flex justify-center px-4">
+      <button type="button" onClick={() => void start()} disabled={starting} className="tap flex h-12 w-full max-w-2xl items-center justify-center gap-2 rounded-2xl text-[14.5px] font-semibold shadow-2xl disabled:opacity-70" style={FORGE_BUTTON}>
+        {starting ? <Loader2 size={17} className="animate-spin" /> : <Play size={16} fill="currentColor" />}{plan.name} starten
+      </button>
+    </div>}
 
     {(removed || dirty || !plan) && <div className="fixed inset-x-0 bottom-[72px] z-30 flex flex-col items-center gap-2 px-4">
       {removed && <div className="forge-toast flex items-center gap-3 rounded-2xl py-2 pl-4 pr-2 text-[13px] shadow-2xl" style={{ color: TEXT, background: '#2a2318', border: `1px solid ${SAND}44` }}>
@@ -412,9 +470,16 @@ export default function ForgeTrainingDayPage() {
     {menuOpen && plan && <ForgeSheet label="Aktionen" onClose={() => setMenuOpen(false)}>
       <div className="flex items-center justify-between pb-3"><p className="text-[15px] font-semibold" style={{ color: TEXT }}>{plan.name}</p><button type="button" onClick={() => setMenuOpen(false)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={18} /></button></div>
       <div className="space-y-1.5">
+        <button type="button" onClick={() => { setMenuOpen(false); setImageOpen(true); }} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: TEXT }}><ImagePlus size={18} style={{ color: SAND }} /><span><span className="block text-[14px] font-medium">{plan.has_image ? 'Bild ändern' : 'Bild hinzufügen'}</span><span className="block text-[11px]" style={{ color: DIM }}>Erscheint oben auf dieser Seite und auf der Karte</span></span></button>
+        <button type="button" onClick={() => { setMenuOpen(false); setPlanType(draft.plan_type === 'course' ? 'workout' : 'course'); }} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: TEXT }}>{draft.plan_type === 'course' ? <Dumbbell size={18} style={{ color: SAND }} /> : <CalendarDays size={18} style={{ color: SAND }} />}<span><span className="block text-[14px] font-medium">{draft.plan_type === 'course' ? 'In Workout umwandeln' : 'In Kurs umwandeln'}</span><span className="block text-[11px]" style={{ color: DIM }}>{draft.plan_type === 'course' ? 'Mit Übungen und Sätzen' : 'Ohne Tracking, nur als erledigt abhaken'}</span></span></button>
         <button type="button" onClick={() => void duplicate()} disabled={dirty || saving} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left disabled:opacity-45" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: TEXT }}><Copy size={18} style={{ color: SAND }} /><span><span className="block text-[14px] font-medium">Duplizieren</span><span className="block text-[11px]" style={{ color: DIM }}>{dirty ? 'Erst speichern' : 'Als neuen Trainingstag kopieren'}</span></span></button>
         <button type="button" onClick={() => { setMenuOpen(false); setConfirm('delete'); }} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: '#fca5a5' }}><Trash2 size={18} /><span className="text-[14px] font-medium">Trainingstag löschen</span></button>
       </div>
+    </ForgeSheet>}
+
+    {imageOpen && plan && <ForgeSheet label="Bild" onClose={() => setImageOpen(false)}>
+      <div className="flex items-center justify-between pb-3"><p className="text-[15px] font-semibold" style={{ color: TEXT }}>Bild für {plan.name}</p><button type="button" onClick={() => setImageOpen(false)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={18} /></button></div>
+      <ForgePlanImageCard plan={plan} onUpdated={setPlan} />
     </ForgeSheet>}
 
     <ConfirmDialog
