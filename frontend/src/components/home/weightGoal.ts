@@ -17,6 +17,8 @@ export interface WeightGoalView {
   ratePerWeek: number | null;
   /** Mean of today's weighings, null when not weighed today. */
   todayKg: number | null;
+  /** The newest weighing day (today when weighed today). */
+  latest: { kg: number; date: string };
   /** Set when today's weighing moved much more than the trend: the scale swings, the trend not. */
   swing: { scaleKg: number; trendKg: number } | null;
   goal: null | {
@@ -66,6 +68,7 @@ export function weightGoalView(entries: WeightHistoryEntry[], goal: WeightHistor
     weekChangeKg: enough && weekAgo ? now.level - weekAgo.level : null,
     ratePerWeek: enough ? now.slope * 7 : null,
     todayKg: todayEntry?.weight_kg ?? null,
+    latest: { kg: entries[entries.length - 1].weight_kg, date: entries[entries.length - 1].date },
     swing,
     goal: null,
   };

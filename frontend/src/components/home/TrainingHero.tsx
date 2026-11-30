@@ -110,36 +110,46 @@ function DoneCard({ done, onStory, onAlternative }: { done: ForgeHome['done_toda
 }
 
 const STEEL = '#9cc4dc';
+const MINT = '#8fe0b5';
+const SEGMENTS = 10;
 
-/** A rest day as cooling steel: which muscles are still recovering from the last sessions, and which are ready. */
+const fullIn = (hours: number) => (hours <= 36 ? `ca. ${hours} h` : `ca. ${Math.round(hours / 24)} ${Math.round(hours / 24) === 1 ? 'Tag' : 'Tagen'}`);
+
+/** Ten cells like a battery; the cell being charged pulses. */
+function ChargeBar({ charge }: { charge: number }) {
+  const filled = Math.floor(charge / SEGMENTS);
+  return <div className="grid grid-cols-10 gap-[3px]" aria-hidden="true">
+    {Array.from({ length: SEGMENTS }, (_, index) => {
+      const on = index < filled;
+      const charging = index === filled;
+      const color = on ? `color-mix(in srgb, ${MINT} ${Math.round((index / (SEGMENTS - 1)) * 100)}%, ${STEEL})` : 'rgba(227,237,243,0.08)';
+      return <span key={index} className={`h-2.5 rounded-[3px] ${charging ? 'forge-charging' : ''}`}
+        style={{ background: color, boxShadow: on ? `0 0 6px ${index > 6 ? 'rgba(143,224,181,0.45)' : 'rgba(156,196,220,0.3)'}` : 'none' }} />;
+    })}
+  </div>;
+}
+
+/** A rest day as cooling steel: every muscle group trained lately charges up again, the most drained first. */
 function RestCard({ recovery, onAlternative }: { recovery: ForgeHome['recovery']; onAlternative: () => void }) {
-  const recovering = recovery.filter((item) => item.ready_in_hours > 0);
-  const ready = recovery.filter((item) => item.ready_in_hours === 0);
   return <section className="card-forge forge-anim forge-d1 p-5" aria-label="Ruhetag" style={{ background: 'linear-gradient(160deg, rgba(19,35,48,0.75), rgba(19,35,48,0.3))', borderColor: 'rgba(156,196,220,0.22)' }}>
     <Label color={STEEL}><Moon size={12} />Ruhetag</Label>
     <h2 className="forge-display mt-2 text-[34px]" style={{ color: '#e3edf3' }}>Das Eisen kühlt ab</h2>
-    <p className="mt-1.5 text-[13px] leading-relaxed" style={{ color: 'rgba(227,237,243,0.7)' }}>Muskeln wachsen in der Pause, nicht im Training.</p>
-    {recovering.length > 0 && <ul className="mt-4 flex flex-col gap-3" aria-label="Erholt sich noch">
-      {recovering.map((item) => {
-        const share = item.hours_ago / (item.hours_ago + item.ready_in_hours);
-        return <li key={item.muscle}>
-          <div className="flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="font-semibold" style={{ color: '#e3edf3' }}>{item.muscle}</span>
-            <span className="tabular-nums" style={{ color: 'rgba(227,237,243,0.6)' }}>{kg(item.sets)} Sätze am {weekday(item.date)} · noch ca. {item.ready_in_hours} h</span>
+    {recovery.length > 0 ? <>
+      <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.16em]" style={{ color: STEEL }}>Lädt sich auf</p>
+      <ul className="mt-2.5 flex flex-col gap-3.5">
+        {recovery.map((item) => <li key={item.muscle} aria-label={`${item.muscle}: ${item.charge} Prozent erholt, ${item.sets_48h} Sätze in 48 Stunden, voll in ${fullIn(item.full_in_hours)}`}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[14px] font-semibold" style={{ color: '#e3edf3' }}>{item.muscle}</span>
+            <span className="forge-display text-[22px]" style={{ color: item.charge >= 70 ? MINT : '#e3edf3' }}>{item.charge}<span className="ml-0.5 text-[13px]">%</span></span>
           </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: 'rgba(227,237,243,0.08)' }}>
-            <div className="h-full rounded-full" style={{ width: `${Math.max(6, share * 100)}%`, background: `linear-gradient(90deg, ${STEEL}, #8fe0b5)` }} />
-          </div>
-        </li>;
-      })}
-    </ul>}
-    <p className="mt-4 text-[12.5px] leading-relaxed" style={{ color: 'rgba(227,237,243,0.7)' }}>
-      {ready.length > 0
-        ? <><span className="font-semibold" style={{ color: '#8fe0b5' }}>Wieder bereit: </span>{ready.map((item) => item.muscle).join(', ')}</>
-        : recovering.length === 0 ? 'Alles erholt. Ein guter Tag für einen Spaziergang oder lockeres Cardio.' : null}
-    </p>
-    {recovery.length > 0 && <p className="mt-2 text-[10.5px]" style={{ color: 'rgba(227,237,243,0.4)' }}>Faustregel: 36–72 Stunden je nach Satzzahl.</p>}
-    <button type="button" onClick={onAlternative} className="tap mt-4 w-full rounded-xl py-2.5 text-[12px] font-medium" style={{ color: 'rgba(227,237,243,0.75)', border: '1px solid rgba(156,196,220,0.25)' }}>Trotzdem trainieren</button>
+          <div className="mt-1"><ChargeBar charge={item.charge} /></div>
+          <p className="mt-1 text-[11.5px] tabular-nums" style={{ color: 'rgba(227,237,243,0.55)' }}>
+            {item.sets_48h > 0 ? `${kg(item.sets_48h)} ${item.sets_48h === 1 ? 'Satz' : 'Sätze'} in 48 h` : 'zuletzt vor über 2 Tagen'} · voll in {fullIn(item.full_in_hours)}
+          </p>
+        </li>)}
+      </ul>
+    </> : <p className="mt-3 text-[13.5px]" style={{ color: MINT }}>Alles voll aufgeladen.</p>}
+    <button type="button" onClick={onAlternative} className="tap mt-5 w-full rounded-xl py-2.5 text-[12px] font-medium" style={{ color: 'rgba(227,237,243,0.75)', border: '1px solid rgba(156,196,220,0.25)' }}>Trotzdem trainieren</button>
   </section>;
 }
 

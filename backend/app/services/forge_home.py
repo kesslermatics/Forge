@@ -1,5 +1,5 @@
 """Training facts for the home screen: what to beat today, records within reach, what was forged
-today, which muscles are still recovering, and the current week at a glance.
+today and how charged each muscle group is again after the last sessions.
 
 All numbers come from completed sessions; nothing here calls an LLM.
 """
@@ -13,7 +13,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.models import ForgeTrainingPlan, NutritionEntry, User, WeightEntry
+from app.models import ForgeTrainingPlan, User
 from app.services.ai_service import _canonical_forge_muscle
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.nutrition_native import berlin_today
@@ -23,14 +23,15 @@ from app.services.weekly_recap import MUSCLE_LABELS
 # A record counts as within reach when last time's best set was at least this close to it.
 IN_REACH = 0.95
 MAX_IN_REACH = 3
-# Rule of thumb for recovery of a muscle group, by the effective sets it got (hours until ready again).
-RECOVERY_HOURS = ((10, 72), (5, 48), (0, 36))
-RECOVERY_LOOKBACK_DAYS = 4
+# Fatigue per muscle group: every effective set adds load that fades exponentially. A hard session for
+# one muscle (about ten sets) fills the capacity; after a day about 45 % of it is left, after two days
+# about 20 %, after three about 9 %. A heuristic in line with the usual 48-72 h, not a measurement.
+FATIGUE_CAPACITY_SETS = 10.0
+FATIGUE_TAU_HOURS = 30.0
+FULL_CHARGE = 0.90
+RECOVERY_LOOKBACK_DAYS = 7
+RECENT_HOURS = 48
 WEIGHT_STEPS = (2.5, 2.0, 1.25, 1.0)
-
-
-def _recovery_hours(sets: float) -> int:
-    return next(hours for minimum, hours in RECOVERY_HOURS if sets >= minimum)
 
 
 def _beat_with(record: float, last: dict) -> dict | None:
@@ -98,14 +99,21 @@ def _plan_targets(db: Session, user: User, plan_id: UUID, history: list[dict], t
 
 
 def _recovery(history: list[dict], now: datetime) -> list[dict]:
-    """Muscle groups trained in the last days: effective sets of their last session and hours until ready."""
-    last: dict[str, dict] = {}
+    """How charged each muscle group is again: 100 % minus the fatigue still left from the last days.
+
+    Only groups that are not fully charged are listed, the most drained first, with the sets they got
+    in the last 48 hours and the hours until they are charged again.
+    """
+    load: dict[str, float] = defaultdict(float)
+    recent: dict[str, float] = defaultdict(float)
+    last: dict[str, str] = {}
     for workout in history:  # newest first
         ended = datetime.fromisoformat(workout["end_time"]) if workout.get("end_time") else None
         if ended is not None and ended.tzinfo is None:
             ended = ended.replace(tzinfo=timezone.utc)
         if ended is None or now - ended > timedelta(days=RECOVERY_LOOKBACK_DAYS):
             continue
+        hours_ago = max(0.0, (now - ended).total_seconds() / 3600)
         sets: dict[str, float] = defaultdict(float)
         for exercise in workout.get("exercises", []):
             number = len(_working(exercise))
@@ -118,32 +126,25 @@ def _recovery(history: list[dict], now: datetime) -> list[dict]:
                 if name and name != primary:
                     sets[name] += 0.5 * number
         for muscle, count in sets.items():
-            if muscle in last or muscle not in MUSCLE_LABELS:
+            if muscle not in MUSCLE_LABELS:
                 continue
-            hours_ago = (now - ended).total_seconds() / 3600
-            needed = _recovery_hours(count)
-            last[muscle] = {
-                "muscle": MUSCLE_LABELS[muscle], "sets": round(count * 2) / 2, "date": workout["local_date"],
-                "hours_ago": round(hours_ago), "ready_in_hours": max(0, math.ceil(needed - hours_ago)),
-            }
-    return sorted(last.values(), key=lambda item: (-item["ready_in_hours"], item["hours_ago"]))
+            load[muscle] += count * math.exp(-hours_ago / FATIGUE_TAU_HOURS)
+            if hours_ago <= RECENT_HOURS:
+                recent[muscle] += count
+            last.setdefault(muscle, workout["local_date"])
 
-
-def _week(db: Session, user: User, history: list[dict], today: date) -> dict:
-    monday = today - timedelta(days=today.weekday())
-    since = today - timedelta(days=120)
-    trained = {workout["local_date"] for workout in history}
-    tracked = {day for (day,) in db.query(NutritionEntry.date).filter(NutritionEntry.user_id == user.id, NutritionEntry.date >= since).distinct()}
-    weighed = {day for (day,) in db.query(WeightEntry.date).filter(WeightEntry.user_id == user.id, WeightEntry.date >= since).distinct()}
-    days = []
-    for offset in range(7):
-        day = monday + timedelta(days=offset)
-        days.append({"date": day.isoformat(), "training": day.isoformat() in trained, "nutrition": day in tracked, "weight": day in weighed})
-    # Days in a row with tracking or a weigh-in; today still counts as open until it has one.
-    streak, day = 0, today if (today in tracked or today in weighed) else today - timedelta(days=1)
-    while day in tracked or day in weighed:
-        streak, day = streak + 1, day - timedelta(days=1)
-    return {"days": days, "streak_days": streak}
+    rows = []
+    for muscle, value in load.items():
+        fatigue = min(1.0, value / FATIGUE_CAPACITY_SETS)
+        if 1 - fatigue >= FULL_CHARGE:
+            continue
+        hours_to_full = FATIGUE_TAU_HOURS * math.log(value / ((1 - FULL_CHARGE) * FATIGUE_CAPACITY_SETS))
+        rows.append({
+            "muscle": MUSCLE_LABELS[muscle], "charge": round((1 - fatigue) * 100),
+            "sets_48h": round(recent[muscle] * 2) / 2, "last_date": last[muscle],
+            "full_in_hours": max(1, math.ceil(hours_to_full)),
+        })
+    return sorted(rows, key=lambda row: (row["charge"], row["muscle"]))
 
 
 def home(db: Session, user: User, plan_id: UUID | None) -> dict:
@@ -173,6 +174,5 @@ def home(db: Session, user: User, plan_id: UUID | None) -> dict:
         "plan": _plan_targets(db, user, plan_id, history, today) if plan_id else None,
         "done_today": done_today,
         "recovery": _recovery(history, now),
-        "week": _week(db, user, history, today),
     }
 

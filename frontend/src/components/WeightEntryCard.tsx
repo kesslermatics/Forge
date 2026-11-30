@@ -6,11 +6,14 @@ import { berlinToday } from './track/trackUtils';
 import ClothingIcon from './ClothingIcon';
 import ClothingEditorSheet from './ClothingEditorSheet';
 
-const SAND = '#e8c58a';
 const TEXT = '#f2ece0';
 const DIM = 'rgba(242,236,226,0.5)';
 const FAINT = 'rgba(242,236,226,0.32)';
-const BORDER = 'rgba(232,197,138,0.12)';
+/** Forge colours: ember for the controls, hot metal for a value that is about to be saved. */
+const EMBER = '#ffb35c';
+const HOT = '#ffd38f';
+const EMBER_BG = 'rgba(255,154,60,0.09)';
+const EMBER_BORDER = 'rgba(255,154,60,0.22)';
 
 const AUTOSAVE_MS = 5_000;
 const PENDING_KEY = 'forge.pendingWeight';
@@ -45,6 +48,8 @@ interface Props {
   today: WeightMeasurement[];
   onSaved: (entry: WeightMeasurement) => void;
   onDeleted: () => void;
+  /** First thing in the morning: a heading asks for the weigh-in. */
+  morning?: boolean;
 }
 
 /**
@@ -59,7 +64,7 @@ interface Props {
  * Below the stepper sit the user's clothing tiles (shorts, phone, ...). Once a weight was entered, a
  * tap subtracts that item from the value, a second tap adds it back; after saving all reset.
  */
-export default function WeightEntryCard({ latest, today: todayEntries, onSaved, onDeleted }: Props) {
+export default function WeightEntryCard({ latest, today: todayEntries, onSaved, onDeleted, morning = false }: Props) {
   const today = berlinToday();
   const savedToday = latest?.date === today;
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -223,7 +228,7 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
       onKeyDown={onKeyStep(direction)}
       aria-label={direction === 1 ? '0,1 Kilogramm mehr' : '0,1 Kilogramm weniger'}
       className="tap flex h-14 w-14 shrink-0 select-none items-center justify-center rounded-2xl"
-      style={{ color: SAND, background: 'rgba(232,197,138,0.1)', border: `1px solid ${BORDER}`, touchAction: 'none' }}
+      style={{ color: EMBER, background: EMBER_BG, border: `1px solid ${EMBER_BORDER}`, touchAction: 'none' }}
     >
       {direction === 1 ? <Plus size={22} /> : <Minus size={22} />}
     </button>
@@ -255,7 +260,7 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
     if (status === 'saving') return <><Loader2 size={11} className="animate-spin" />Speichert…</>;
     if (status === 'error') return <span style={{ color: '#fca5a5' }}>Nicht gespeichert · neuer Versuch folgt</span>;
     if (status === 'dirty') return <>Speichert automatisch{offsetKg > 0 ? ` · −${offsetKg.toLocaleString('de-DE', { maximumFractionDigits: 2 })} kg Kleidung` : ''}</>;
-    if (status === 'saved' || savedToday) return <><Check size={11} style={{ color: '#4ade80' }} />Heute gespeichert{todayEntries.length > 1 ? ` · ${todayEntries.length} Messungen` : ''}</>;
+    if (status === 'saved' || savedToday) return <><Check size={11} style={{ color: HOT }} />Heute gespeichert{todayEntries.length > 1 ? ` · ${todayEntries.length} Messungen` : ''}</>;
     if (latest) {
       const label = new Date(`${latest.date}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
       return <>Zuletzt gewogen am {label}</>;
@@ -265,12 +270,16 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
 
   return (
     <section className="forge-anim forge-d2" aria-label="Gewicht eintragen">
-      <div className="card-forge relative overflow-hidden p-2.5" style={{ borderColor: status === 'dirty' ? `${SAND}44` : undefined }}>
+      <div className="card-forge relative overflow-hidden p-2.5" style={status === 'dirty'
+        ? { borderColor: 'rgba(255,154,60,0.55)', boxShadow: '0 0 22px -8px rgba(255,122,26,0.55)' }
+        : morning ? { borderColor: 'rgba(255,154,60,0.3)' } : undefined}>
+        {morning && <p className="flex items-center gap-1.5 px-1.5 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: EMBER }}>
+          <Scale size={12} />Erst die Waage
+        </p>}
         <div className="flex items-center gap-2.5">
           {stepButton(-1)}
           <div className="min-w-0 flex-1 text-center">
             <div className="flex items-baseline justify-center gap-1">
-              <Scale size={13} className="self-center" style={{ color: DIM }} aria-hidden="true" />
               <input
                 value={text ?? format(value)}
                 onFocus={(event) => { setText(format(currentValue())); event.target.select(); }}
@@ -280,8 +289,8 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
                 inputMode="decimal"
                 enterKeyHint="done"
                 aria-label="Gewicht in Kilogramm"
-                className="track-amount-input w-[104px] bg-transparent text-center text-[30px] font-semibold tabular-nums leading-none outline-none"
-                style={{ color: latest || draft !== null ? TEXT : FAINT }}
+                className="track-amount-input forge-display w-[118px] bg-transparent text-center text-[44px] leading-none outline-none"
+                style={{ color: draft !== null ? HOT : latest ? TEXT : FAINT, textShadow: draft !== null ? '0 0 14px rgba(255,170,60,0.45)' : 'none', transition: 'color 0.3s, text-shadow 0.3s' }}
               />
               <span className="text-[13px]" style={{ color: DIM }}>kg</span>
             </div>
@@ -295,7 +304,7 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
             return <button key={entry.id} type="button" onClick={() => void pressMeasurement(entry)}
               aria-label={armed ? 'Messung löschen' : `Messung ${entry.time ?? ''} ${format(entry.weight_kg)} Kilogramm, zum Löschen zweimal tippen`}
               className="tap flex h-8 items-center gap-1.5 rounded-full px-3 text-[11.5px] tabular-nums"
-              style={armed ? { color: '#fca5a5', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.35)' } : { color: DIM, background: 'rgba(232,197,138,0.06)', border: `1px solid ${BORDER}` }}>
+              style={armed ? { color: '#fca5a5', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.35)' } : { color: DIM, background: EMBER_BG, border: `1px solid ${EMBER_BORDER}` }}>
               {armed ? <><Trash2 size={12} />Löschen?</> : <>{entry.time && <span style={{ color: FAINT }}>{entry.time}</span>}<span style={{ color: TEXT }}>{format(entry.weight_kg)} kg</span></>}
             </button>;
           })}
@@ -308,7 +317,7 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
                 return <button key={item.id} type="button" onClick={() => toggleClothing(item)} disabled={!canPick} aria-pressed={active}
                   aria-label={`${item.name}, ${item.weight_g} g abziehen`} title={`${item.name} · ${item.weight_g} g`}
                   className="tap flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl disabled:opacity-35"
-                  style={active ? { color: '#16130f', background: SAND } : { color: SAND, background: 'rgba(232,197,138,0.08)', border: `1px solid ${BORDER}` }}>
+                  style={active ? { color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' } : { color: EMBER, background: EMBER_BG, border: `1px solid ${EMBER_BORDER}` }}>
                   <ClothingIcon icon={item.icon} size={19} />
                 </button>;
               })}
@@ -317,7 +326,7 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
           </>}
         </div>}
         {/* Countdown to the automatic save; restarts with every change. */}
-        {status === 'dirty' && <span key={changeCount} className="weight-countdown absolute bottom-0 left-0 h-[2px]" style={{ background: SAND, animationDuration: `${AUTOSAVE_MS}ms` }} aria-hidden="true" />}
+        {status === 'dirty' && <span key={changeCount} className="weight-countdown absolute bottom-0 left-0 h-[3px]" style={{ background: 'linear-gradient(90deg, #ff7a1a, #ffd38f)', boxShadow: '0 0 8px rgba(255,140,40,0.7)', animationDuration: `${AUTOSAVE_MS}ms` }} aria-hidden="true" />}
       </div>
       {editorOpen && clothing && <ClothingEditorSheet
         items={clothing}

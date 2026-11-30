@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UserRound } from 'lucide-react';
-import type { ForgeHome, ForgePlan, ForgeSession, TrackDay, WeightHistoryData, WeightHistoryEntry } from '../api/api';
-import WeekStrip from '../components/home/WeekStrip';
+import type { ConsistencyData, ForgeHome, ForgePlan, ForgeSession, TrackDay, WeightHistoryData, WeightHistoryEntry } from '../api/api';
+import ConsistencyDots from '../components/home/ConsistencyDots';
 import TrainingHero from '../components/home/TrainingHero';
 import NutritionToday from '../components/home/NutritionToday';
 import WeightGoalCard from '../components/home/WeightGoalCard';
@@ -25,18 +25,10 @@ const ACTIVE = {
   exercises: [{ sets: [true, true, true, false].map((completed) => ({ completed })) }, { sets: [true, false, false].map((completed) => ({ completed })) }],
 } as unknown as ForgeSession;
 
-const week = (doneUntil: number, trainedToday: boolean): ForgeHome['week'] => ({
-  days: Array.from({ length: 7 }, (_, index) => {
-    const date = day(index - 2); // Monday is two days before Wednesday
-    const past = index < 2;
-    return {
-      date,
-      training: past ? index === 0 : index === 2 && trainedToday,
-      nutrition: index <= doneUntil,
-      weight: index <= doneUntil,
-    };
-  }),
-  streak_days: 12,
+/** Fourteen days of dots: tracked almost daily, trained three to four times a week. */
+const consistency = (trainedToday: boolean): ConsistencyData => ({
+  days: Array.from({ length: 14 }, (_, index) => ({ date: day(index - 13), nutrition: index !== 5, training: [1, 3, 5, 8, 10].includes(index) || (index === 13 && trainedToday) })),
+  nutrition_streak_days: 8, training_streak_weeks: 6, training_sessions_this_week: 2, training_weekly_goal: 4,
 });
 
 const PLAN: ForgeHome['plan'] = {
@@ -49,22 +41,20 @@ const PLAN: ForgeHome['plan'] = {
 };
 
 const RECOVERY: ForgeHome['recovery'] = [
-  { muscle: 'Brust', sets: 9, date: day(-1), hours_ago: 20, ready_in_hours: 28 },
-  { muscle: 'Trizeps', sets: 7.5, date: day(-1), hours_ago: 20, ready_in_hours: 28 },
-  { muscle: 'Schultern', sets: 4.5, date: day(-1), hours_ago: 20, ready_in_hours: 16 },
-  { muscle: 'Rücken', sets: 12, date: day(-3), hours_ago: 70, ready_in_hours: 2 },
-  { muscle: 'Bizeps', sets: 4, date: day(-3), hours_ago: 70, ready_in_hours: 0 },
-  { muscle: 'Quadrizeps', sets: 9, date: day(-4), hours_ago: 94, ready_in_hours: 0 },
+  { muscle: 'Brust', charge: 38, sets_48h: 9, last_date: day(-1), full_in_hours: 50 },
+  { muscle: 'Trizeps', charge: 46, sets_48h: 7.5, last_date: day(-1), full_in_hours: 40 },
+  { muscle: 'Schultern', charge: 64, sets_48h: 4.5, last_date: day(-1), full_in_hours: 25 },
+  { muscle: 'Rücken', charge: 83, sets_48h: 0, last_date: day(-3), full_in_hours: 9 },
 ];
 
 type TrainingState = 'morning' | 'active' | 'done' | 'rest';
 type WeightState = 'on_track' | 'behind' | 'almost';
 
 const TRAINING: Record<TrainingState, { label: string; home: ForgeHome; routine: ForgePlan | null; active: ForgeSession | null; kcal: number }> = {
-  morning: { label: 'Morgens, Trainingstag', home: { today: TODAY, plan: PLAN, done_today: [], recovery: RECOVERY, week: week(1, false) }, routine: ROUTINE, active: null, kcal: 420 },
-  active: { label: 'Training läuft', home: { today: TODAY, plan: PLAN, done_today: [], recovery: RECOVERY, week: week(2, false) }, routine: ROUTINE, active: ACTIVE, kcal: 1180 },
-  done: { label: 'Nach dem Training', home: { today: TODAY, plan: PLAN, done_today: [{ id: 's-done', name: 'Push A', volume_kg: 8460, sets: 17, minutes: 71, records: 2 }], recovery: RECOVERY, week: week(2, true) }, routine: ROUTINE, active: null, kcal: 1730 },
-  rest: { label: 'Ruhetag', home: { today: TODAY, plan: null, done_today: [], recovery: RECOVERY, week: week(2, false) }, routine: null, active: null, kcal: 1890 },
+  morning: { label: 'Morgens, Trainingstag', home: { today: TODAY, plan: PLAN, done_today: [], recovery: RECOVERY }, routine: ROUTINE, active: null, kcal: 420 },
+  active: { label: 'Training läuft', home: { today: TODAY, plan: PLAN, done_today: [], recovery: RECOVERY }, routine: ROUTINE, active: ACTIVE, kcal: 1180 },
+  done: { label: 'Nach dem Training', home: { today: TODAY, plan: PLAN, done_today: [{ id: 's-done', name: 'Push A', volume_kg: 8460, sets: 17, minutes: 71, records: 2 }], recovery: RECOVERY }, routine: ROUTINE, active: null, kcal: 1730 },
+  rest: { label: 'Ruhetag', home: { today: TODAY, plan: null, done_today: [], recovery: RECOVERY }, routine: null, active: null, kcal: 1890 },
 };
 
 /** Sixty days of morning weights: a steady trend plus water swings, deterministic. */
@@ -119,9 +109,9 @@ export default function HomePreview() {
           <p className="text-[13px]" style={{ color: 'rgba(242,236,226,0.45)' }}>{morning ? 'Guten Morgen' : 'Servus'},</p>
           <h1 className="forge-display mt-1 truncate pb-0.5 text-[38px] leading-[1.02]">Alex</h1>
         </div>
+        <ConsistencyDots data={consistency(training === 'done')} />
         <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ color: '#e8c58a', background: 'rgba(232,197,138,0.10)' }}><UserRound size={19} /></span>
       </header>
-      <WeekStrip week={scenario.home.week} today={TODAY} />
       {scenario.active && trainingCard}
       {morning && weighIn}
       {!scenario.active && !done && trainingCard}

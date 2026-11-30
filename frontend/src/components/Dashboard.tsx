@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import {
-    getWeightHistory, getForgeHome, getForgeSessionStory,
+    getWeightHistory, getForgeHome, getForgeSessionStory, getConsistency,
     getTrackDay, getActiveForgeSession, getForgeToday, startForgeSession, completeForgeCourse, deleteForgeSession,
 } from '../api/api';
 import type {
-    UserInfo, ForgeHome,
+    UserInfo, ForgeHome, ConsistencyData,
     WeightHistoryData, WeightHistoryEntry, WeightMeasurement, TrackDay, ForgeSession, ForgeToday,
 } from '../api/api';
 import { UserRound } from 'lucide-react';
@@ -14,7 +14,7 @@ import ForgeAlternativeStartSheet from './ForgeAlternativeStartSheet';
 import WeightEntryCard from './WeightEntryCard';
 import DayNoteCard from './DayNoteCard';
 import { useWeeklyRecap } from './recap/useWeeklyRecap';
-import WeekStrip from './home/WeekStrip';
+import ConsistencyDots from './home/ConsistencyDots';
 import TrainingHero from './home/TrainingHero';
 import NutritionToday from './home/NutritionToday';
 import WeightGoalCard from './home/WeightGoalCard';
@@ -44,6 +44,8 @@ export default function Dashboard() {
     const [trackDay, setTrackDay] = useState<TrackDay | null>(null);
     const [trackFailed, setTrackFailed] = useState(false);
     const [forgeHome, setForgeHome] = useState<ForgeHome | null>(null);
+    const [consistency, setConsistency] = useState<ConsistencyData | null>(null);
+    const [weighInFirst, setWeighInFirst] = useState<boolean | null>(null);
     const [story, setStory] = useState<{ id: string; cover: StoryCover } | null>(null);
     const [forgeToday, setForgeToday] = useState<ForgeToday | null>(null);
     const [alternativePickerOpen, setAlternativePickerOpen] = useState(false);
@@ -69,6 +71,8 @@ export default function Dashboard() {
         getWeightHistory().then(d => {
             if (request !== weightRequest.current) return; // a newer reload is already on its way
             setWeightHistory(d.entries); setWeightLatest(d.latest); setWeightToday(d.today); setWeightGoal(d.goal);
+            // Decided once: saving the morning weight must not make the card jump away under the finger.
+            setWeighInFirst((current) => current ?? (d.today.length === 0 && berlinNow().hour < WEIGH_IN_UNTIL_HOUR));
         }).catch(() => { });
     }, []);
 
@@ -89,6 +93,7 @@ export default function Dashboard() {
 
     useEffect(() => {
         loadTrackDay();
+        getConsistency().then(setConsistency).catch(() => { });
         refreshForgeDashboard();
 
         const berlinDay = () => new Intl.DateTimeFormat('en-CA', {
@@ -115,7 +120,7 @@ export default function Dashboard() {
 
     const now = berlinNow();
     const greeting = now.hour < 11 ? 'Guten Morgen' : now.hour < 17 ? 'Servus' : 'Guten Abend';
-    const morningWeighIn = weightToday.length === 0 && now.hour < WEIGH_IN_UNTIL_HOUR;
+    const morningWeighIn = weighInFirst === true;
     const loadStory = useMemo(() => (story ? () => getForgeSessionStory(story.id) : null), [story]);
     const closeStory = useCallback(() => setStory(null), []);
     const openStory = (sessionId: string) => {
@@ -189,23 +194,23 @@ export default function Dashboard() {
                         {user?.first_name || user?.username}
                     </h1>
                 </div>
+                {consistency && <ConsistencyDots data={consistency} />}
                 {recap.headerButton}
                 <button type="button" onClick={() => navigate('/settings')} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(232,197,138,0.10)', border: '1px solid rgba(232,197,138,0.18)' }} aria-label="Profil und Einstellungen öffnen"><UserRound size={19} /></button>
             </header>
-            {forgeHome && <WeekStrip week={forgeHome.week} today={forgeHome.today} />}
 
             {recap.card}
             {recap.overlays}
 
             {/* What is due now comes first: a running session, then the morning weigh-in, then the day. */}
             {activeForgeSession && training}
-            {morningWeighIn && weighIn}
+            {morningWeighIn && <WeightEntryCard latest={weightLatest} today={weightToday} onSaved={handleWeightSaved} onDeleted={loadWeights} morning />}
             {!activeForgeSession && !trainedToday && training}
             {nutrition}
             {trainedToday && training}
             {forgeError && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{forgeError}</div>}
 
-            {!morningWeighIn && weighIn}
+            {weighInFirst === false && weighIn}
             {weightHistory.length > 0 && <WeightGoalCard entries={weightHistory} goal={weightGoal} today={now.day} onEditGoal={() => navigate('/settings#ziele')} />}
 
             <DayNoteCard />

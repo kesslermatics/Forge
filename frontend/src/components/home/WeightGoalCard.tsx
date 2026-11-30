@@ -43,16 +43,20 @@ export default function WeightGoalCard({ entries, goal, today, onEditGoal }: {
 
   return <section className="card-forge forge-anim forge-d2 p-4" aria-label="Gewicht und Ziel">
     <div className="flex items-center justify-between gap-3">
-      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: '#ffb35c' }}><Scale size={12} />Gewicht · Trend</p>
+      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: '#ffb35c' }}><Scale size={12} />Gewicht</p>
       <button type="button" onClick={onEditGoal} className="tap flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] tabular-nums" style={{ color: target ? HOT : DIM, background: 'rgba(255,154,60,0.08)' }}>
         <Target size={12} />{target ? `Ziel ${kg1(target.targetKg)} kg${target.targetDate ? ` · ${shortDate(target.targetDate)}` : ''}` : 'Ziel festlegen'}
       </button>
     </div>
 
+    {/* Big: what the scale said (today, else the last weigh-in). Beside it the trend, which the goal is measured on. */}
     <div className="mt-2 flex items-end justify-between gap-3">
-      <p className="forge-display text-[52px]" style={{ color: TEXT }}>{kg1(view.trendKg)}<span className="ml-1 text-[18px]" style={{ color: DIM }}>kg</span></p>
-      <div className="pb-1.5 text-right text-[12px] leading-snug tabular-nums" style={{ color: DIM }}>
-        {view.todayKg != null ? <p>Heute gewogen <span style={{ color: TEXT }}>{kg1(view.todayKg)}</span></p> : <p>Heute noch nicht gewogen</p>}
+      <div>
+        <p className="forge-display text-[52px]" style={{ color: TEXT }}>{kg1(view.latest.kg)}<span className="ml-1 text-[18px]" style={{ color: DIM }}>kg</span></p>
+        <p className="mt-1 text-[11.5px]" style={{ color: DIM }}>{view.todayKg != null ? 'heute gewogen' : `zuletzt gewogen am ${shortDate(view.latest.date)}`}</p>
+      </div>
+      <div className="pb-1 text-right text-[12px] leading-snug tabular-nums" style={{ color: DIM }}>
+        <p>Trend <span className="forge-display text-[22px]" style={{ color: HOT }}>{kg1(view.trendKg)}</span> kg</p>
         {view.weekChangeKg != null && <p><span style={{ color: TEXT }}>{signedKg(view.weekChangeKg)} kg</span> in 7 Tagen</p>}
       </div>
     </div>

@@ -513,8 +513,9 @@ def get_consistency(
     db: Session = Depends(get_db),
 ):
     """The compact 14-day dashboard timeline (training and food logging) and its streak metrics."""
+    # Calendar day in Berlin: an evening session must not count for the next day (UTC).
     workout_dates = [
-        completed_at.date().isoformat()
+        completed_at.astimezone(BERLIN).date().isoformat()
         for (completed_at,) in db.query(ForgeWorkoutSession.completed_at).filter(
             ForgeWorkoutSession.user_id == current_user.id,
             ForgeWorkoutSession.status == "completed",

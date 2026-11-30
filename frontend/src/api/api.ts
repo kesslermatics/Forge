@@ -488,10 +488,11 @@ export interface ForgeHome {
   } | null;
   /** Sessions completed today. */
   done_today: { id: string; name: string; volume_kg: number; sets: number; minutes: number; records: number }[];
-  /** Muscle groups trained in the last days, still recovering first (rule of thumb by sets). */
-  recovery: { muscle: string; sets: number; date: string; hours_ago: number; ready_in_hours: number }[];
-  /** Monday to Sunday of this week, and days in a row with tracking or a weigh-in. */
-  week: { days: { date: string; training: boolean; nutrition: boolean; weight: boolean }[]; streak_days: number };
+  /**
+   * Muscle groups not yet fully charged after the last sessions, most drained first: charge in percent
+   * (100 minus the fatigue left), effective sets of the last 48 h, hours until charged again.
+   */
+  recovery: { muscle: string; charge: number; sets_48h: number; last_date: string; full_in_hours: number }[];
 }
 
 export const getForgeHome = (planId: string | null) =>

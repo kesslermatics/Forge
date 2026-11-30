@@ -3,7 +3,7 @@ import type { PointerEvent, WheelEvent } from 'react';
 import { animate, useReducedMotion } from 'motion/react';
 import type { AnimationPlaybackControls } from 'motion/react';
 import type { WeightHistoryData, WeightHistoryEntry } from '../api/api';
-import { SAND, TEXT } from './track/trackUtils';
+import { TEXT } from './track/trackUtils';
 import { arrivalDay, dayIndex, dayIso, levelAt, weightTrend } from './weightTrend';
 
 const W = 320;
@@ -13,8 +13,10 @@ const TOP = 20;
 const BOTTOM = 24;
 const INNER_W = W - PAD_X * 2;
 const INNER_H = H - TOP - BOTTOM;
-const GREEN = '#4ade80';
-const AMBER = '#f59e0b';
+// Forge colours: the trend glows like a bar of hot metal, the goal in gold, falling behind in hot orange.
+const LINE = '#ffb35c';
+const GOLD = '#ffd38f';
+const BEHIND = '#ff9f6e';
 const DIM = 'rgba(242,236,226,0.45)';
 
 // "Now" sits at three quarters of the width, with about five past days to its left and two ahead.
@@ -77,7 +79,9 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
   const wheelTimer = useRef<number | undefined>(undefined);
 
   const minFocus = model ? Math.min(today, model.trend.first + Math.floor(DAYS_LEFT) - 1) : today;
-  const maxFocus = model ? Math.max(today, model.end - Math.floor(DAYS_RIGHT)) : today;
+  // With a goal the view stops where the goal ends: at the later of target date and expected arrival.
+  const goalEnd = model ? Math.max(targetDay ?? -Infinity, model.eta ?? -Infinity) : -Infinity;
+  const maxFocus = model ? Math.max(today, Number.isFinite(goalEnd) ? Math.min(goalEnd, model.end - Math.floor(DAYS_RIGHT)) : model.end - Math.floor(DAYS_RIGHT)) : today;
 
   // A new day jumps back to today.
   const [shownToday, setShownToday] = useState(today);
@@ -140,6 +144,7 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
     value = focusPoint?.level ?? null;
   }
   const currentLevel = todayPoint?.level ?? trend.points[trend.points.length - 1].level;
+  const browsing = selected !== null || focusDay !== today;
   const reached = targetKg !== null && (losing ? currentLevel <= targetKg : currentLevel >= targetKg);
   const onTime = eta !== null && (targetDay === null || eta <= targetDay);
   const forecastAtTarget = targetDay !== null && targetDay > today ? trend.at(targetDay) : null;
@@ -207,30 +212,20 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
 
   return (
     <div>
+      {/* At rest the card above already says it all; the header only speaks while browsing. */}
       <div className="flex min-h-[34px] items-end justify-between gap-3">
-        <div>
+        {browsing ? <div>
           <div className="text-[10px]" style={{ color: DIM }}>{label}</div>
-          <div className="text-[15px] font-semibold tabular-nums leading-tight" style={{ color: TEXT }}>
+          <div className="forge-display text-[22px]" style={{ color: TEXT }}>
             {value !== null ? kg(value) : '–'}
-            <span className="ml-0.5 text-[10px] font-normal" style={{ color: DIM }}>kg</span>
-            {spread !== null && <span className="ml-1 text-[10px] font-normal" style={{ color: DIM }}>± {kg(spread)}</span>}
+            <span className="ml-0.5 text-[11px]" style={{ color: DIM }}>kg</span>
+            {spread !== null && <span className="ml-1 text-[11px]" style={{ color: DIM }}>± {kg(spread)}</span>}
           </div>
-        </div>
-        {targetKg !== null && (
-          <div className="pb-0.5 text-right text-[11px] leading-snug tabular-nums" style={{ color: 'rgba(242,236,226,0.6)' }}>
-            {reached ? <span style={{ color: GREEN }}>Ziel erreicht</span> : (
-              <>
-                <div>noch <span className="font-semibold" style={{ color: TEXT }}>{kg(Math.abs(currentLevel - targetKg))}</span> kg</div>
-                {entries.length < 5 ? <div style={{ color: DIM }}>Prognose ab 5 Messungen</div>
-                  : eta === null ? <div style={{ color: AMBER }}>Trend läuft vom Ziel weg</div>
-                    : (
-                      <button type="button" className="tap" onClick={() => { setSelected(null); glideTo(Math.min(eta, maxFocus)); }} style={{ color: onTime ? GREEN : AMBER }}>
-                        Ziel ≈ {dayShort(eta)}{targetDay !== null && !onTime ? ` · ${Math.ceil((eta - targetDay) / 7)} Wo. später` : ''}
-                      </button>
-                    )}
-              </>
-            )}
-          </div>
+        </div> : <div className="pb-0.5 text-[10.5px]" style={{ color: DIM }}>← Verlauf · wischen · Prognose →</div>}
+        {!browsing && targetKg !== null && !reached && eta !== null && entries.length >= 5 && (
+          <button type="button" className="tap pb-0.5 text-[11px] tabular-nums" onClick={() => { setSelected(null); glideTo(Math.min(eta, maxFocus)); }} style={{ color: onTime ? GOLD : BEHIND }}>
+            Ankunft →
+          </button>
         )}
       </div>
 
@@ -256,6 +251,12 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
               <stop offset="0.94" stopColor="white" stopOpacity={1} />
               <stop offset="1" stopColor="white" stopOpacity={0} />
             </linearGradient>
+            {/* The trend heats up towards today. */}
+            <linearGradient id={`${uid}-heat`} gradientUnits="userSpaceOnUse" x1={PAD_X} x2={FOCUS_X} y1="0" y2="0">
+              <stop offset="0" stopColor="#b3261e" />
+              <stop offset="0.6" stopColor="#ff7a1a" />
+              <stop offset="1" stopColor={GOLD} />
+            </linearGradient>
             <mask id={`${uid}-edges`}><rect x={0} y={0} width={W} height={H} fill={`url(#${uid}-fade)`} /></mask>
           </defs>
 
@@ -270,43 +271,43 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
               <line x1={0} x2={W} y1={startY} y2={startY} stroke="rgba(242,236,226,0.25)" strokeWidth={1} strokeDasharray="4 4" />
             )}
             {targetY !== null && inside(targetY) && (
-              <line x1={0} x2={W} y1={targetY} y2={targetY} stroke={GREEN} strokeOpacity={0.7} strokeWidth={1} strokeDasharray="4 4" />
+              <line x1={0} x2={W} y1={targetY} y2={targetY} stroke={GOLD} strokeOpacity={0.6} strokeWidth={1} strokeDasharray="4 4" />
             )}
             {targetDay !== null && (
-              <line x1={x(targetDay)} x2={x(targetDay)} y1={TOP - 4} y2={H - BOTTOM + 4} stroke={GREEN} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="2 3" />
+              <line x1={x(targetDay)} x2={x(targetDay)} y1={TOP - 4} y2={H - BOTTOM + 4} stroke={GOLD} strokeOpacity={0.4} strokeWidth={1} strokeDasharray="2 3" />
             )}
 
-            {band && <path d={band} fill={SAND} opacity={0.08} className="wj-fade-in" />}
+            {band && <path d={band} fill={LINE} opacity={0.1} className="wj-fade-in" />}
             {future.length > 1 && (
-              <path d={smooth(future.map((point) => ({ x: x(point.day), y: y(point.level) })))} fill="none" stroke={SAND} strokeOpacity={0.75} strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" className="wj-fade-in" />
+              <path d={smooth(future.map((point) => ({ x: x(point.day), y: y(point.level) })))} fill="none" stroke={LINE} strokeOpacity={0.8} strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" className="wj-fade-in" />
             )}
             {past.length > 1 && (
-              <path d={smooth(past.map((point) => ({ x: x(point.day), y: y(point.level) })))} fill="none" stroke={SAND} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="nut-draw" />
+              <path d={smooth(past.map((point) => ({ x: x(point.day), y: y(point.level) })))} fill="none" stroke={`url(#${uid}-heat)`} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="nut-draw" style={{ filter: 'drop-shadow(0 0 4px rgba(255,140,40,0.45))' }} />
             )}
 
             {dots.map(([day, weight], index) => (
               <circle
                 key={`raw-${day}`}
                 cx={x(day)} cy={y(weight)} r={selected === day ? 4.5 : 2.8}
-                fill={selected === day ? '#16130f' : SAND} stroke={SAND} strokeWidth={selected === day ? 2 : 0}
+                fill={selected === day ? '#16130f' : LINE} stroke={LINE} strokeWidth={selected === day ? 2 : 0}
                 opacity={selected === day ? 1 : 0.55}
                 className="nut-pop" style={{ ['--d' as string]: `${0.3 + index * 0.03}s` }}
               />
             ))}
             {targetDay !== null && targetKg !== null && (
-              <circle cx={x(targetDay)} cy={y(targetKg)} r={3.5} fill="#16130f" stroke={GREEN} strokeWidth={1.6} />
+              <circle cx={x(targetDay)} cy={y(targetKg)} r={3.8} fill="#16130f" stroke={GOLD} strokeWidth={1.8} />
             )}
             {todayPoint && (
-              <circle cx={x(today)} cy={y(todayPoint.level)} r={5} fill="#16130f" stroke={SAND} strokeWidth={2.4} className="nut-pop" style={{ ['--d' as string]: '0.9s' }} />
+              <circle cx={x(today)} cy={y(todayPoint.level)} r={5} fill="#16130f" stroke={GOLD} strokeWidth={2.4} className="nut-pop" style={{ ['--d' as string]: '0.9s' }} />
             )}
             {selected !== null && (
-              <line x1={x(selected)} x2={x(selected)} y1={TOP - 4} y2={H - BOTTOM + 4} stroke="rgba(232,197,138,0.35)" strokeWidth={1} />
+              <line x1={x(selected)} x2={x(selected)} y1={TOP - 4} y2={H - BOTTOM + 4} stroke="rgba(255,179,92,0.4)" strokeWidth={1} />
             )}
           </g>
 
           {/* goal labels, pinned to the edge when the line is out of view */}
           {targetY !== null && targetKg !== null && (
-            <text x={W - PAD_X - 2} y={inside(targetY) ? targetY - 4 : targetY < TOP ? TOP + 6 : H - BOTTOM - 4} fontSize={9.5} textAnchor="end" fill={GREEN} opacity={inside(targetY) ? 1 : 0.7}>
+            <text x={W - PAD_X - 2} y={inside(targetY) ? targetY - 4 : targetY < TOP ? TOP + 6 : H - BOTTOM - 4} fontSize={9.5} textAnchor="end" fill={GOLD} opacity={inside(targetY) ? 1 : 0.7}>
               Ziel {kg(targetKg)}{inside(targetY) ? '' : targetY > H - BOTTOM ? ' ↓' : ' ↑'}
             </text>
           )}
@@ -314,7 +315,7 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
             <text x={PAD_X + 2} y={startY - 4} fontSize={9.5} fill="rgba(242,236,226,0.45)">Start {kg(startKg)}</text>
           )}
           {forecastAtTarget && targetDay !== null && x(targetDay) > PAD_X + 20 && x(targetDay) < W - PAD_X - 20 && (
-            <text x={x(targetDay)} y={TOP - 9} fontSize={9} textAnchor="middle" fill={GREEN} opacity={0.8}>Zieldatum</text>
+            <text x={x(targetDay)} y={TOP - 9} fontSize={9} textAnchor="middle" fill={GOLD} opacity={0.8}>Zieldatum</text>
           )}
 
           {ticks.map((day) => {
@@ -322,7 +323,7 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
             const opacity = clamp(Math.min(x(day) - PAD_X, W - PAD_X - x(day)) / 14, 0, 1);
             return (
               <text key={`tick-${day}`} x={x(day)} y={H - 6} fontSize={9} textAnchor="middle" opacity={opacity}
-                fill={isToday ? SAND : day > today ? 'rgba(242,236,226,0.28)' : 'rgba(242,236,226,0.4)'} fontWeight={isToday ? 600 : 400}>
+                fill={isToday ? GOLD : day > today ? 'rgba(242,236,226,0.28)' : 'rgba(242,236,226,0.4)'} fontWeight={isToday ? 600 : 400}>
                 {isToday ? 'Heute' : dateOf(day).getUTCDate() === 1 ? dayShort(day) : `${weekday(day)} ${dateOf(day).getUTCDate()}`}
               </text>
             );
@@ -332,7 +333,7 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
         {focusDay !== today && (
           <button type="button" onClick={() => { setSelected(null); glideTo(today); }}
             className="tap absolute top-1 rounded-full px-2 py-0.5 text-[10px]"
-            style={{ [focusDay > today ? 'left' : 'right']: 4, background: 'rgba(232,197,138,0.12)', color: SAND }}>
+            style={{ [focusDay > today ? 'left' : 'right']: 4, background: 'rgba(255,154,60,0.14)', color: LINE }}>
             {focusDay > today ? '← Heute' : 'Heute →'}
           </button>
         )}

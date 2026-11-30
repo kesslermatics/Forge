@@ -242,6 +242,14 @@ button:focus { outline: none; }
 }
 .forge-set-done { background-color: rgba(232,197,138,0.075) !important; }
 
+/* Rest day: the battery cell that is charging right now. */
+@keyframes forge-charging {
+  0%, 100% { background: rgba(156,196,220,0.12); }
+  50% { background: rgba(156,196,220,0.55); box-shadow: 0 0 8px rgba(156,196,220,0.5); }
+}
+.forge-charging { animation: forge-charging 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .forge-charging { animation: none; } }
+
 /* Entrance after the session intro: the header drops in, the first card is struck onto the anvil
    white-hot (impact at 0.62 s, where the sparks fly) and cools down to its normal look. */
 @keyframes forge-entrance-drop {
