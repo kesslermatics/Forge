@@ -901,6 +901,18 @@ export const generateForgePlanEditDraft = (data: { instructions: string; name: s
   apiRequest<{ draft: ForgePlanEditDraft }>('/api/forge/drafts/plan-edit', { method: 'POST', body: JSON.stringify(data) });
 
 export const getForgePlans = () => apiRequest<ForgePlan[]>('/api/forge/plans');
+
+/** How each training day has been going, and the program check (`GET /api/forge/plan-overview`). */
+export interface ForgePlanOverview {
+  days: Record<string, { last_date: string | null; sessions: number; volumes: { date: string; volume_kg: number }[]; records_28d: number }>;
+  program_check: null | {
+    mode: ForgeProgramMode;
+    /** Sessions per week the check assumes (weekly plan: scheduled days; rotation: trained over four weeks). */
+    sessions_per_week: number;
+    muscles: { muscle: string; sets: number; mev: number; mav_low: number; mav_high: number }[];
+  };
+}
+export const getForgePlanOverview = () => apiRequest<ForgePlanOverview>('/api/forge/plan-overview', { cache: 'no-store' });
 export const createForgePlan = (data: ForgePlanInput) =>
   apiRequest<ForgePlan>('/api/forge/plans', { method: 'POST', body: JSON.stringify(data) });
 export const updateForgePlan = (id: string, data: ForgePlanInput) =>

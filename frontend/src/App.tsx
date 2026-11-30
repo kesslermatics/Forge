@@ -19,6 +19,7 @@ import PreviewShowcase from './preview/PreviewShowcase';
 import RecapPreview from './preview/RecapPreview';
 import SessionPreview from './preview/SessionPreview';
 import HomePreview from './preview/HomePreview';
+import PlanPreview from './preview/PlanPreview';
 import TrackDayPage from './components/track/TrackDayPage';
 import TrackSlotPage from './components/track/TrackSlotPage';
 import FoodDetailPage from './components/track/FoodDetailPage';
@@ -35,6 +36,7 @@ function App() {
     <Route path="/preview/recap" element={<RecapPreview />} />
     <Route path="/preview/session" element={<SessionPreview />} />
     <Route path="/preview/home" element={<HomePreview />} />
+    <Route path="/preview/plan" element={<PlanPreview />} />
     <Route element={<AppLayout />}>
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/chat" element={<ChatPage />} />

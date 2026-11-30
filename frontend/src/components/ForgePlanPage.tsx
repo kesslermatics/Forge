@@ -1,25 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, CalendarDays, ChevronRight, Clock3, Copy, GripVertical, History, Library, Loader2, MoreHorizontal, Pencil, Plus, RotateCw, Settings2, Share, Trash2, X } from 'lucide-react';
-import { createForgePlan, createForgeProgram, deleteForgePlan, getForgePlans, getForgePrograms, updateForgeProgram } from '../api/api';
-import type { ForgePlan, ForgePlanInput, ForgeProgram, ForgeProgramInput } from '../api/api';
+import { BookOpen, CalendarDays, ChevronRight, Copy, GripVertical, History, Library, Loader2, Pencil, Plus, RotateCw, Trash2, X } from 'lucide-react';
+import { completeForgeCourse, createForgePlan, createForgeProgram, deleteForgePlan, getForgePlanOverview, getForgePlans, getForgePrograms, startForgeSession, updateForgeProgram } from '../api/api';
+import type { ForgePlan, ForgePlanInput, ForgePlanOverview, ForgeProgram, ForgeProgramInput } from '../api/api';
 import ConfirmDialog from './ConfirmDialog';
-import ForgePlanImagePreview from './ForgePlanImagePreview';
 import ForgeProgramExportDialog from './ForgeProgramExportDialog';
 import ForgeSheet from './ForgeSheet';
 import SortableList from './forge/SortableList';
-import { estimateMinutes, muscleLabel, planMuscleFocus } from './forge/labels';
+import ProgramHero from './forge/ProgramHero';
+import ProgramCheck from './forge/ProgramCheck';
+import TrainingDayCard from './forge/TrainingDayCard';
+import { DIM as W_DIM, EMBER, EMBER_BORDER, TEXT as W_TEXT } from './forge/workshop';
 
 const SAND = '#e8c58a'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(232,197,138,0.12)';
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-
-const planStats = (plan: ForgePlan) => {
-  const rows = plan.exercises.map((entry) => ({
-    warmups: entry.sets.filter((set) => set.set_type === 'warmup').length,
-    workings: entry.sets.filter((set) => set.set_type === 'working').length,
-  }));
-  return { sets: rows.reduce((sum, row) => sum + row.workings, 0), minutes: estimateMinutes(rows) };
-};
 
 /** Copy only the structure of a plan (exercises, set types, profiles, notes). */
 const copyInput = (plan: ForgePlan, position: number): ForgePlanInput => ({
@@ -52,6 +46,8 @@ export default function ForgePlanPage() {
   const [menuPlan, setMenuPlan] = useState<ForgePlan | null>(null);
   const [deletePlan, setDeletePlan] = useState<ForgePlan | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [overview, setOverview] = useState<ForgePlanOverview | null>(null);
+  const [startingId, setStartingId] = useState<string | null>(null);
   const activeProgram = useMemo(() => programs.find((program) => program.is_active) ?? programs[0] ?? null, [programs]);
   const planById = useMemo(() => new Map(plans.map((plan) => [plan.id, plan])), [plans]);
 
@@ -60,7 +56,27 @@ export default function ForgePlanPage() {
       .then(([loadedPlans, loadedPrograms]) => { setPlans(loadedPlans.sort((a, b) => a.position - b.position)); setPrograms(loadedPrograms); })
       .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Forge konnte nicht geladen werden.'))
       .finally(() => setLoading(false));
+    // Stats are a bonus: without them the page still shows the plan.
+    getForgePlanOverview().then(setOverview).catch(() => undefined);
   }, []);
+
+  /** Starts a day straight from its card (courses are just marked done). */
+  const startDay = async (plan: ForgePlan) => {
+    if (startingId) return;
+    setStartingId(plan.id); setError(null);
+    try {
+      if (plan.plan_type === 'course') {
+        await completeForgeCourse(plan.id, activeProgram?.id);
+        const [loadedPrograms, loadedOverview] = await Promise.all([getForgePrograms(), getForgePlanOverview().catch(() => null)]);
+        setPrograms(loadedPrograms); if (loadedOverview) setOverview(loadedOverview);
+        return;
+      }
+      const session = await startForgeSession(plan.id, activeProgram?.id);
+      navigate(`/forge/session/${session.id}?prepare=1`);
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : 'Training konnte nicht gestartet werden.');
+    } finally { setStartingId(null); }
+  };
 
   const openProgram = () => {
     setProgramName(activeProgram?.name ?? 'Mein Trainingsplan');
@@ -123,66 +139,41 @@ export default function ForgePlanPage() {
 
   if (loading) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: SAND }} /></div>;
 
-  const nextRoutine = activeProgram?.mode === 'rotation' && activeProgram.routines.length
-    ? activeProgram.routines[activeProgram.rotation_cursor % activeProgram.routines.length]?.plan.name
-    : null;
-  const programSummary = activeProgram
-    ? activeProgram.mode === 'rotation'
-      ? activeProgram.routines.map((routine) => routine.plan.name).join(' → ')
-      : activeProgram.routines.map((routine) => `${routine.weekdays.map((day) => WEEKDAYS[day]).join('/')} ${routine.plan.name}`).join(' · ')
-    : 'Leg fest, in welcher Reihenfolge oder an welchen Tagen du trainierst.';
+  const nextPlanId = activeProgram?.mode === 'rotation' && activeProgram.routines.length
+    ? activeProgram.routines[activeProgram.rotation_cursor % activeProgram.routines.length]?.plan.id
+    : activeProgram?.mode === 'weekly'
+      ? activeProgram.routines.find((routine) => (routine.weekdays ?? []).includes((new Date().getDay() + 6) % 7))?.plan.id
+      : undefined;
 
   return <div className="space-y-5 forge-anim">
-    <header><h1 className="text-[28px] font-semibold tracking-tight" style={{ color: TEXT }}>Dein Training</h1><p className="mt-1 text-[12.5px]" style={{ color: DIM }}>Programm, Trainingstage und Übungen</p></header>
+    <header><h1 className="forge-display text-[38px]" style={{ color: TEXT }}>Dein Training</h1></header>
     {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
 
-    <section className="rounded-[22px] p-4" style={{ background: 'linear-gradient(135deg, rgba(232,197,138,0.12), rgba(255,247,235,0.025))', border: `1px solid ${SAND}33` }}>
-      <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ color: SAND, background: 'rgba(232,197,138,0.12)' }}>{activeProgram?.mode === 'weekly' ? <CalendarDays size={20} /> : <RotateCw size={20} />}</span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>{activeProgram ? activeProgram.mode === 'weekly' ? 'Wochenplan' : 'Rotation' : 'Programm'}</p>
-          <h2 className="mt-0.5 truncate text-[16px] font-semibold" style={{ color: TEXT }}>{activeProgram?.name ?? 'Noch kein Programm'}</h2>
-          <p className="mt-1 text-[12px] leading-snug" style={{ color: DIM }}>{programSummary}</p>
-          {nextRoutine && <p className="mt-1.5 text-[12px]" style={{ color: SAND }}>Als Nächstes: {nextRoutine}</p>}
-        </div>
-      </div>
-      <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
-        <button type="button" onClick={openProgram} disabled={!plans.length} className="tap flex h-11 items-center justify-center gap-2 rounded-xl text-[13px] font-medium disabled:opacity-40" style={{ color: '#16130f', background: SAND }}><Pencil size={15} />{activeProgram ? 'Ablauf bearbeiten' : 'Programm anlegen'}</button>
-        <button type="button" onClick={() => setExportOpen(true)} disabled={!activeProgram} className="tap flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-30" aria-label="Programm exportieren" style={{ color: SAND, border: `1px solid ${SAND}44` }}><Share size={16} /></button>
-      </div>
-    </section>
-
-    <div className="grid grid-cols-3 gap-2">
-      {[
-        { icon: <Library size={18} />, label: 'Übungen', to: '/forge/exercises' },
-        { icon: <Settings2 size={18} />, label: 'Geräte', to: '/forge/machine-profiles' },
-        { icon: <History size={18} />, label: 'Verlauf', to: '/forge/history' },
-      ].map((item) => <button key={item.to} type="button" onClick={() => navigate(item.to)} className="card-forge tap flex h-[72px] flex-col items-center justify-center gap-1.5 text-[12.5px] font-medium" style={{ color: TEXT }}><span style={{ color: SAND }}>{item.icon}</span>{item.label}</button>)}
-    </div>
+    <ProgramHero program={activeProgram} canEdit={plans.length > 0} onEdit={openProgram} onExport={() => setExportOpen(true)} />
 
     <section className="space-y-3">
       <div className="flex items-end justify-between">
-        <h2 className="text-[18px] font-semibold" style={{ color: TEXT }}>Trainingstage</h2>
-        <button type="button" onClick={() => navigate('/forge/days/new')} className="tap flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium" style={{ color: SAND, background: 'rgba(232,197,138,0.08)' }}><Plus size={15} />Neuer Tag</button>
+        <h2 className="text-[18px] font-semibold" style={{ color: W_TEXT }}>Trainingstage</h2>
+        <button type="button" onClick={() => navigate('/forge/days/new')} className="tap flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }}><Plus size={15} />Neuer Tag</button>
       </div>
-      {plans.map((plan) => {
-        const stats = planStats(plan);
-        const focus = planMuscleFocus(plan);
-        return <article key={plan.id} className="card-forge relative flex overflow-hidden" style={{ borderColor: `${SAND}22` }}>
-          {plan.has_image && <ForgePlanImagePreview plan={plan} className="m-2 mr-0 w-20 shrink-0 self-stretch rounded-xl" />}
-          <button type="button" onClick={() => navigate(`/forge/days/${plan.id}`)} className="tap min-w-0 flex-1 p-4 text-left">
-            <span className="block truncate text-[16.5px] font-semibold" style={{ color: TEXT }}>{plan.name}</span>
-            {plan.description && <span className="mt-0.5 block line-clamp-2 text-[12px] leading-snug" style={{ color: DIM }}>{plan.description}</span>}
-            <span className="mt-2 flex items-center gap-1.5 text-[12px] tabular-nums" style={{ color: SAND }}>
-              {plan.plan_type === 'course' ? <><Clock3 size={13} />Kurs · {plan.default_duration_minutes} Min</> : <>{plan.exercises.length} Übungen · {stats.sets} Sätze · ca. {stats.minutes} Min</>}
-            </span>
-            {focus.length > 0 && <span className="mt-2 flex flex-wrap gap-1">{focus.map((muscle) => <span key={muscle} className="rounded-full px-2 py-0.5 text-[10.5px]" style={{ color: TEXT, background: 'rgba(255,247,235,0.06)' }}>{muscleLabel(muscle)}</span>)}</span>}
-          </button>
-          <button type="button" onClick={() => setMenuPlan(plan)} className="tap flex w-12 shrink-0 items-start justify-center pt-4" aria-label={`Aktionen für ${plan.name}`} style={{ color: DIM }}><MoreHorizontal size={19} /></button>
-        </article>;
-      })}
-      {!plans.length && <div className="card-forge p-7 text-center"><BookOpen className="mx-auto" size={24} style={{ color: SAND }} /><p className="mt-3 text-[15px] font-medium" style={{ color: TEXT }}>Bau deinen ersten Trainingstag</p><p className="mt-1 text-[12px]" style={{ color: DIM }}>Übungen wählen, Reihenfolge festlegen, Satzanzahl planen.</p><button type="button" onClick={() => navigate('/forge/days/new')} className="btn-forge mt-4 inline-flex h-11 items-center gap-2"><Plus size={15} />Trainingstag anlegen</button></div>}
+      {plans.map((plan) => <TrainingDayCard key={plan.id} plan={plan} stats={overview?.days[plan.id]} next={plan.id === nextPlanId}
+        starting={startingId === plan.id} onOpen={() => navigate(`/forge/days/${plan.id}`)} onStart={() => void startDay(plan)} onMenu={() => setMenuPlan(plan)} />)}
+      {!plans.length && <div className="card-forge p-7 text-center"><BookOpen className="mx-auto" size={24} style={{ color: EMBER }} /><p className="mt-3 text-[15px] font-medium" style={{ color: TEXT }}>Bau deinen ersten Trainingstag</p><p className="mt-1 text-[12px]" style={{ color: DIM }}>Übungen wählen, Reihenfolge festlegen, Satzanzahl planen.</p><button type="button" onClick={() => navigate('/forge/days/new')} className="btn-forge mt-4 inline-flex h-11 items-center gap-2"><Plus size={15} />Trainingstag anlegen</button></div>}
     </section>
+
+    {overview?.program_check && <ProgramCheck check={overview.program_check} />}
+
+    {/* Rarely needed, so small and at the end. */}
+    <nav className="overflow-hidden rounded-[18px]" style={{ border: `1px solid ${EMBER_BORDER}` }} aria-label="Bibliothek">
+      {[
+        { icon: <Library size={18} />, label: 'Übungen & Geräte', hint: 'Bibliothek, Rekorde, Gewichtsstufen', to: '/forge/exercises' },
+        { icon: <History size={18} />, label: 'Verlauf', hint: 'Alle abgeschlossenen Trainings', to: '/forge/history' },
+      ].map((item, index) => <button key={item.to} type="button" onClick={() => navigate(item.to)} className="tap flex w-full items-center gap-3 px-4 py-3.5 text-left" style={{ borderTop: index ? `1px solid ${EMBER_BORDER}` : 'none', background: 'rgba(255,247,235,0.02)' }}>
+        <span style={{ color: EMBER }}>{item.icon}</span>
+        <span className="min-w-0 flex-1"><span className="block text-[14px] font-medium" style={{ color: W_TEXT }}>{item.label}</span><span className="block text-[11.5px]" style={{ color: W_DIM }}>{item.hint}</span></span>
+        <ChevronRight size={16} style={{ color: W_DIM }} />
+      </button>)}
+    </nav>
 
     {programSheet && <ForgeSheet label="Programm bearbeiten" onClose={() => setProgramSheet(false)} fullscreen>
       <header className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: BORDER }}>
