@@ -9,12 +9,14 @@ interface Props {
   closeOnBackdrop?: boolean;
   /** Full height on phones; the children own scrolling (e.g. sticky header and footer). */
   fullscreen?: boolean;
+  /** `fuel`: a nutrition sheet, gold instead of ember (buttons, focus, border). */
+  tone?: 'fuel';
 }
 
 // Open sheets in stacking order: only the top one reacts to Escape and traps focus.
 const openSheets: symbol[] = [];
 
-export default function ForgeSheet({ label, onClose, children, closeOnBackdrop = true, fullscreen = false }: Props) {
+export default function ForgeSheet({ label, onClose, children, closeOnBackdrop = true, fullscreen = false, tone }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
@@ -58,11 +60,13 @@ export default function ForgeSheet({ label, onClose, children, closeOnBackdrop =
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className={fullscreen
+        className={`${tone ?? ''} ${fullscreen
           ? 'forge-sheet-panel flex h-[100dvh] w-full max-w-lg flex-col overflow-hidden outline-none sm:h-[88dvh] sm:rounded-[26px]'
-          : 'forge-sheet-panel max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[26px] p-4 outline-none sm:rounded-[26px]'}
-        style={{ background: '#1d1913', border: fullscreen ? undefined : '1px solid rgba(232,197,138,0.28)' }}
+          : 'forge-sheet-panel max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[26px] p-4 pt-2.5 outline-none sm:rounded-[26px]'}`}
+        style={{ background: '#1a1714', border: fullscreen ? undefined : `1px solid ${tone === 'fuel' ? 'rgba(239,192,98,0.2)' : 'rgba(255,247,235,0.09)'}`, boxShadow: '0 -20px 60px -20px rgba(0,0,0,0.8)' }}
       >
+        {/* The grab line of a sheet on phones. */}
+        {!fullscreen && <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-10 rounded-full sm:hidden" style={{ background: 'rgba(255,247,235,0.16)' }} />}
         {children}
       </div>
     </div>,

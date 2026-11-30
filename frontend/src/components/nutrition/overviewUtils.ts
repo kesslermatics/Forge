@@ -7,7 +7,7 @@ export const SALT = '#7fb0de';
 /** Copper for "over the goal": calm, no alarm, and clearly apart from the protein coral. */
 export const OVER = '#d4844a';
 export const TRACK = 'rgba(255,247,235,0.08)';
-export const MEAL_PALETTE = ['#e8c58a', '#9bb59a', '#d99a8b', '#8fa3b8', '#c8a488', '#b79bc2', '#a8a58c'];
+export const MEAL_PALETTE = ['#efc062', '#9bb59a', '#d99a8b', '#8fa3b8', '#c8a488', '#b79bc2', '#a8a58c'];
 
 export type Range = 7 | 30;
 
@@ -29,9 +29,9 @@ export function kcalStatus(kcal: number, logged: boolean, goal: number | null): 
 
 export const STATUS_COLOR: Record<DayStatus, string> = {
   empty: 'rgba(255,247,235,0.14)',
-  neutral: '#e8c58a',
-  under: 'rgba(232,197,138,0.42)',
-  target: '#e8c58a',
+  neutral: '#efc062',
+  under: 'rgba(239,192,98,0.42)',
+  target: '#efc062',
   over: OVER,
 };
 

@@ -6,10 +6,10 @@ import { haptic } from './navigation';
 import { CLOTHING_ICONS, CLOTHING_ICON_KEYS, type ClothingIconKey } from './clothingIcons';
 import ClothingIcon from './ClothingIcon';
 
-const SAND = '#e8c58a';
+const ACCENT = '#ff9a3c';
 const TEXT = '#f2ece0';
 const DIM = 'rgba(242,236,226,0.52)';
-const BORDER = 'rgba(232,197,138,0.12)';
+const BORDER = 'rgba(255,154,60,0.12)';
 const MAX_ITEMS = 6;
 
 interface Row { key: string; id?: string; name: string; weight: string; icon: ClothingIconKey }
@@ -70,7 +70,7 @@ export default function ClothingEditorSheet({ items, onSaved, onClose }: Props) 
       {rows.map((row, index) => <li key={row.key} className="rounded-2xl p-2" style={{ background: 'rgba(255,247,235,0.035)', border: `1px solid ${BORDER}` }}>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setOpenIcon(openIcon === row.key ? null : row.key)} aria-expanded={openIcon === row.key} aria-label={`Icon wählen, aktuell ${CLOTHING_ICONS[row.icon].label}`}
-            className="tap flex h-11 shrink-0 items-center gap-0.5 rounded-xl pl-2.5 pr-1.5" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}>
+            className="tap flex h-11 shrink-0 items-center gap-0.5 rounded-xl pl-2.5 pr-1.5" style={{ color: ACCENT, background: 'rgba(255,154,60,0.1)' }}>
             <ClothingIcon icon={row.icon} size={20} />
             <ChevronDown size={13} style={{ transform: openIcon === row.key ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
           </button>
@@ -88,14 +88,14 @@ export default function ClothingEditorSheet({ items, onSaved, onClose }: Props) 
           {CLOTHING_ICON_KEYS.map((key) => <button key={key} type="button" role="option" aria-selected={row.icon === key} aria-label={CLOTHING_ICONS[key].label} title={CLOTHING_ICONS[key].label}
             onClick={() => { patch(row.key, { icon: key }); setOpenIcon(null); haptic('tap'); }}
             className="tap flex h-11 items-center justify-center rounded-xl"
-            style={row.icon === key ? { color: '#16130f', background: SAND } : { color: TEXT, background: 'rgba(255,247,235,0.05)' }}>
+            style={row.icon === key ? { color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' } : { color: TEXT, background: 'rgba(255,247,235,0.05)' }}>
             <ClothingIcon icon={key} size={20} />
           </button>)}
         </div>}
       </li>)}
     </ul>
 
-    {rows.length < MAX_ITEMS && <button type="button" onClick={add} className="tap mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-medium" style={{ color: SAND, border: `1px dashed ${BORDER}` }}><Plus size={15} />Hinzufügen</button>}
+    {rows.length < MAX_ITEMS && <button type="button" onClick={add} className="tap mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-medium" style={{ color: ACCENT, border: `1px dashed ${BORDER}` }}><Plus size={15} />Hinzufügen</button>}
     {error && <p className="mt-3 rounded-xl px-3 py-2.5 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>}
     <button type="button" onClick={() => void save()} disabled={saving} className="btn-forge mt-3 h-12 w-full text-[14px]">{saving ? <Loader2 size={16} className="animate-spin" /> : 'Speichern'}</button>
   </ForgeSheet>;

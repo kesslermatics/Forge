@@ -5,7 +5,7 @@ import { haptic } from './navigation';
 import { berlinToday } from './track/trackUtils';
 
 const DIM = 'rgba(242,236,226,0.5)';
-const BORDER = 'rgba(232,197,138,0.12)';
+const BORDER = 'rgba(255,154,60,0.12)';
 const AUTOSAVE_MS = 1500;
 const MAX_LENGTH = 2000;
 

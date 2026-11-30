@@ -124,7 +124,7 @@ export default function TrendChart({ title, points, color, recordLine, height = 
         {area && <path d={area} fill={`url(#${gradientId})`} />}
         {coords.length > 1 && <path d={line} fill="none" stroke={`url(#${gradientId}-line)`} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="nut-draw" />}
 
-        {selected !== null && <line x1={coords[active].x} x2={coords[active].x} y1={TOP - 8} y2={baseline + 2} stroke="rgba(232,197,138,0.3)" strokeWidth={1} />}
+        {selected !== null && <line x1={coords[active].x} x2={coords[active].x} y1={TOP - 8} y2={baseline + 2} stroke="rgba(255,160,77,0.3)" strokeWidth={1} />}
 
         {coords.map((point, index) => {
           const item = points[index];

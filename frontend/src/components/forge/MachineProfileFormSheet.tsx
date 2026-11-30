@@ -6,7 +6,7 @@ import ForgeSheet from '../ForgeSheet';
 import ConfirmDialog from '../ConfirmDialog';
 import { LOAD_BASES, LOADING_SYSTEMS, formatKg, machineCapable } from './labels';
 
-const SAND = '#e8c58a'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(232,197,138,0.12)';
+const ACCENT = '#ff9a3c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(255,154,60,0.12)';
 
 const parseNumber = (raw: string) => {
   const value = Number(raw.trim().replace(/\s*kg$/i, '').replace(',', '.'));
@@ -78,11 +78,11 @@ export default function MachineProfileFormSheet({ profile, exercises, initialExe
     finally { setSaving(false); setConfirmDelete(false); }
   };
 
-  const label = 'mb-2 block text-[11px] font-medium uppercase tracking-wider';
+  const label = 'mb-2 block text-[12.5px] font-semibold';
 
   return <ForgeSheet label={profile ? 'Geräteprofil bearbeiten' : 'Neues Geräteprofil'} onClose={onClose} fullscreen>
     <header className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: BORDER }}>
-      <div><p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>Geräteprofil</p><h2 className="text-[18px] font-semibold" style={{ color: TEXT }}>{profile ? profile.name : 'Neues Gerät'}</h2></div>
+      <h2 className="forge-display min-w-0 truncate text-[26px]" style={{ color: TEXT }}>{profile ? profile.name : 'Neues Gerät'}</h2>
       <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
     </header>
 
@@ -96,8 +96,8 @@ export default function MachineProfileFormSheet({ profile, exercises, initialExe
         <span className={label} style={{ color: DIM }}>Wie wird das Gewicht eingestellt?</span>
         <div className="grid grid-cols-2 gap-2">{LOADING_SYSTEMS.map((item) => {
           const selected = item.value === loadingSystem;
-          return <button key={item.value} type="button" onClick={() => setLoadingSystem(item.value)} aria-pressed={selected} className="tap rounded-2xl p-3 text-left" style={{ background: selected ? 'rgba(232,197,138,0.1)' : 'rgba(255,247,235,0.03)', border: `1px solid ${selected ? `${SAND}77` : BORDER}` }}>
-            <span className="block text-[13px] font-medium" style={{ color: selected ? SAND : TEXT }}>{item.label}</span>
+          return <button key={item.value} type="button" onClick={() => setLoadingSystem(item.value)} aria-pressed={selected} className="tap rounded-2xl p-3 text-left" style={{ background: selected ? 'rgba(255,154,60,0.1)' : 'rgba(255,247,235,0.03)', border: `1px solid ${selected ? `${ACCENT}77` : BORDER}` }}>
+            <span className="block text-[13px] font-medium" style={{ color: selected ? ACCENT : TEXT }}>{item.label}</span>
             <span className="mt-0.5 block text-[11px] leading-snug" style={{ color: DIM }}>{item.hint}</span>
           </button>;
         })}</div>
@@ -107,25 +107,25 @@ export default function MachineProfileFormSheet({ profile, exercises, initialExe
         <span className={label} style={{ color: DIM }}>Angezeigtes Gewicht gilt als</span>
         <div className="grid grid-cols-3 gap-2">{LOAD_BASES.map((item) => {
           const selected = item.value === loadBasis;
-          return <button key={item.value} type="button" onClick={() => setLoadBasis(item.value)} aria-pressed={selected} className="tap rounded-xl px-2 py-3 text-[12.5px] font-medium" style={{ color: selected ? '#16130f' : TEXT, background: selected ? SAND : 'rgba(255,247,235,0.04)', border: `1px solid ${selected ? SAND : BORDER}` }}>{item.label}</button>;
+          return <button key={item.value} type="button" onClick={() => setLoadBasis(item.value)} aria-pressed={selected} className="tap rounded-xl px-2 py-3 text-[12.5px] font-medium" style={{ color: selected ? '#16130f' : TEXT, background: selected ? ACCENT : 'rgba(255,247,235,0.04)', border: `1px solid ${selected ? ACCENT : BORDER}` }}>{item.label}</button>;
         })}</div>
         <p className="mt-2 text-[11px]" style={{ color: DIM }}>{LOAD_BASES.find((item) => item.value === loadBasis)?.hint}</p>
       </section>
 
       <section>
-        <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-medium uppercase tracking-wider" style={{ color: DIM }}>Gewichtsstufen · {weights.length}</span>{weights.length > 0 && <button type="button" onClick={() => setWeights([])} className="tap text-[12px]" style={{ color: DIM }}>Alle entfernen</button>}</div>
+        <div className="mb-2 flex items-center justify-between"><span className="text-[12.5px] font-semibold" style={{ color: DIM }}>Gewichtsstufen · {weights.length}</span>{weights.length > 0 && <button type="button" onClick={() => setWeights([])} className="tap text-[12px]" style={{ color: DIM }}>Alle entfernen</button>}</div>
         <p className="mb-3 text-[11.5px] leading-relaxed" style={{ color: DIM }}>Der Coach schlägt am Gerät nur Gewichte vor, die hier stehen. Ohne Stufen nutzt er 2,5-kg-Schritte.</p>
-        {weights.length > 0 ? <div className="flex flex-wrap gap-1.5">{weights.map((value) => <button key={value} type="button" onClick={() => setWeights((current) => current.filter((item) => item !== value))} aria-label={`${formatKg(value)} kg entfernen`} className="tap flex h-9 items-center gap-1 rounded-full pl-3 pr-2 text-[13px] font-medium tabular-nums" style={{ color: TEXT, background: 'rgba(232,197,138,0.1)', border: `1px solid ${SAND}33` }}>{formatKg(value)}<X size={13} style={{ color: DIM }} /></button>)}</div>
+        {weights.length > 0 ? <div className="grid grid-cols-4 gap-1.5">{weights.map((value) => <button key={value} type="button" onClick={() => setWeights((current) => current.filter((item) => item !== value))} aria-label={`${formatKg(value)} kg entfernen`} className="tap flex h-10 items-center justify-between rounded-xl pl-2.5 pr-1.5 text-[13.5px] font-medium tabular-nums" style={{ color: TEXT, background: 'rgba(255,154,60,0.07)', border: `1px solid ${BORDER}` }}>{formatKg(value)}<X size={13} style={{ color: DIM }} /></button>)}</div>
           : <p className="rounded-xl p-3 text-center text-[12px]" style={{ color: DIM, border: `1px dashed ${BORDER}` }}>Noch keine Stufen</p>}
         <div className="mt-3 flex gap-2">
           <input value={single} onChange={(event) => setSingle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSingle(); } }} inputMode="decimal" className="input-forge h-11 min-w-0 flex-1 text-[14px]" placeholder="Gewicht hinzufügen, z. B. 12,5" aria-label="Einzelnes Gewicht" />
-          <button type="button" onClick={addSingle} aria-label="Gewicht hinzufügen" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ color: '#16130f', background: SAND }}><Plus size={18} /></button>
+          <button type="button" onClick={addSingle} aria-label="Gewicht hinzufügen" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' }}><Plus size={18} /></button>
         </div>
         <div className="mt-2 rounded-2xl p-3" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}` }}>
           <p className="mb-2 text-[12px] font-medium" style={{ color: TEXT }}>Bereich erzeugen</p>
           <div className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
             {(['from', 'to', 'step'] as const).map((key) => <label key={key} className="block min-w-0"><span className="mb-1 block text-[10.5px]" style={{ color: DIM }}>{key === 'from' ? 'von' : key === 'to' ? 'bis' : 'Schritt'}</span><input value={range[key]} onChange={(event) => setRange({ ...range, [key]: event.target.value })} inputMode="decimal" className="input-forge h-11 w-full !px-2 text-center text-[14px]" placeholder={key === 'from' ? '5' : key === 'to' ? '100' : '7,5'} /></label>)}
-            <button type="button" onClick={addRange} className="tap h-11 rounded-xl px-3 text-[12.5px] font-medium" style={{ color: SAND, border: `1px solid ${SAND}55` }}>Hinzufügen</button>
+            <button type="button" onClick={addRange} className="tap h-11 rounded-xl px-3 text-[12.5px] font-medium" style={{ color: ACCENT, border: `1px solid ${ACCENT}55` }}>Hinzufügen</button>
           </div>
           <p className="mt-2 text-[10.5px]" style={{ color: DIM }}>Mehrere Bereiche kombinierbar, z. B. 5–50 in 7,5er-Schritten und 60–100 in 10er-Schritten.</p>
         </div>
@@ -133,9 +133,12 @@ export default function MachineProfileFormSheet({ profile, exercises, initialExe
 
       {exercises && <section>
         <span className={label} style={{ color: DIM }}>Genutzt bei</span>
-        {linkable.length ? <div className="flex flex-wrap gap-1.5">{linkable.map((exercise) => {
+        {linkable.length ? <div className="overflow-hidden rounded-2xl" style={{ border: `1px solid ${BORDER}` }}>{linkable.map((exercise, index) => {
           const selected = linked.includes(exercise.id);
-          return <button key={exercise.id} type="button" onClick={() => setLinked((current) => (selected ? current.filter((id) => id !== exercise.id) : [...current, exercise.id]))} aria-pressed={selected} className="tap flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px]" style={{ color: selected ? '#16130f' : TEXT, background: selected ? SAND : 'rgba(255,247,235,0.04)', border: `1px solid ${selected ? SAND : BORDER}` }}>{selected && <Check size={13} />}{exercise.name}</button>;
+          return <button key={exercise.id} type="button" onClick={() => setLinked((current) => (selected ? current.filter((id) => id !== exercise.id) : [...current, exercise.id]))} aria-pressed={selected} className="tap flex w-full items-center gap-3 px-3.5 py-3 text-left text-[14px]" style={{ color: selected ? TEXT : DIM, borderTop: index ? `1px solid ${BORDER}` : 'none', background: selected ? 'rgba(255,154,60,0.06)' : 'transparent' }}>
+            <span className="min-w-0 flex-1 truncate">{exercise.name}</span>
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md" style={{ background: selected ? ACCENT : 'transparent', border: `1.5px solid ${selected ? ACCENT : 'rgba(255,247,235,0.2)'}`, color: '#1d0f03' }}>{selected && <Check size={13} strokeWidth={3} />}</span>
+          </button>;
         })}</div> : <p className="text-[12px]" style={{ color: DIM }}>Noch keine Maschinen- oder Kabelzug-Übungen in deiner Bibliothek.</p>}
       </section>}
 

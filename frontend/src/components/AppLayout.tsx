@@ -8,7 +8,7 @@ import type { Lang } from '../i18n';
 import BottomNav from './nav/BottomNav';
 import { isTabSwitch } from './nav/tabs';
 
-const SAND = '#e8c58a';
+const EMBER = '#ff9a3c';
 
 const NAV_HEIGHT = 64;
 const scrollPositions = new Map<string, number>();
@@ -132,10 +132,10 @@ export default function AppLayout() {
 
     if (loadFailed && !user) return <div className="min-h-dvh flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: '#16130f' }}>
         <p className="text-sm" style={{ color: 'rgba(255,247,235,0.6)' }}>Verbindung zum Server fehlgeschlagen.</p>
-        <button className="tap px-5 py-2.5 rounded-xl text-sm font-semibold" style={{ background: SAND, color: '#16130f' }} onClick={() => { setLoadFailed(false); setLoading(true); setAttempt(a => a + 1); }}>Erneut versuchen</button>
+        <button className="tap px-5 py-2.5 rounded-xl text-sm font-semibold" style={{ background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)', color: '#1d0f03' }} onClick={() => { setLoadFailed(false); setLoading(true); setAttempt(a => a + 1); }}>Erneut versuchen</button>
     </div>;
 
-    if (loading) return <div className="min-h-dvh flex items-center justify-center" style={{ background: '#16130f' }}><Loader2 className="w-7 h-7 animate-spin" style={{ color: SAND }} /></div>;
+    if (loading) return <div className="min-h-dvh flex items-center justify-center" style={{ background: '#16130f' }}><Loader2 className="w-7 h-7 animate-spin" style={{ color: EMBER }} /></div>;
 
     return <LanguageContext.Provider value={lang}>
         <ScrollManager />

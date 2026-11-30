@@ -61,7 +61,7 @@ export default function MealSlotsSheet({ slots, onChange, onClose }: Props) {
     onChange(slots.filter((item) => item.id !== slot.id));
   });
 
-  return <ForgeSheet label="Mahlzeiten bearbeiten" onClose={onClose}>
+  return <ForgeSheet tone="fuel" label="Mahlzeiten bearbeiten" onClose={onClose}>
     <div className="p-1">
       <div className="flex items-start justify-between gap-3">
         <div>

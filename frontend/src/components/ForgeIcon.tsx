@@ -16,10 +16,10 @@ export default function ForgeIcon({ size = 'sm' }: Props) {
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
-            background: 'linear-gradient(145deg, rgba(232,197,138,0.22), rgba(180,140,80,0.12))',
-            border: '1px solid rgba(232,197,138,0.32)',
+            background: 'linear-gradient(145deg, rgba(255,154,60,0.22), rgba(180,140,80,0.12))',
+            border: '1px solid rgba(255,154,60,0.32)',
         }}>
-            <Hammer size={iconSize} color="#e8c58a" strokeWidth={1.75} />
+            <Hammer size={iconSize} color="#ff9a3c" strokeWidth={1.75} />
         </div>
     );
 }

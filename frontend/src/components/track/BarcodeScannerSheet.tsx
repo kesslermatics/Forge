@@ -140,7 +140,7 @@ export default function BarcodeScannerSheet({ slotId = null, onFound, onOpenSear
   const resume = () => { setPhase('scanning'); setMessage(null); busyRef.current = false; if (!streamRef.current) void startCamera(); };
   const cameraLive = phase === 'scanning' || phase === 'looking' || phase === 'not-found';
 
-  return createPortal(<div className="forge-sheet-backdrop fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Barcode scannen">
+  return createPortal(<div className="fuel forge-sheet-backdrop fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Barcode scannen">
     <video ref={videoRef} playsInline muted className="absolute inset-0 h-full w-full object-cover" style={{ opacity: cameraLive ? 1 : 0, transition: 'opacity 0.3s' }} />
     <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 38% at 50% 44%, transparent 60%, rgba(0,0,0,0.62) 100%)' }} />
 

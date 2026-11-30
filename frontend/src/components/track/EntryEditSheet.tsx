@@ -28,7 +28,7 @@ export default function EntryEditSheet({ entry, onSave, onDelete, onOpenFood, on
     catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Speichern fehlgeschlagen.'); setSaving(false); }
   };
 
-  return <ForgeSheet label={`${entry.name} bearbeiten`} onClose={onClose}>
+  return <ForgeSheet tone="fuel" label={`${entry.name} bearbeiten`} onClose={onClose}>
     <div className="p-1">
       <div className="flex items-start justify-between gap-3">
         <button type="button" onClick={onOpenFood} className="tap min-w-0 text-left">

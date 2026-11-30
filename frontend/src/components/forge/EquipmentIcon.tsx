@@ -8,8 +8,8 @@ export default function EquipmentIcon({ equipment, size = 40, active = false }: 
   const Icon = ICONS[equipment as ForgeEquipment] ?? Shapes;
   return <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-xl" style={{
     width: size, height: size,
-    color: active ? '#16130f' : '#e8c58a',
-    background: active ? '#e8c58a' : 'rgba(232,197,138,0.1)',
-    border: `1px solid ${active ? '#e8c58a' : 'rgba(232,197,138,0.16)'}`,
+    color: active ? '#16130f' : '#ff9a3c',
+    background: active ? '#ff9a3c' : 'rgba(255,154,60,0.1)',
+    border: `1px solid ${active ? '#ff9a3c' : 'rgba(255,154,60,0.16)'}`,
   }}><Icon size={Math.round(size * 0.45)} /></span>;
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Loader2, Sparkles, Wrench, X } from 'lucide-react';
 import type { ForgeSession, ForgeSessionAction, ForgeSessionMessage } from '../../api/api';
 import ForgeSheet from '../ForgeSheet';
-import { BORDER, DIM, SAND, TEXT } from './shared';
+import { BORDER, DIM, FORGE_BUTTON, ACCENT, TEXT } from './shared';
 
 const QUICK_PROMPTS = [
   'Maschine besetzt – was nehme ich stattdessen?',
@@ -62,19 +62,19 @@ export default function SessionCoachSheet({ session, sending, applyingId, contex
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-3">
-        {session.messages.length === 0 && <p className="rounded-2xl px-4 py-3 text-[13px] leading-relaxed" style={{ color: DIM, background: 'rgba(232,197,138,0.06)' }}>Maschine besetzt, Schmerzen, Gewicht passt nicht oder ein neues Gerät? Ich schaue in deine Session, Bibliothek und Geräteprofile und mache dir einen Vorschlag.</p>}
+        {session.messages.length === 0 && <p className="rounded-2xl px-4 py-3 text-[13px] leading-relaxed" style={{ color: DIM, background: 'rgba(255,160,77,0.06)' }}>Maschine besetzt, Schmerzen, Gewicht passt nicht oder ein neues Gerät? Ich schaue in deine Session, Bibliothek und Geräteprofile und mache dir einen Vorschlag.</p>}
         {session.messages.map((message) => {
           const actions = proposalActions(message);
           const tools = toolsUsed(message);
           const mine = message.role === 'user';
           return <div key={message.id} className={`forge-msg-in flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-            <div className="max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed" style={{ color: mine ? '#16130f' : TEXT, background: mine ? SAND : 'rgba(255,247,235,0.06)', borderBottomRightRadius: mine ? 6 : undefined, borderBottomLeftRadius: mine ? undefined : 6 }}>{message.content}</div>
+            <div className="max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed" style={{ color: mine ? '#16130f' : TEXT, background: mine ? ACCENT : 'rgba(255,247,235,0.06)', borderBottomRightRadius: mine ? 6 : undefined, borderBottomLeftRadius: mine ? undefined : 6 }}>{message.content}</div>
             {!mine && tools.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{tools.map((tool) => <span key={tool} className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px]" style={{ color: DIM, background: 'rgba(255,247,235,0.04)' }}><Wrench size={9} />{tool}</span>)}</div>}
-            {!mine && actions.length > 0 && <div className="mt-2 w-full max-w-[92%] rounded-2xl p-3" style={{ border: `1px solid ${SAND}44`, background: 'rgba(232,197,138,0.06)' }}>
-              <p className="text-[10px] uppercase tracking-[0.14em]" style={{ color: SAND }}>{actions.length === 1 ? 'Vorschlag' : `${actions.length} Vorschläge`}</p>
-              <ul className="mt-1.5 space-y-1.5">{actions.map((action, index) => <li key={action.id ?? index} className="flex gap-2 text-[12.5px] leading-snug" style={{ color: TEXT }}><span style={{ color: SAND }}>•</span>{action.title}</li>)}</ul>
+            {!mine && actions.length > 0 && <div className="mt-2 w-full max-w-[92%] rounded-2xl p-3" style={{ border: `1px solid ${ACCENT}44`, background: 'rgba(255,160,77,0.06)' }}>
+              <p className="text-[10px] uppercase tracking-[0.14em]" style={{ color: ACCENT }}>{actions.length === 1 ? 'Vorschlag' : `${actions.length} Vorschläge`}</p>
+              <ul className="mt-1.5 space-y-1.5">{actions.map((action, index) => <li key={action.id ?? index} className="flex gap-2 text-[12.5px] leading-snug" style={{ color: TEXT }}><span style={{ color: ACCENT }}>•</span>{action.title}</li>)}</ul>
               {message.action_status === 'pending' && active ? <div className="mt-3 flex gap-2">
-                <button type="button" onClick={() => onApply(message.id)} disabled={Boolean(applyingId)} className="tap flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold disabled:opacity-60" style={{ color: '#16130f', background: SAND }}>{applyingId === message.id ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Übernehmen</button>
+                <button type="button" onClick={() => onApply(message.id)} disabled={Boolean(applyingId)} className="tap flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold disabled:opacity-60" style={FORGE_BUTTON}>{applyingId === message.id ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Übernehmen</button>
                 <button type="button" onClick={() => onDismiss(message.id)} disabled={Boolean(applyingId)} className="tap h-11 rounded-xl px-4 text-[13px] disabled:opacity-60" style={{ color: DIM, border: `1px solid ${BORDER}` }}>Ablehnen</button>
               </div> : <p className="mt-2 text-[11px]" style={{ color: DIM }}>{message.action_status === 'applied' ? 'Übernommen' : message.action_status === 'dismissed' ? 'Abgelehnt' : 'Nicht mehr verfügbar'}</p>}
             </div>}
@@ -98,7 +98,7 @@ export default function SessionCoachSheet({ session, sending, applyingId, contex
             aria-label="Nachricht an den Coach"
             className="input-forge max-h-28 min-h-11 flex-1 resize-none text-[14px]"
           />
-          <button type="submit" disabled={sending || !input.trim()} aria-label="Senden" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-40" style={{ color: '#16130f', background: SAND }}>{sending ? <Loader2 size={17} className="animate-spin" /> : <ArrowUp size={18} />}</button>
+          <button type="submit" disabled={sending || !input.trim()} aria-label="Senden" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-40" style={FORGE_BUTTON}>{sending ? <Loader2 size={17} className="animate-spin" /> : <ArrowUp size={18} />}</button>
         </form>
       </div>}
     </div>

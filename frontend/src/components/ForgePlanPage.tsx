@@ -12,7 +12,7 @@ import ProgramEditorSheet from './forge/ProgramEditorSheet';
 import TrainingDayCard from './forge/TrainingDayCard';
 import { DIM as W_DIM, EMBER, EMBER_BORDER, TEXT as W_TEXT } from './forge/workshop';
 
-const SAND = '#e8c58a'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(232,197,138,0.12)';
+const ACCENT = '#ff9a3c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(255,154,60,0.12)';
 
 /** Copy only the structure of a plan (exercises, set types, profiles, notes). */
 const copyInput = (plan: ForgePlan, position: number): ForgePlanInput => ({
@@ -149,7 +149,7 @@ export default function ForgePlanPage() {
           { icon: <Pencil size={18} />, label: 'Bearbeiten', onClick: () => navigate(`/forge/days/${menuPlan.id}`) },
           { icon: <Copy size={18} />, label: 'Duplizieren', onClick: () => void duplicate(menuPlan) },
           { icon: <Trash2 size={18} />, label: 'Löschen', danger: true, onClick: () => { setDeletePlan(menuPlan); setMenuPlan(null); } },
-        ].map((item) => <button key={item.label} type="button" onClick={item.onClick} disabled={busy} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left text-[14px] font-medium disabled:opacity-50" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: item.danger ? '#fca5a5' : TEXT }}><span style={{ color: item.danger ? '#f87171' : SAND }}>{item.icon}</span>{item.label}<ChevronRight size={16} className="ml-auto" style={{ color: 'rgba(242,236,226,0.3)' }} /></button>)}
+        ].map((item) => <button key={item.label} type="button" onClick={item.onClick} disabled={busy} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left text-[14px] font-medium disabled:opacity-50" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: item.danger ? '#fca5a5' : TEXT }}><span style={{ color: item.danger ? '#f87171' : ACCENT }}>{item.icon}</span>{item.label}<ChevronRight size={16} className="ml-auto" style={{ color: 'rgba(242,236,226,0.3)' }} /></button>)}
       </div>
     </ForgeSheet>}
 

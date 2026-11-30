@@ -19,7 +19,7 @@ export default function ForgeExerciseEditorPage() {
   }, []);
 
   if (error) return <div className="card-forge p-6 text-center text-[13px]" style={{ color: '#fca5a5' }}>{error}</div>;
-  if (!library) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: '#e8c58a' }} /></div>;
+  if (!library) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: '#ff9a3c' }} /></div>;
   const exercise = exerciseId && exerciseId !== 'new' ? library.find((item) => item.id === exerciseId) ?? null : null;
   if (exerciseId && exerciseId !== 'new' && !exercise) return <div className="card-forge p-6 text-center text-[13px]" style={{ color: 'rgba(242,236,226,0.5)' }}>Übung nicht gefunden.</div>;
 

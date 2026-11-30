@@ -1,10 +1,11 @@
 import type { ForgeEquipment, ForgeSession, ForgeSessionExercise, ForgeSessionSet, ForgeSessionSetUpdateInput } from '../../api/api';
 
-export const SAND = '#e8c58a';
+/** The session's accent: the warm ember of the training area (was the old sand). */
+export const ACCENT = '#ffa04d';
 export const TEXT = '#f2ece0';
 export const DIM = 'rgba(242,236,226,0.52)';
 export const FAINT = 'rgba(242,236,226,0.32)';
-export const BORDER = 'rgba(232,197,138,0.12)';
+export const BORDER = 'rgba(255,160,77,0.13)';
 export const MINT = '#83d6ad';
 export const DANGER = '#f87171';
 export const PANEL = '#1d1913';

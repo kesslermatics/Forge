@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Check, Minus, Plus, Trash2 } from 'lucide-react';
 import type { ForgeSessionExercise, ForgeSessionSet } from '../../api/api';
-import { BORDER, DIM, SAND, SET_ROW_COLUMNS, TEXT, formatKg, haptic, stepWeight } from './shared';
+import { BORDER, DIM, ACCENT, SET_ROW_COLUMNS, TEXT, formatKg, haptic, stepWeight } from './shared';
 import { SparkBurst } from './ForgeFx';
 
 const SWIPE_DELETE_THRESHOLD = 96;
@@ -130,7 +130,7 @@ export default function SetRow({
           onClick={(event) => { event.stopPropagation(); onToggleType(); }}
           aria-label={warmup ? 'Aufwärmsatz – tippen für Arbeitssatz' : `Arbeitssatz ${label} – tippen für Aufwärmsatz`}
           className="tap flex h-9 w-9 items-center justify-center rounded-xl text-[13px] font-semibold disabled:opacity-70"
-          style={{ color: warmup ? '#16130f' : SAND, background: warmup ? SAND : 'rgba(232,197,138,0.08)', border: `1px solid ${warmup ? SAND : 'rgba(232,197,138,0.22)'}` }}
+          style={{ color: warmup ? DIM : ACCENT, background: warmup ? 'rgba(255,247,235,0.07)' : 'rgba(255,160,77,0.08)', border: `1px solid ${warmup ? 'rgba(255,247,235,0.12)' : 'rgba(255,160,77,0.26)'}` }}
         >{warmup ? 'W' : label}</button>
 
         <div data-noswipe className="flex min-w-0 items-center rounded-xl" style={fieldStyle}>
@@ -184,7 +184,7 @@ export default function SetRow({
             aria-pressed={set.completed}
             aria-label={set.completed ? 'Satz wieder öffnen' : 'Satz abhaken'}
             className="tap flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-50"
-            style={{ background: set.completed ? SAND : 'rgba(255,247,235,0.06)', color: set.completed ? '#16130f' : DIM, border: `1px solid ${set.completed ? SAND : 'rgba(255,247,235,0.1)'}` }}
+            style={{ background: set.completed ? ACCENT : 'rgba(255,247,235,0.06)', color: set.completed ? '#16130f' : DIM, border: `1px solid ${set.completed ? ACCENT : 'rgba(255,247,235,0.1)'}` }}
           ><Check size={20} strokeWidth={2.6} /></button>
           {burst != null && <SparkBurst level={burst} />}
         </div>

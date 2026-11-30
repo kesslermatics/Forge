@@ -22,7 +22,7 @@ import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
 import { refreshNavStatus } from './nav/useNavStatus';
 
-const SAND = '#e8c58a';
+const ACCENT = '#ff9a3c';
 const TEXT_DIM = 'rgba(242,236,226,0.45)';
 /** Before noon an un-weighed morning puts the scale first. */
 const WEIGH_IN_UNTIL_HOUR = 12;
@@ -198,7 +198,7 @@ export default function Dashboard() {
                 </div>
                 {consistency && <ConsistencyDots data={consistency} />}
                 {recap.headerButton}
-                <button type="button" onClick={() => navigate('/settings')} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(232,197,138,0.10)', border: '1px solid rgba(232,197,138,0.18)' }} aria-label="Profil und Einstellungen öffnen"><UserRound size={19} /></button>
+                <button type="button" onClick={() => navigate('/settings')} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: ACCENT, background: 'rgba(255,154,60,0.10)', border: '1px solid rgba(255,154,60,0.18)' }} aria-label="Profil und Einstellungen öffnen"><UserRound size={19} /></button>
             </header>
 
             {recap.card}

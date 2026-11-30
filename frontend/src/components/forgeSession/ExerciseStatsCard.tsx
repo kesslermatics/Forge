@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Loader2 } from 'lucide-react';
 import { getForgeExerciseHistory } from '../../api/api';
 import type { ForgeExerciseHistory, ForgeSessionSet } from '../../api/api';
-import { BORDER, DIM, EMBER, EMBER_HOT, FAINT, MINT, SAND, TEXT, epley, formatKg } from './shared';
+import { BORDER, DIM, EMBER, EMBER_HOT, FAINT, MINT, ACCENT, TEXT, epley, formatKg } from './shared';
 import TrendChart from './TrendChart';
 import type { TrendPoint } from './TrendChart';
 
@@ -169,7 +169,7 @@ export default function ExerciseStatsCard({ exerciseId, machineProfileId, todayS
 
   return <section className="rounded-2xl" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${BORDER}` }}>
     <header className="flex items-center gap-3 px-4 py-3.5">
-      <BarChart3 size={17} style={{ color: SAND }} />
+      <BarChart3 size={17} style={{ color: ACCENT }} />
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-medium" style={{ color: TEXT }}>Verlauf & Statistik</span>
         <span className="mt-0.5 block truncate text-[11px] tabular-nums" style={{ color: DIM }}>
@@ -219,8 +219,8 @@ export default function ExerciseStatsCard({ exerciseId, machineProfileId, todayS
               {tableRows.map((row, rowIndex) => {
                 // Compared with the same set of the session before (the next row, since newest is first).
                 const older = rows[rowIndex + 1];
-                return <tr key={row.key} style={{ borderTop: `1px solid ${BORDER}`, background: row.today ? 'rgba(232,197,138,0.07)' : 'transparent' }}>
-                  <th scope="row" className="whitespace-nowrap py-2 pl-3 pr-2 text-[11.5px] font-medium" style={{ color: row.today ? SAND : DIM }}>{row.label}</th>
+                return <tr key={row.key} style={{ borderTop: `1px solid ${BORDER}`, background: row.today ? 'rgba(255,160,77,0.07)' : 'transparent' }}>
+                  <th scope="row" className="whitespace-nowrap py-2 pl-3 pr-2 text-[11.5px] font-medium" style={{ color: row.today ? ACCENT : DIM }}>{row.label}</th>
                   {Array.from({ length: columns }, (_, index) => {
                     const set = row.sets[index];
                     if (!set) return <td key={index} className="px-1.5 py-2 text-center text-[12px]" style={{ color: 'rgba(242,236,226,0.18)' }}>–</td>;

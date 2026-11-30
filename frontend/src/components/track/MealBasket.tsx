@@ -69,7 +69,7 @@ export function MealBasketSheet({ items, slotName, remainingKcal, busy, error, o
     onAmount(item.key, Math.min(10000, next));
   };
 
-  return <ForgeSheet label="Liste anpassen" onClose={onClose}>
+  return <ForgeSheet tone="fuel" label="Liste anpassen" onClose={onClose}>
     <div className="space-y-4 p-1">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

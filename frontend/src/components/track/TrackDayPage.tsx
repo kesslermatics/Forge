@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BarChart3, ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, Settings2 } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, Settings2 } from 'lucide-react';
 import {
   createMealSlot, deleteTrackEntry, getMealSlots, getTrackDay, getTrackDayEntries, updateTrackEntry,
   type MealSlot, type TrackDay, type TrackEntry,
 } from '../../api/api';
-import { haptic, useGoBack } from '../navigation';
+import { haptic } from '../navigation';
 import MealSlotsSheet from './MealSlotsSheet';
 import EntryEditSheet from './EntryEditSheet';
 import { DayBudgetCard } from './Budget';
@@ -54,7 +54,6 @@ function StatsLink({ onClick }: { onClick: () => void }) {
 
 export default function TrackDayPage() {
   const navigate = useNavigate();
-  const goBack = useGoBack('/dashboard');
   const [params, setParams] = useSearchParams();
   const date = isValidIsoDate(params.get('date')) ? params.get('date')! : berlinToday();
   const [day, setDay] = useState<TrackDay | null>(null);
@@ -121,10 +120,9 @@ export default function TrackDayPage() {
 
   return <div className="fuel space-y-4 pb-6">
     <header className="forge-anim flex items-center gap-3">
-      <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>Ernährung tracken</p>
-        <h1 className="truncate text-[23px] font-semibold leading-tight tracking-tight" style={{ color: TEXT }}>{dayLabel(date)}</h1>
+        <p className="text-[12px] font-semibold" style={{ color: SAND }}>Ernährung</p>
+        <h1 className="forge-display truncate text-[32px]" style={{ color: TEXT }}>{dayLabel(date)}</h1>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <button type="button" onClick={() => setDate(shiftDate(date, -1))} aria-label="Vorheriger Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronLeft size={19} /></button>

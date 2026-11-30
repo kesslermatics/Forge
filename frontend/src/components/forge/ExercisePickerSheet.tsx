@@ -7,7 +7,7 @@ import { FilterButton, FilterPanel, FilterSummary } from './ExerciseFilter';
 import ExerciseFormSheet from './ExerciseFormSheet';
 import { EQUIPMENT, equipmentLabel, muscleLabel, muscleOrder, relativeDays } from './labels';
 
-const SAND = '#ffb35c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(255,154,60,0.15)';
+const ACCENT = '#ffb35c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(255,154,60,0.15)';
 const RECENT_LIMIT = 6;
 
 interface Props {
@@ -94,15 +94,15 @@ export default function ExercisePickerSheet({
     const disabled = disabledIds.includes(exercise.id);
     const isSelected = selected.includes(exercise.id);
     const used = relativeDays(lastUsed(exercise));
-    return <button key={exercise.id} type="button" onClick={() => choose(exercise)} disabled={disabled} aria-pressed={multiple ? isSelected : undefined} className="tap flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left disabled:opacity-45" style={{ background: isSelected ? 'rgba(232,197,138,0.1)' : 'transparent', border: `1px solid ${isSelected ? `${SAND}55` : 'transparent'}` }}>
+    return <button key={exercise.id} type="button" onClick={() => choose(exercise)} disabled={disabled} aria-pressed={multiple ? isSelected : undefined} className="tap flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left disabled:opacity-45" style={{ background: isSelected ? 'rgba(255,154,60,0.1)' : 'transparent', border: `1px solid ${isSelected ? `${ACCENT}55` : 'transparent'}` }}>
       <MuscleGlyph primary={exercise.primary_muscle_group} secondary={exercise.secondary_muscle_groups} size={42} />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[14.5px] font-medium leading-snug" style={{ color: TEXT }}>{exercise.name}</span>
         <span className="mt-0.5 block truncate text-[11.5px]" style={{ color: DIM }}>{muscleLabel(exercise.primary_muscle_group)} · {equipmentLabel(exercise.equipment)}{used ? ` · ${used}` : ''}</span>
       </span>
       {disabled ? <span className="shrink-0 text-[11px]" style={{ color: DIM }}>{disabledLabel}</span>
-        : multiple ? <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: isSelected ? SAND : 'transparent', border: `1.5px solid ${isSelected ? SAND : 'rgba(255,247,235,0.22)'}`, color: '#16130f' }}>{isSelected && <Check size={15} strokeWidth={3} />}</span>
-          : <Plus size={18} className="shrink-0" style={{ color: SAND }} />}
+        : multiple ? <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: isSelected ? ACCENT : 'transparent', border: `1.5px solid ${isSelected ? ACCENT : 'rgba(255,247,235,0.22)'}`, color: '#16130f' }}>{isSelected && <Check size={15} strokeWidth={3} />}</span>
+          : <Plus size={18} className="shrink-0" style={{ color: ACCENT }} />}
     </button>;
   };
 
@@ -126,7 +126,7 @@ export default function ExercisePickerSheet({
 
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6 pt-2">
       {recent.length > 0 && <section className="mb-2">
-        <h3 className="sticky top-0 z-10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: SAND, background: '#1d1913' }}>Zuletzt trainiert</h3>
+        <h3 className="sticky top-0 z-10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: ACCENT, background: '#1d1913' }}>Zuletzt trainiert</h3>
         {recent.map(row)}
       </section>}
       {groups.map((group) => <section key={group.key} className="mb-2">
@@ -135,7 +135,7 @@ export default function ExercisePickerSheet({
       </section>)}
       {!matches.length && <p className="px-4 py-8 text-center text-[13px]" style={{ color: DIM }}>Nichts gefunden.</p>}
       <div className="px-2 pt-2">
-        <button type="button" onClick={() => setForm({ name: exactMatch ? '' : query.trim() })} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[13.5px] font-medium" style={{ color: SAND, border: `1px dashed ${SAND}66` }}>
+        <button type="button" onClick={() => setForm({ name: exactMatch ? '' : query.trim() })} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[13.5px] font-medium" style={{ color: ACCENT, border: `1px dashed ${ACCENT}66` }}>
           <Plus size={16} />{query.trim() && !exactMatch ? `„${query.trim()}“ neu anlegen` : 'Neue Übung anlegen'}
         </button>
       </div>

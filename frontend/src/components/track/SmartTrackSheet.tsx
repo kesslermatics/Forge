@@ -457,7 +457,7 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
     const errorBox = error && <p className="mt-3 rounded-xl px-3 py-2.5 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>;
     const title = photoMode ? 'Mahlzeit per Foto' : 'Mit Text tracken';
 
-    return <ForgeSheet label={title} onClose={onClose}>
+    return <ForgeSheet tone="fuel" label={title} onClose={onClose}>
         <div className="p-1">
             <div className="flex items-start justify-between gap-3">
                 <div>

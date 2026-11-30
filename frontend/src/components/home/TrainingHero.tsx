@@ -6,7 +6,7 @@ import { FORGE_BUTTON } from '../forgeSession/shared';
 
 const TEXT = '#f2ece0';
 const DIM = 'rgba(242,236,226,0.52)';
-const BORDER = 'rgba(232,197,138,0.12)';
+const BORDER = 'rgba(255,154,60,0.12)';
 const HOT = '#ffd38f';
 
 const kg = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: value % 1 ? 1 : 0 });

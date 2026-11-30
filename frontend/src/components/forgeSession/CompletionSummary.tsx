@@ -1,6 +1,6 @@
 import { Check, Hammer } from 'lucide-react';
 import type { ForgeSession } from '../../api/api';
-import { BORDER, DIM, SAND, TEXT, formatClock } from './shared';
+import { BORDER, DIM, ACCENT, TEXT, formatClock } from './shared';
 
 interface Props {
   session: ForgeSession;
@@ -17,7 +17,7 @@ export default function CompletionSummary({ session, onDone, onStory }: Props) {
     .reduce((sum, set) => sum + (set.actual_weight_kg ?? 0) * (set.actual_reps ?? 0), 0));
 
   return <section className="forge-session-complete space-y-4">
-    <div className="card-forge p-5 text-center" style={{ borderColor: `${SAND}44`, background: 'linear-gradient(160deg, rgba(232,197,138,0.12), rgba(232,197,138,0.03))' }}>
+    <div className="card-forge p-5 text-center" style={{ borderColor: `${ACCENT}44`, background: 'linear-gradient(160deg, rgba(255,160,77,0.12), rgba(255,160,77,0.03))' }}>
       <div className="forge-completion-mark forge-completion-bloom mx-auto"><Check size={24} /></div>
       <h2 className="mt-4 text-[22px] font-semibold tracking-tight" style={{ color: TEXT }}>Training abgeschlossen</h2>
       <p className="mt-1 text-[13px]" style={{ color: DIM }}>{session.name}</p>

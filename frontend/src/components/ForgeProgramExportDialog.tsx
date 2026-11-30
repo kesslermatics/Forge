@@ -3,7 +3,7 @@ import { Check, Copy, X } from 'lucide-react';
 import type { ForgeProgram } from '../api/api';
 import { buildProgramExport } from './forgeProgramExport';
 
-const SAND = '#e8c58a';
+const ACCENT = '#ff9a3c';
 const TEXT = '#f2ece0';
 const DIM = 'rgba(242,236,226,0.48)';
 
@@ -60,9 +60,9 @@ export default function ForgeProgramExportDialog({ program, onClose }: Props) {
 
   return <div className="fixed inset-0 z-[100] flex items-end justify-center p-4 sm:items-center" role="presentation">
     <button type="button" tabIndex={-1} aria-label="Dialog schließen" onClick={onClose} className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-sm" />
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="forge-export-title" className="card-forge relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col p-5 shadow-2xl" style={{ borderColor: 'rgba(232,197,138,0.34)', background: '#211c14' }}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="forge-export-title" className="card-forge relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col p-5 shadow-2xl" style={{ borderColor: 'rgba(255,154,60,0.34)', background: '#211c14' }}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>Export</p><h2 id="forge-export-title" className="mt-1 truncate text-[17px] font-semibold" style={{ color: TEXT }}>{program.name}</h2></div>
+        <div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: ACCENT }}>Export</p><h2 id="forge-export-title" className="mt-1 truncate text-[17px] font-semibold" style={{ color: TEXT }}>{program.name}</h2></div>
         <button ref={closeRef} type="button" onClick={onClose} className="tap -mr-1 -mt-1 p-1" aria-label="Schließen" style={{ color: DIM }}><X size={17} /></button>
       </div>
       <textarea readOnly value={json} aria-label="Plan als JSON" spellCheck={false} onFocus={(event) => event.currentTarget.select()} className="mt-4 min-h-[220px] w-full flex-1 resize-none rounded-xl p-3 font-mono text-[11px] leading-relaxed" style={{ color: TEXT, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,247,235,0.08)' }} />
