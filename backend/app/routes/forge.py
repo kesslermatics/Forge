@@ -87,7 +87,7 @@ from app.services.ai_service import (
     generate_forge_session_start_coaching,
 )
 from app.services.forge_session_agent import run_session_agent
-from app.services import day_notes, nutrition_native, profile_goals, session_story
+from app.services import day_notes, forge_home, nutrition_native, profile_goals, session_story
 from app.services.google_health_service import export_completed_session
 
 router = APIRouter(prefix="/api/forge", tags=["Forge"])
@@ -3122,6 +3122,16 @@ async def complete_session(
         clear_applied_plan_id=applied_plan_id,
     )
     return _serialize_session(session)
+
+
+@router.get("/home")
+def get_forge_home(
+    plan_id: UUID | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Training facts for the home screen; ``plan_id`` is today's routine (what to beat, records within reach)."""
+    return forge_home.home(db, current_user, plan_id)
 
 
 @router.get("/sessions/{session_id}/story")

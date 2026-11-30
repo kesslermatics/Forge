@@ -31,6 +31,8 @@ export interface TrendPoint {
   sd: number;
   /** Estimated change per day (kg). */
   slope: number;
+  /** One standard deviation of `slope` (kg per day). */
+  slopeSd: number;
   /** Past (smoothed) or forecast (beyond the last weigh-in). */
   forecast: boolean;
 }
@@ -99,10 +101,11 @@ export function weightTrend(entries: { date: string; weight_kg: number }[], unti
     smoothed[i].P = [a + t00 * g00 + t01 * g01, ab + t00 * g10 + t01 * g11, c + t10 * g10 + t11 * g11];
   }
 
-  const points = smoothed.map(({ x: [level, slope], P: [variance] }, index) => ({
+  const points = smoothed.map(({ x: [level, slope], P: [variance, , slopeVariance] }, index) => ({
     day: first + index,
     level,
     slope,
+    slopeSd: Math.sqrt(Math.max(slopeVariance, 0)),
     sd: Math.sqrt(Math.max(variance, 0)),
     forecast: first + index > lastObserved,
   }));

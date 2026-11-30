@@ -81,6 +81,15 @@ body {
 }
 
 /* ── Forge card  ───────────────────────────────────── */
+/* Forge display type (Big Shoulders), for names and the numbers that matter. */
+.forge-display {
+  font-family: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.005em;
+  font-variant-numeric: tabular-nums;
+}
+
 .card-forge {
   background: rgba(255, 247, 235, 0.035);
   border: 1px solid rgba(232, 197, 138, 0.11);

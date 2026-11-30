@@ -54,7 +54,7 @@ export default function SessionStoryPlayer({ cover, load, onClose }: {
   // The cover keeps the numbers it struck first; only the records and the headline arrive with the story.
   const [shownCover] = useState(cover);
   const slides = useMemo(() => buildSlides(
-    story ? { ...shownCover, records: story.records.length, headline: story.headline || shownCover.headline, arrivedAfter }
+    story ? { ...shownCover, reps: story.session.reps, records: story.records.length, headline: story.headline || shownCover.headline, arrivedAfter }
       : state === 'failed' ? { ...shownCover, records: 0, arrivedAfter } : shownCover,
     story, state, onClose,
   ), [shownCover, story, state, onClose, arrivedAfter]);
