@@ -119,7 +119,7 @@ export function DayBudgetCard({ date, totals, goals, entryCount }: { date: strin
     </div>
     <p className="mt-1 text-[40px] font-light leading-none tabular-nums" style={{ color: TEXT }}>{big.toLocaleString('de-DE')}<span className="ml-1.5 text-[15px]" style={{ color: DIM }}>kcal</span></p>
     <div className="mt-4"><MacroPills totals={totals} /></div>
-    <button type="button" onClick={() => navigate('/settings#ziele')} className="tap mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-[13px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
+    <button type="button" onClick={() => navigate('/settings#tagesziele')} className="tap mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-[13px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
       <Target size={14} />Ziele festlegen, um zu sehen, was übrig ist
     </button>
   </section>;

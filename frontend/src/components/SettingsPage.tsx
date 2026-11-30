@@ -1,199 +1,150 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
-import { createPersonalApiKey, disconnectGoogleHealth, getGoogleHealthStatus, listPersonalApiKeys, revokePersonalApiKey, startGoogleHealthConnection, updateLanguage, updateUserProfile, logoutUser } from '../api/api';
-import type { GoogleHealthStatus, PersonalApiKey, UserInfo } from '../api/api';
-import { CheckCircle, AlertCircle, Shield, Globe, LogOut, UserRound, Loader2, Dumbbell, KeyRound, Plus, Trash2, Unplug } from 'lucide-react';
-import ApiKeyCreatedDialog from './ApiKeyCreatedDialog';
-import ConfirmDialog from './ConfirmDialog';
-import GoalsCard from './GoalsCard';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
+import { ArrowLeft, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Ruler, ScrollText, Target, UserRound } from 'lucide-react';
+import { getGoals, getGoogleHealthStatus, listPersonalApiKeys, logoutUser, updateLanguage } from '../api/api';
+import type { GoalsData, GoogleHealthStatus, PersonalApiKey, UserInfo } from '../api/api';
 import { useLanguage } from '../i18n';
 import type { Lang } from '../i18n';
-
-const SAND = '#e8c58a';
-const CARD_BORDER = 'rgba(232,197,138,0.11)';
-const TEXT_DIM = 'rgba(242,236,226,0.45)';
+import { useGoBack } from './navigation';
+import { DIM, EMBER, FAINT, HOT, TEXT } from './forge/workshop';
+import { Row, Section } from './profile/ui';
+import { dayMonth, kg } from './profile/format';
+import { DailyTargetsSheet, RulesSheet, WeightGoalSheet } from './profile/GoalSheets';
+import { ApiKeysSheet, GoogleHealthSheet, PersonSheet } from './profile/AccountSheets';
+import ConfirmDialog from './ConfirmDialog';
 
 type LayoutContext = { user: UserInfo | null; refreshUser: () => Promise<UserInfo> };
-type Feedback = { type: 'success' | 'error'; text: string } | null;
+type Sheet = 'person' | 'weight' | 'targets' | 'rules' | 'health' | 'keys' | null;
 
+/** Links from the rest of the app open the matching sheet directly. */
+const HASH_SHEETS: Record<string, Sheet> = { '#gewichtsziel': 'weight', '#tagesziele': 'targets', '#regeln': 'rules' };
+const GOOGLE_OUTCOMES: Record<string, string> = {
+    connected: 'Google Health ist verbunden.',
+    declined: 'Die Google-Verbindung wurde nicht bestätigt.',
+    invalid_state: 'Die Google-Verbindung ist abgelaufen. Bitte starte sie erneut.',
+    failed: 'Google Health konnte nicht verbunden werden.',
+};
+
+/**
+ * The profile: everything at a glance as rows with their current values; each opens a small sheet to
+ * change it. Workshop look like the plan, numbers in Inter, the name in the display type.
+ */
 export default function SettingsPage() {
     const { user, refreshUser } = useOutletContext<LayoutContext>();
     const navigate = useNavigate();
-    const { t, lang } = useLanguage();
-    const [firstName, setFirstName] = useState('');
-    const [heightCm, setHeightCm] = useState('');
-    const [savingProfile, setSavingProfile] = useState(false);
-    const [profileMsg, setProfileMsg] = useState<Feedback>(null);
-    const [langMsg, setLangMsg] = useState<Feedback>(null);
-    const [googleHealth, setGoogleHealth] = useState<GoogleHealthStatus | null>(null);
-    const [loadingGoogleHealth, setLoadingGoogleHealth] = useState(true);
-    const [changingGoogleHealth, setChangingGoogleHealth] = useState(false);
-    const [googleHealthMsg, setGoogleHealthMsg] = useState<Feedback>(null);
-    const [apiKeys, setApiKeys] = useState<PersonalApiKey[]>([]);
-    const [apiKeyName, setApiKeyName] = useState('');
-    const [loadingApiKeys, setLoadingApiKeys] = useState(true);
-    const [creatingApiKey, setCreatingApiKey] = useState(false);
-    const [revokingApiKeyId, setRevokingApiKeyId] = useState<string | null>(null);
-    const [createdApiKey, setCreatedApiKey] = useState<string | null>(null);
-    const [pendingRevoke, setPendingRevoke] = useState<PersonalApiKey | null>(null);
-    const [apiKeyMsg, setApiKeyMsg] = useState<Feedback>(null);
+    const location = useLocation();
+    const goBack = useGoBack('/dashboard');
+    const { lang } = useLanguage();
+    const [goals, setGoals] = useState<GoalsData | null>(null);
+    const [health, setHealth] = useState<GoogleHealthStatus | null>(null);
+    const [keys, setKeys] = useState<PersonalApiKey[] | null>(null);
+    const [sheet, setSheet] = useState<Sheet>(() => HASH_SHEETS[location.hash] ?? null);
+    const [notice, setNotice] = useState<string | null>(() => {
+        const outcome = new URLSearchParams(location.search).get('google_health');
+        return outcome ? GOOGLE_OUTCOMES[outcome] ?? GOOGLE_OUTCOMES.failed : null;
+    });
+    const [copied, setCopied] = useState(false);
+    const [leaving, setLeaving] = useState(false);
 
     useEffect(() => {
-        void (async () => {
-            try { setGoogleHealth(await getGoogleHealthStatus()); }
-            catch (caught: unknown) { setGoogleHealthMsg({ type: 'error', text: caught instanceof Error ? caught.message : 'Google Health-Status konnte nicht geladen werden.' }); }
-            finally { setLoadingGoogleHealth(false); }
-        })();
-        const outcome = new URLSearchParams(window.location.search).get('google_health');
-        if (outcome) {
-            const texts: Record<string, Feedback> = {
-                connected: { type: 'success', text: 'Google Health ist verbunden. Abgeschlossene Forge-Workouts werden automatisch synchronisiert.' },
-                declined: { type: 'error', text: 'Die Google-Verbindung wurde nicht bestätigt.' },
-                invalid_state: { type: 'error', text: 'Die Google-Verbindung ist abgelaufen. Bitte starte sie erneut.' },
-                failed: { type: 'error', text: 'Google Health konnte nicht verbunden werden. Bitte versuche es erneut.' },
-            };
-            setGoogleHealthMsg(texts[outcome] ?? { type: 'error', text: 'Google Health konnte nicht verbunden werden.' });
-            window.history.replaceState({}, '', window.location.pathname);
-        }
-    }, []);
+        getGoals().then(setGoals).catch(() => undefined);
+        getGoogleHealthStatus().then(setHealth).catch(() => undefined);
+        listPersonalApiKeys().then((result) => setKeys(result.items)).catch(() => setKeys([]));
+        if (location.search.includes('google_health')) window.history.replaceState(window.history.state, '', window.location.pathname);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // The old link to the goals still scrolls there.
     useEffect(() => {
-        let active = true;
-        void (async () => {
-            try {
-                const response = await listPersonalApiKeys();
-                if (active) setApiKeys(response.items);
-            } catch (caught: unknown) {
-                if (active) setApiKeyMsg({ type: 'error', text: caught instanceof Error ? caught.message : (lang === 'de' ? 'API-Schlüssel konnten nicht geladen werden.' : 'API keys could not be loaded.') });
-            } finally {
-                if (active) setLoadingApiKeys(false);
-            }
-        })();
-        return () => { active = false; };
-    }, [lang]);
+        if (location.hash === '#ziele' && goals) document.getElementById('ziele')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, [location.hash, goals]);
 
-    useEffect(() => {
+    const changeLanguage = async (next: Lang) => {
+        if (next === lang) return;
+        try { await updateLanguage(next); localStorage.setItem('lang', next); await refreshUser(); }
+        catch { setNotice('Sprache konnte nicht geändert werden.'); }
+    };
+    const copyId = async () => {
         if (!user) return;
-        setFirstName(user.first_name ?? '');
-        setHeightCm(user.height_cm?.toString() ?? '');
-    }, [user]);
-
-    const handleSaveProfile = async (event: React.FormEvent) => {
-        event.preventDefault();
-        const parsedHeight = heightCm.trim() ? Number(heightCm) : null;
-        if (parsedHeight !== null && (!Number.isFinite(parsedHeight) || parsedHeight < 80 || parsedHeight > 280)) {
-            setProfileMsg({ type: 'error', text: 'Bitte gib eine gültige Größe zwischen 80 und 280 cm ein.' });
-            return;
-        }
-        setProfileMsg(null); setSavingProfile(true);
-        try {
-            await updateUserProfile({ first_name: firstName.trim() || null, height_cm: parsedHeight });
-            await refreshUser();
-            setProfileMsg({ type: 'success', text: 'Profil gespeichert.' });
-        } catch (caught: unknown) {
-            setProfileMsg({ type: 'error', text: caught instanceof Error ? caught.message : 'Profil konnte nicht gespeichert werden.' });
-        } finally { setSavingProfile(false); }
+        try { await navigator.clipboard.writeText(user.id); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* not allowed */ }
     };
+    const goalsSaved = (next: GoalsData) => { setGoals(next); setSheet(null); };
 
-    const handleLangChange = async (newLang: Lang) => {
-        setLangMsg(null);
-        try { await updateLanguage(newLang); localStorage.setItem('lang', newLang); await refreshUser(); setLangMsg({ type: 'success', text: t('settings.languageUpdated') }); }
-        catch (caught: unknown) { setLangMsg({ type: 'error', text: caught instanceof Error ? caught.message : 'Sprache konnte nicht geändert werden.' }); }
-    };
+    const name = user?.first_name?.trim() || user?.username || '';
+    const weight = goals?.weight;
+    const targets = goals?.nutrition;
+    const liveKeys = keys?.filter((key) => !key.revoked_at).length ?? 0;
+    const healthValue = !health ? '…' : !health.configured ? 'nicht eingerichtet' : health.connected ? 'verbunden' : health.status === 'reauthorization_required' ? 'neu verbinden' : 'aus';
 
-    const handleGoogleHealthConnect = async () => {
-        setGoogleHealthMsg(null); setChangingGoogleHealth(true);
-        try {
-            const { authorization_url } = await startGoogleHealthConnection();
-            window.location.assign(authorization_url);
-        } catch (caught: unknown) {
-            setGoogleHealthMsg({ type: 'error', text: caught instanceof Error ? caught.message : 'Google Health konnte nicht gestartet werden.' });
-            setChangingGoogleHealth(false);
-        }
-    };
-
-    const handleGoogleHealthDisconnect = async () => {
-        setGoogleHealthMsg(null); setChangingGoogleHealth(true);
-        try {
-            setGoogleHealth(await disconnectGoogleHealth());
-            await refreshUser();
-            setGoogleHealthMsg({ type: 'success', text: 'Google Health wurde getrennt. Bereits gespeicherte Workouts bleiben erhalten.' });
-        } catch (caught: unknown) {
-            setGoogleHealthMsg({ type: 'error', text: caught instanceof Error ? caught.message : 'Google Health konnte nicht getrennt werden.' });
-        } finally { setChangingGoogleHealth(false); }
-    };
-
-    const handleCreateApiKey = async (event: React.FormEvent) => {
-        event.preventDefault();
-        const name = apiKeyName.trim();
-        if (!name) return;
-        setApiKeyMsg(null); setCreatingApiKey(true);
-        try {
-            const created = await createPersonalApiKey(name);
-            const { api_key, ...summary } = created;
-            setApiKeys((current) => [summary, ...current]);
-            setApiKeyName('');
-            setCreatedApiKey(api_key);
-            setApiKeyMsg({ type: 'success', text: t('settings.apiKeyCreated') });
-        } catch (caught: unknown) {
-            setApiKeyMsg({ type: 'error', text: caught instanceof Error ? caught.message : t('settings.apiKeyCreateFailed') });
-        } finally { setCreatingApiKey(false); }
-    };
-
-    const handleRevokeApiKey = async () => {
-        if (!pendingRevoke) return;
-        setApiKeyMsg(null); setRevokingApiKeyId(pendingRevoke.id);
-        try {
-            await revokePersonalApiKey(pendingRevoke.id);
-            setApiKeys((current) => current.map((item) => item.id === pendingRevoke.id ? { ...item, revoked_at: new Date().toISOString() } : item));
-            setPendingRevoke(null);
-            setApiKeyMsg({ type: 'success', text: t('settings.apiKeyRevokedSuccess') });
-        } catch (caught: unknown) {
-            setApiKeyMsg({ type: 'error', text: caught instanceof Error ? caught.message : t('settings.apiKeyRevokeFailed') });
-        } finally { setRevokingApiKeyId(null); }
-    };
-
-    const logout = () => { logoutUser(); navigate('/login'); };
-
-    return <div className="space-y-5">
-        <header className="forge-anim flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'rgba(232,197,138,0.12)', color: SAND }}><UserRound size={21} /></div>
-            <div><h1 className="text-[24px] font-semibold tracking-tight" style={{ color: '#f2ece0' }}>{t('settings.title')}</h1><p className="text-[13px] mt-1" style={{ color: TEXT_DIM }}>{t('settings.subtitle')}</p></div>
+    return <div className="space-y-6 forge-anim pb-4">
+        <header className="flex items-center gap-3">
+            <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }}><ArrowLeft size={19} /></button>
+            <h1 className="forge-display text-[30px]" style={{ color: TEXT }}>Profil</h1>
         </header>
 
-        <Card icon={<UserRound size={15} style={{ color: SAND }} />} title="Dein Profil">
-            <form onSubmit={handleSaveProfile} className="space-y-3">
-                <div className="grid grid-cols-2 gap-3"><label className="text-[11px]" style={{ color: TEXT_DIM }}>Vorname<input value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={100} placeholder="Wie sollen wir dich nennen?" className="input-forge mt-1 !px-3 !py-2.5 text-[13px]" /></label><label className="text-[11px]" style={{ color: TEXT_DIM }}>Größe (cm)<input type="number" inputMode="decimal" min="80" max="280" value={heightCm} onChange={(event) => setHeightCm(event.target.value)} placeholder="z. B. 182" className="input-forge mt-1 !px-3 !py-2.5 text-[13px]" /></label></div>
-                <FeedMsg msg={profileMsg} />
-                <button type="submit" disabled={savingProfile} className="btn-forge w-full text-[14px]">{savingProfile ? <><Loader2 size={15} className="animate-spin" />Speichert…</> : <><UserRound size={15} />Profil speichern</>}</button>
-            </form>
-        </Card>
+        {/* Who you are, at a glance. */}
+        <button type="button" onClick={() => setSheet('person')} className="tap flex w-full items-center gap-4 text-left">
+            <span className="forge-display flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full text-[34px]"
+                style={{ color: HOT, background: 'radial-gradient(circle at 50% 35%, rgba(255,154,60,0.28), rgba(255,154,60,0.06) 70%)', boxShadow: '0 0 0 2px rgba(255,154,60,0.45), 0 0 30px -6px rgba(255,140,40,0.55)' }}>
+                {name.charAt(0).toUpperCase() || '?'}
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="forge-display block truncate text-[30px]" style={{ color: TEXT }}>{name}</span>
+                <span className="block truncate text-[13px]" style={{ color: DIM }}>@{user?.username}{user?.height_cm ? ` · ${user.height_cm} cm` : ''}</span>
+            </span>
+        </button>
 
-        <GoalsCard />
+        {notice && <p role="status" className="rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: notice.includes('verbunden.') ? '#8fe0b5' : '#fca5a5', background: notice.includes('verbunden.') ? 'rgba(143,224,181,0.08)' : 'rgba(248,113,113,0.1)' }}>{notice}</p>}
 
-        <Card icon={<Shield size={15} style={{ color: SAND }} />} title={t('settings.account')}><div className="grid grid-cols-2 gap-4 text-[13px]"><div><p style={{ color: TEXT_DIM }}>{t('settings.username')}</p><p className="mt-0.5 font-medium" style={{ color: '#f2ece0' }}>{user?.username}</p></div><div><p style={{ color: TEXT_DIM }}>Account</p><p className="mt-0.5 font-mono text-[11px] truncate" style={{ color: '#f2ece0' }}>{user?.id}</p></div></div></Card>
+        <Section title="Über dich">
+            <Row divider={false} icon={<UserRound size={18} />} label="Vorname" value={user?.first_name || 'nicht gesetzt'} onClick={() => setSheet('person')} />
+            <Row icon={<Ruler size={18} />} label="Größe" value={user?.height_cm ? <span className="forge-number">{user.height_cm} cm</span> : 'nicht gesetzt'} onClick={() => setSheet('person')} />
+        </Section>
 
-        <Card icon={<KeyRound size={15} style={{ color: SAND }} />} title={t('settings.apiKeysTitle')}>
-            <p className="text-[13px] leading-relaxed" style={{ color: TEXT_DIM }}>{t('settings.apiKeysDesc')}</p>
-            <form onSubmit={handleCreateApiKey} className="flex flex-col gap-2 sm:flex-row"><label className="sr-only" htmlFor="api-key-name">{t('settings.apiKeyName')}</label><input id="api-key-name" value={apiKeyName} onChange={(event) => setApiKeyName(event.target.value)} maxLength={100} required placeholder={t('settings.apiKeyNamePlaceholder')} className="input-forge min-w-0 flex-1 text-[13px]" /><button type="submit" disabled={creatingApiKey || !apiKeyName.trim()} className="btn-forge shrink-0 text-[13px] disabled:opacity-50">{creatingApiKey ? <><Loader2 size={15} className="animate-spin" />{t('settings.apiKeyCreating')}</> : <><Plus size={15} />{t('settings.apiKeyCreate')}</>}</button></form>
-            <FeedMsg msg={apiKeyMsg} />
-            {loadingApiKeys ? <p className="text-[12px]" style={{ color: TEXT_DIM }}>{t('settings.apiKeysLoading')}</p> : apiKeys.length === 0 ? <p className="text-[12px]" style={{ color: TEXT_DIM }}>{t('settings.apiKeysEmpty')}</p> : <div className="space-y-2">{apiKeys.map((item) => <div key={item.id} className="rounded-2xl p-3" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${CARD_BORDER}`, opacity: item.revoked_at ? 0.58 : 1 }}><div className="flex items-start gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-[13px] font-medium" style={{ color: '#f2ece0' }}>{item.name}</p><span className="rounded-full px-2 py-0.5 text-[9px]" style={{ color: item.revoked_at ? '#fca5a5' : '#34d399', background: item.revoked_at ? 'rgba(248,113,113,0.1)' : 'rgba(52,211,153,0.1)' }}>{item.revoked_at ? t('settings.apiKeyRevoked') : t('settings.apiKeyNeverExpires')}</span></div><code className="mt-1 block truncate font-mono text-[10px]" style={{ color: TEXT_DIM }}>{item.prefix}…</code><p className="mt-1 text-[10px]" style={{ color: TEXT_DIM }}>{item.last_used_at ? `${t('settings.apiKeyLastUsed')}: ${new Date(item.last_used_at).toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB')}` : t('settings.apiKeyNeverUsed')}</p></div>{!item.revoked_at && <button type="button" onClick={() => setPendingRevoke(item)} disabled={revokingApiKeyId === item.id} className="tap rounded-xl p-2 disabled:opacity-40" aria-label={`${t('settings.apiKeyRevoke')}: ${item.name}`} style={{ color: '#fca5a5', border: '1px solid rgba(248,113,113,0.18)' }}>{revokingApiKeyId === item.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</button>}</div></div>)}</div>}
-        </Card>
+        <Section id="ziele" title="Ziele">
+            <Row divider={false} icon={<Target size={18} />} label="Gewicht"
+                value={weight?.target_kg != null ? <span className="forge-number">{weight.start_kg != null ? `${kg(weight.start_kg)} → ` : ''}{kg(weight.target_kg)} kg</span> : 'nicht gesetzt'}
+                detail={weight?.target_kg != null ? [weight.target_date ? `bis ${dayMonth(weight.target_date)}` : null, weight.kg_to_go != null ? `noch ${kg(Math.abs(weight.kg_to_go))} kg` : null].filter(Boolean).join(' · ') : undefined}
+                onClick={goals ? () => setSheet('weight') : undefined} />
+            <Row icon={<Flame size={18} />} label="Tagesziele"
+                value={targets ? <span className="forge-number">{targets.kcal.toLocaleString('de-DE')} kcal</span> : 'nicht gesetzt'}
+                detail={targets ? `${targets.protein} g Protein · ${targets.carbs} g KH · ${targets.fat} g Fett` : undefined}
+                onClick={goals ? () => setSheet('targets') : undefined} />
+            <Row icon={<ScrollText size={18} />} label="Regeln für den Coach"
+                value={goals?.nutrition_rules?.trim() ? undefined : 'keine'}
+                detail={goals?.nutrition_rules?.trim() ? <span className="line-clamp-2">{goals.nutrition_rules}</span> : undefined}
+                onClick={goals ? () => setSheet('rules') : undefined} />
+        </Section>
 
-        <Card icon={<Globe size={15} style={{ color: SAND }} />} title={t('settings.languageTitle')}><p className="text-[13px] mb-4" style={{ color: TEXT_DIM }}>{t('settings.languageDesc')}</p><div className="flex gap-3">{(['de', 'en'] as Lang[]).map((item) => <button key={item} onClick={() => void handleLangChange(item)} className="tap flex-1 py-2.5 px-4 rounded-2xl text-[13px] font-medium cursor-pointer border transition-all" style={{ background: lang === item ? `${SAND}18` : 'rgba(255,247,235,0.04)', borderColor: lang === item ? `${SAND}44` : CARD_BORDER, color: lang === item ? SAND : TEXT_DIM }}>{item === 'de' ? '🇩🇪 Deutsch' : '🇬🇧 English'}</button>)}</div><FeedMsg msg={langMsg} /></Card>
+        <Section title="Verbindungen">
+            <Row divider={false} icon={<HeartPulse size={18} />} label="Google Health"
+                value={<span className="inline-flex items-center gap-2">{health?.connected && <span className="h-2 w-2 rounded-full" style={{ background: '#8fe0b5', boxShadow: '0 0 8px rgba(143,224,181,0.7)' }} />}{healthValue}</span>}
+                onClick={health ? () => setSheet('health') : undefined} />
+            <Row icon={<KeyRound size={18} />} label="API-Schlüssel" value={keys ? (liveKeys ? `${liveKeys} aktiv` : 'keine') : '…'} detail="Für MCP und andere Agenten" onClick={keys ? () => setSheet('keys') : undefined} />
+        </Section>
 
-        <Card icon={<Dumbbell size={15} style={{ color: SAND }} />} title="Google Health" badge={<ConnBadge connected={!!googleHealth?.connected} />}>
-            {loadingGoogleHealth ? <p className="text-[13px]" style={{ color: TEXT_DIM }}>Verbindungsstatus wird geladen…</p> : !googleHealth?.configured ? <p className="text-[13px] leading-relaxed" style={{ color: TEXT_DIM }}>Google Health ist bereit, muss aber zuerst mit OAuth-Credentials im Backend konfiguriert werden.</p> : googleHealth?.connected ? <><p className="text-[13px] leading-relaxed" style={{ color: TEXT_DIM }}>Abgeschlossene Forge-Workouts werden automatisch als Google-Health-Training synchronisiert.</p>{googleHealth.last_exported_at && <p className="text-[11px]" style={{ color: TEXT_DIM }}>Letzter Export: {new Date(googleHealth.last_exported_at).toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB')}</p>}{googleHealth.failed_exports > 0 && <p className="text-[11px]" style={{ color: '#fbbf24' }}>{googleHealth.failed_exports} Export{googleHealth.failed_exports === 1 ? '' : 'e'} konnten nicht synchronisiert werden.</p>}<FeedMsg msg={googleHealthMsg} /><button type="button" onClick={() => void handleGoogleHealthDisconnect()} disabled={changingGoogleHealth} className="tap w-full rounded-2xl px-4 py-3 text-[13px] font-medium flex items-center justify-center gap-2 cursor-pointer" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.18)' }}>{changingGoogleHealth ? <Loader2 size={15} className="animate-spin" /> : <Unplug size={15} />}Google Health trennen</button></> : <><p className="text-[13px] leading-relaxed" style={{ color: TEXT_DIM }}>Verbinde dein Google-Konto, damit abgeschlossene Forge-Workouts automatisch zu Google Health exportiert werden.</p>{googleHealth?.status === 'reauthorization_required' && <p className="text-[11px]" style={{ color: '#fbbf24' }}>{googleHealth.last_error ?? 'Die Google-Autorisierung muss erneuert werden.'}</p>}<FeedMsg msg={googleHealthMsg} /><button type="button" onClick={() => void handleGoogleHealthConnect()} disabled={changingGoogleHealth} className="btn-forge w-full text-[14px]">{changingGoogleHealth ? <><Loader2 size={15} className="animate-spin" />Google wird geöffnet…</> : <><Dumbbell size={15} />Mit Google Health verbinden</>}</button></>}
-        </Card>
+        <Section title="App">
+            <Row divider={false} icon={<Globe size={18} />} label="Sprache" trailing={
+                <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-xl p-0.5" role="radiogroup" aria-label="Sprache" style={{ background: 'rgba(255,247,235,0.06)' }}>
+                    {(['de', 'en'] as Lang[]).map((item) => <button key={item} type="button" role="radio" aria-checked={lang === item} onClick={() => void changeLanguage(item)}
+                        className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold" style={lang === item ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{item === 'de' ? 'Deutsch' : 'English'}</button>)}
+                </span>} />
+        </Section>
 
-        <section className="pt-2 pb-3"><button onClick={logout} className="tap w-full rounded-2xl px-4 py-3.5 text-[13px] font-medium flex items-center justify-center gap-2 cursor-pointer" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.18)' }}><LogOut size={16} />Abmelden</button></section>
-        <ApiKeyCreatedDialog apiKey={createdApiKey} onClose={() => setCreatedApiKey(null)} />
-        <ConfirmDialog open={pendingRevoke !== null} title={t('settings.apiKeyRevokeTitle')} description={pendingRevoke ? t('settings.apiKeyRevokeDesc', { name: pendingRevoke.name }) : ''} confirmLabel={t('settings.apiKeyRevoke')} onConfirm={() => void handleRevokeApiKey()} onCancel={() => setPendingRevoke(null)} busy={revokingApiKeyId !== null} destructive />
+        <Section title="Konto">
+            <Row divider={false} icon={<UserRound size={18} />} label="Benutzername" value={user?.username} />
+            <Row icon={copied ? <Check size={18} /> : <Copy size={18} />} label="Account-ID" value={<span className="font-mono text-[11.5px]">{copied ? 'kopiert' : user?.id.slice(0, 8)}</span>} onClick={() => void copyId()} trailing={<span />} />
+            <Row icon={<LogOut size={18} />} label="Abmelden" danger onClick={() => setLeaving(true)} />
+        </Section>
+
+        <p className="text-center text-[11px]" style={{ color: FAINT }}>Forge · deine Daten bleiben in deinem Konto</p>
+
+        {sheet === 'person' && user && <PersonSheet user={user} onSaved={refreshUser} onClose={() => setSheet(null)} />}
+        {sheet === 'weight' && goals && <WeightGoalSheet goals={goals} onSaved={goalsSaved} onClose={() => setSheet(null)} />}
+        {sheet === 'targets' && goals && <DailyTargetsSheet goals={goals} onSaved={goalsSaved} onClose={() => setSheet(null)} />}
+        {sheet === 'rules' && goals && <RulesSheet goals={goals} onSaved={goalsSaved} onClose={() => setSheet(null)} />}
+        {sheet === 'health' && health && <GoogleHealthSheet status={health} onChanged={(next) => { setHealth(next); void refreshUser(); }} onClose={() => setSheet(null)} />}
+        {sheet === 'keys' && keys && <ApiKeysSheet keys={keys} onKeys={setKeys} onClose={() => setSheet(null)} />}
+        <ConfirmDialog open={leaving} title="Abmelden?" description="Du kannst dich jederzeit wieder anmelden." confirmLabel="Abmelden"
+            onCancel={() => setLeaving(false)} onConfirm={() => { logoutUser(); navigate('/login'); }} />
     </div>;
 }
-
-function Card({ icon, title, badge, children }: { icon: React.ReactNode; title: string; badge?: React.ReactNode; children: React.ReactNode }) { return <div className="forge-anim rounded-[24px] p-5 space-y-4" style={{ background: 'rgba(255,247,235,0.035)', border: `1px solid ${CARD_BORDER}` }}><div className="flex items-center gap-2.5">{icon}<span className="text-[14px] font-medium" style={{ color: '#f2ece0' }}>{title}</span>{badge}</div>{children}</div>; }
-
-function ConnBadge({ connected }: { connected: boolean }) { const { t } = useLanguage(); return <span className="ml-auto inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full" style={{ background: connected ? 'rgba(52,211,153,0.12)' : 'rgba(251,191,36,0.12)', border: `1px solid ${connected ? 'rgba(52,211,153,0.3)' : 'rgba(251,191,36,0.3)'}`, color: connected ? '#34d399' : '#fbbf24' }}>{connected ? <><CheckCircle size={11} /> {t('settings.connected')}</> : <><AlertCircle size={11} /> {t('settings.notSet')}</>}</span>; }
-
-function FeedMsg({ msg }: { msg: Feedback }) { if (!msg) return null; return <div className="rounded-xl px-4 py-2.5 text-[12px]" style={{ background: msg.type === 'success' ? 'rgba(52,211,153,0.1)' : 'rgba(248,113,113,0.1)', border: `1px solid ${msg.type === 'success' ? 'rgba(52,211,153,0.3)' : 'rgba(248,113,113,0.3)'}`, color: msg.type === 'success' ? '#34d399' : '#f87171' }}>{msg.text}</div>; }

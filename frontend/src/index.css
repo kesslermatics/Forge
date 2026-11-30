@@ -561,3 +561,8 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 
 /* Pages reached through the tab bar appear at once, without the fade from transparent. */
 .forge-anim.forge-anim-skip { animation: none; }
+
+/* Coach at work: its mark breathes like an ember. */
+@keyframes coach-ember { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,150,50,0.3)); opacity: 0.75; } 50% { filter: drop-shadow(0 0 10px rgba(255,150,50,0.9)); opacity: 1; } }
+.coach-ember { animation: coach-ember 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .coach-ember { animation: none; } }

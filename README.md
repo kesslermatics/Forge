@@ -63,6 +63,10 @@ The progress page stays neutral so skin tones look true: cool steel for structur
 
 Each area lights up in its own colour (fire for home, plan and coach, gold for nutrition, steel for progress) and a glowing bar slides to the active tab; the icons are drawn for Forge (hearth, anvil, coach with spark, fuel flame, aperture). While a session runs, "Plan" becomes the live training with its clock and leads straight back into it. Tapping the open tab goes to its start page or scrolls up; every tab remembers where you were for as long as the app runs. A long press (or right click) opens a quick menu: start the next training, track a meal, ask the coach a prepared question, take a progress photo. Small dots mark an unread recap (home) and a progress photo older than a week. The installed app offers the same jumps as app shortcuts (Android).
 
+### Coach and profile
+
+The coach page uses the calm ember look: the coach's answers read as text with its mark instead of bubbles, prepared questions are a list and send with one tap (also from the tab bar's quick menu via `/chat?ask=`), and while it works a breathing ember shows each lookup as it happens. The last question can always be corrected. The profile shows everything as rows with their current values (name, height, weight goal, daily targets, rules for the coach, Google Health, API keys, language, account); each opens a small sheet. Links from elsewhere open the right sheet directly (`/settings#gewichtsziel`, `#tagesziele`, `#regeln`).
+
 ## Architecture
 
 ```text

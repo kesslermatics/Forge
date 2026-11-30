@@ -181,7 +181,7 @@ export default function Dashboard() {
         onStory={openStory}
     /> : <div className="forge-skeleton h-[220px] rounded-3xl" aria-hidden="true" />;
     const nutrition = trackDay
-        ? <NutritionToday day={trackDay} onGoals={() => navigate('/settings#ziele')} onTrack={() => navigate('/nutrition/track')} />
+        ? <NutritionToday day={trackDay} onGoals={() => navigate('/settings#tagesziele')} onTrack={() => navigate('/nutrition/track')} />
         : !trackFailed && <div className="forge-skeleton h-[212px] rounded-3xl" aria-hidden="true" />;
     // Once today's training is done, the day's food comes first again.
     const trainedToday = !activeForgeSession && Boolean(forgeHome?.done_today.length);
@@ -213,7 +213,7 @@ export default function Dashboard() {
             {forgeError && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{forgeError}</div>}
 
             {weighInFirst === false && weighIn}
-            {weightHistory.length > 0 && <WeightGoalCard entries={weightHistory} goal={weightGoal} today={now.day} onEditGoal={() => navigate('/settings#ziele')} />}
+            {weightHistory.length > 0 && <WeightGoalCard entries={weightHistory} goal={weightGoal} today={now.day} onEditGoal={() => navigate('/settings#gewichtsziel')} />}
 
             <DayNoteCard />
 
