@@ -1,35 +1,50 @@
-// Renders the PWA icons and iOS splash screens from the same tile as the login screen (ForgeIcon):
-// lucide "hammer" in #e8c58a on a sand-tinted dark tile. Output goes to public/.
+// Renders the PWA icons and iOS splash screens: the forge hammer in glowing metal (the ember gradient of
+// the app's buttons) on a dark tile lit from where it strikes, with a few sparks. Output goes to public/.
 // Run:  npm i --no-save sharp && node scripts/generate-pwa-icons.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const publicDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const SAND = '#e8c58a';
+const publicDir = process.env.PUBLIC_DIR ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const VERSION = 'forge-3';
 const BG = '#16130f';
+const HAMMER = [
+  'm15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9',
+  'm18 15 4-4',
+  'm21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5',
+];
+// Sparks flying off the striking face (lucide grid units).
+const SPARKS = [[21.5, 16.9, 0.82], [23.1, 15.0, 0.56], [19.8, 18.8, 0.5]];
 
-// Tile on a 512 canvas. `rounded` adds the corner radius and border of the login tile; without it the
-// artwork is full-bleed (iOS and maskable icons are masked by the system).
+// Tile on a 512 canvas. `rounded` adds the corner radius and a faint ember rim; without it the artwork
+// is full-bleed (iOS and maskable icons are masked by the system; everything stays in the safe zone).
 const HAMMER_SCALE = 11; // 24-unit lucide grid -> 264 px, centered
+const OFFSET = 256 - 12 * HAMMER_SCALE;
 const tile = (rounded) => `
   <defs>
-    <linearGradient id="tint" gradientUnits="userSpaceOnUse" x1="51.3" y1="-36.1" x2="460.7" y2="548.1">
-      <stop offset="0" stop-color="#e8c58a" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#b48c50" stop-opacity="0.12"/>
+    <radialGradient id="heat" gradientUnits="userSpaceOnUse" cx="${OFFSET + 18 * HAMMER_SCALE}" cy="${OFFSET + 14 * HAMMER_SCALE}" r="330">
+      <stop offset="0" stop-color="#ff7a1a" stop-opacity="0.34"/>
+      <stop offset="0.45" stop-color="#ff7a1a" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="3" y1="21" x2="21" y2="4">
+      <stop offset="0" stop-color="#ff7a1a"/>
+      <stop offset="0.55" stop-color="#ffb347"/>
+      <stop offset="1" stop-color="#ffe3ad"/>
     </linearGradient>
+    <filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.9"/></filter>
     <clipPath id="shape"><rect width="512" height="512" rx="${rounded ? 128 : 0}"/></clipPath>
   </defs>
   <g clip-path="url(#shape)">
     <rect width="512" height="512" fill="${BG}"/>
-    <rect width="512" height="512" fill="url(#tint)"/>
+    <rect width="512" height="512" fill="url(#heat)"/>
   </g>
-  ${rounded ? `<rect x="4" y="4" width="504" height="504" rx="124" fill="none" stroke="#e8c58a" stroke-opacity="0.32" stroke-width="8"/>` : ''}
-  <g transform="translate(${256 - 12 * HAMMER_SCALE} ${256 - 12 * HAMMER_SCALE}) scale(${HAMMER_SCALE})" fill="none" stroke="${SAND}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"/>
-    <path d="m18 15 4-4"/>
-    <path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/>
+  ${rounded ? '<rect x="4" y="4" width="504" height="504" rx="124" fill="none" stroke="#ff9a3c" stroke-opacity="0.3" stroke-width="8"/>' : ''}
+  <g transform="translate(${OFFSET} ${OFFSET}) scale(${HAMMER_SCALE})" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#ff8a2a" stroke-width="3.2" opacity="0.45" filter="url(#blur)">${HAMMER.map((d) => `<path d="${d}"/>`).join('')}</g>
+    <g stroke="url(#metal)" stroke-width="1.9">${HAMMER.map((d) => `<path d="${d}"/>`).join('')}</g>
+    ${SPARKS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r * 1.9}" fill="#ff8a2a" opacity="0.35" filter="url(#blur)"/><circle cx="${x}" cy="${y}" r="${r}" fill="#ffd38f"/>`).join('')}
   </g>`;
 
 const svg = (rounded) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${tile(rounded)}</svg>`;
@@ -59,6 +74,6 @@ for (const [w, h, ratio] of devices) {
   </svg>`;
   const file = `splash/launch-${width}x${height}.png`;
   await sharp(Buffer.from(source), { density: 72 }).png({ compressionLevel: 9 }).toFile(join(publicDir, file));
-  links.push(`    <link rel="apple-touch-startup-image" href="/${file}?v=forge-2" media="(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)" />`);
+  links.push(`    <link rel="apple-touch-startup-image" href="/${file}?v=${VERSION}" media="(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)" />`);
 }
 console.log(links.join('\n'));
