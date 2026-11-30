@@ -4,8 +4,9 @@ import { Check, Target } from 'lucide-react';
 import type { NutritionGoals, TrackMacros } from '../../api/api';
 import { OVER, TRACK } from '../nutrition/overviewUtils';
 import { useCountUp } from '../nutrition/useCountUp';
-import { MacroPills } from './shared';
-import { CARBS, DIM, FAINT, FAT, PROTEIN, SAND, TEXT, fmt } from './trackUtils';
+import { DayGoalBadge, MacroPills } from './shared';
+import { useDayInGoal, useProteinGlint } from './moments';
+import { CARBS, DIM, FAINT, FAT, GOLD_LIGHT, PROTEIN, SAND, TEXT, fmt } from './trackUtils';
 
 type Macros = Pick<TrackMacros, 'kcal' | 'protein' | 'carbs' | 'fat'>;
 
@@ -35,15 +36,22 @@ const RING_STROKE = 10;
 const RING_R = (RING - RING_STROKE) / 2;
 const RING_C = 2 * Math.PI * RING_R;
 
-function Ring({ pct, color }: { pct: number; color: string }) {
+/**
+ * `from` is the share last seen on this device today: the ring starts there, fills up to `pct`, and the
+ * freshly added piece flashes gold once, so you see where the food landed.
+ */
+function Ring({ pct, color, from = 0 }: { pct: number; color: string; from?: number }) {
   const shown = useShown();
-  const offset = RING_C * (1 - (shown ? Math.min(pct, 1) : 0));
+  const offset = RING_C * (1 - Math.min(shown ? pct : from, 1));
+  const added = Math.max(0, Math.min(pct, 1) - Math.min(from, 1));
   return <div className="relative shrink-0" style={{ width: RING, height: RING }}>
     <svg width={RING} height={RING} viewBox={`0 0 ${RING} ${RING}`} className="-rotate-90" aria-hidden="true">
       <circle cx={RING / 2} cy={RING / 2} r={RING_R} fill="none" stroke={TRACK} strokeWidth={RING_STROKE} />
       <circle cx={RING / 2} cy={RING / 2} r={RING_R} fill="none" stroke={color} strokeWidth={RING_STROKE} strokeLinecap="round"
         strokeDasharray={RING_C} strokeDashoffset={offset}
         style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s', filter: `drop-shadow(0 0 6px ${color}55)`, opacity: pct > 0 ? 1 : 0 }} />
+      {from > 0 && added > 0.004 && <circle cx={RING / 2} cy={RING / 2} r={RING_R} fill="none" stroke={GOLD_LIGHT} strokeWidth={RING_STROKE} strokeLinecap="round"
+        strokeDasharray={`${added * RING_C} ${RING_C}`} strokeDashoffset={-Math.min(from, 1) * RING_C} className="track-ring-flash" />}
     </svg>
     <div className="absolute inset-0 flex flex-col items-center justify-center">
       <span className="text-[19px] font-semibold leading-none tabular-nums" style={{ color: TEXT }}>{Math.round(pct * 100)}<span className="text-[11px] font-normal" style={{ color: DIM }}> %</span></span>
@@ -52,7 +60,7 @@ function Ring({ pct, color }: { pct: number; color: string }) {
   </div>;
 }
 
-function MacroColumn({ line, eaten, goal, delay }: { line: MacroLine; eaten: number; goal: number; delay: number }) {
+function MacroColumn({ line, eaten, goal, delay, glint = false }: { line: MacroLine; eaten: number; goal: number; delay: number; glint?: boolean }) {
   const shown = useShown();
   const left = goal - eaten;
   const reached = line.minimum && left <= 0;
@@ -68,20 +76,30 @@ function MacroColumn({ line, eaten, goal, delay }: { line: MacroLine; eaten: num
         ? <span className="flex items-center gap-1 text-[15px] font-semibold" style={{ color: line.color }}><Check size={14} strokeWidth={2.6} />Ziel</span>
         : <><span className="text-[18px] font-semibold leading-none">{fmt(Math.abs(left))}</span><span className="text-[11px]" style={{ color: over ? OVER : DIM }}>g {over ? 'drüber' : 'übrig'}</span></>}
     </p>
-    <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: TRACK }}>
+    <div className="relative mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: TRACK }}>
       <div className="h-full rounded-full" style={{ width: `${shown ? pct * 100 : 0}%`, background: fill, transition: GLIDE, transitionDelay: shown ? '0s' : `${delay}s` }} />
+      {glint && <span aria-hidden="true" className="track-bar-sheen" />}
     </div>
     <p className="mt-1 text-[10.5px] tabular-nums" style={{ color: FAINT }}>{fmt(eaten)} / {fmt(goal)} g</p>
   </div>;
 }
 
 /** Day summary at the top of the tracking page: what is left today, or the plain totals without goals. */
-export function DayBudgetCard({ totals, goals, entryCount }: { totals: TrackMacros; goals: NutritionGoals | null; entryCount: number }) {
+export function DayBudgetCard({ date, totals, goals, entryCount }: { date: string; totals: TrackMacros; goals: NutritionGoals | null; entryCount: number }) {
   const navigate = useNavigate();
   const eaten = Math.round(totals.kcal);
   const left = goals ? goals.kcal - eaten : 0;
   const over = goals !== null && left < 0;
-  const big = Math.round(useCountUp(goals ? Math.abs(left) : eaten, 700));
+  // What this device showed last for the day: the card continues from there instead of counting up from zero.
+  const seenKey = `forge-seen-kcal:${date}`;
+  const [seenKcal] = useState(() => {
+    try { const raw = sessionStorage.getItem(seenKey); return raw === null ? null : Number(raw); } catch { return null; }
+  });
+  useEffect(() => { try { sessionStorage.setItem(seenKey, String(eaten)); } catch { /* storage unavailable */ } }, [seenKey, eaten]);
+  const fromKcal = seenKcal ?? 0;
+  const big = Math.round(useCountUp(goals ? Math.abs(left) : eaten, 700, seenKcal === null ? 0 : goals ? Math.abs(goals.kcal - fromKcal) : fromKcal));
+  const proteinGlint = useProteinGlint(date, Boolean(goals && totals.protein >= goals.protein));
+  const inGoal = useDayInGoal(date, totals, goals);
   const entries = `${entryCount} ${entryCount === 1 ? 'Eintrag' : 'Einträge'}`;
 
   if (!goals) return <section className="card-forge forge-anim forge-d1 p-5" style={{ borderColor: `${SAND}24` }}>
@@ -96,11 +114,14 @@ export function DayBudgetCard({ totals, goals, entryCount }: { totals: TrackMacr
     </button>
   </section>;
 
-  return <section className="card-forge forge-anim forge-d1 p-5" style={{ borderColor: `${over ? OVER : SAND}2e` }} aria-label="Tagesbudget">
+  return <section className="card-forge forge-anim forge-d1 relative overflow-hidden p-5" style={{ borderColor: inGoal.reached ? `${SAND}66` : `${over ? OVER : SAND}2e` }} aria-label="Tagesbudget">
+    {inGoal.sweep && <span aria-hidden="true" className="track-gold-sweep pointer-events-none absolute inset-0" />}
     <div className="flex items-center gap-4">
-      <Ring pct={goals.kcal > 0 ? eaten / goals.kcal : 0} color={over ? OVER : SAND} />
+      <Ring pct={goals.kcal > 0 ? eaten / goals.kcal : 0} from={seenKcal !== null && goals.kcal > 0 ? seenKcal / goals.kcal : 0} color={over ? OVER : SAND} />
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: over ? OVER : DIM }}>{over ? 'Über dem Ziel' : 'Noch übrig'}</p>
+        {inGoal.reached
+          ? <span className="-mt-1 mb-1 inline-flex"><DayGoalBadge /></span>
+          : <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: over ? OVER : DIM }}>{over ? 'Über dem Ziel' : 'Noch übrig'}</p>}
         <p className="mt-1 text-[40px] font-light leading-none tabular-nums" style={{ color: over ? OVER : TEXT }}>
           {big.toLocaleString('de-DE')}<span className="ml-1.5 text-[15px]" style={{ color: over ? OVER : DIM }}>kcal</span>
         </p>
@@ -111,7 +132,7 @@ export function DayBudgetCard({ totals, goals, entryCount }: { totals: TrackMacr
       </div>
     </div>
     <div className="mt-5 grid grid-cols-3 gap-4 border-t pt-4" style={{ borderColor: 'rgba(232,197,138,0.1)' }}>
-      {MACROS.map((line, index) => <MacroColumn key={line.key} line={line} eaten={totals[line.key]} goal={goals[line.key]} delay={0.15 + index * 0.06} />)}
+      {MACROS.map((line, index) => <MacroColumn key={line.key} line={line} eaten={totals[line.key]} goal={goals[line.key]} delay={0.15 + index * 0.06} glint={line.key === 'protein' && proteinGlint} />)}
     </div>
   </section>;
 }
@@ -122,8 +143,16 @@ export function DayBudgetCard({ totals, goals, entryCount }: { totals: TrackMacr
  * The day's budget seen from one meal. `day` is the whole day including this meal, `meal` this meal's
  * share; the bar shows the other meals dimmed and this meal bright, so each add visibly eats into what is left.
  */
-export function MealBudgetStrip({ day, meal, goals, mealName }: { day: Macros; meal: Macros; goals: NutritionGoals | null; mealName: string }) {
+export function MealBudgetStrip({ date, day, meal, goals, mealName }: { date: string; day: Macros; meal: Macros; goals: NutritionGoals | null; mealName: string }) {
   const shown = useShown();
+  // Every add makes this meal's piece of the bar shimmer once (state from the previous render, no effect needed).
+  const [lastKcal, setLastKcal] = useState(meal.kcal);
+  const [sheen, setSheen] = useState(0);
+  if (meal.kcal !== lastKcal) {
+    if (meal.kcal > lastKcal + 0.5) setSheen(sheen + 1);
+    setLastKcal(meal.kcal);
+  }
+  const proteinGlint = useProteinGlint(date, Boolean(goals && day.protein >= goals.protein));
   if (!goals) return <MacroPills totals={meal} />;
 
   const eaten = Math.max(day.kcal, 0);
@@ -146,7 +175,9 @@ export function MealBudgetStrip({ day, meal, goals, mealName }: { day: Macros; m
     <div className="mt-2 flex h-2 overflow-hidden rounded-full" style={{ background: TRACK }}
       role="img" aria-label={`Andere Mahlzeiten ${Math.round(eaten - meal.kcal)} kcal, ${mealName} ${Math.round(meal.kcal)} kcal, Ziel ${goals.kcal} kcal`}>
       <span className="h-full" style={{ width: `${shown ? others * 100 : 0}%`, background: tone, opacity: 0.38, transition: GLIDE }} />
-      <span className="h-full" style={{ width: `${shown ? mine * 100 : 0}%`, background: tone, transition: GLIDE, boxShadow: mine > 0 ? `0 0 8px ${tone}66` : undefined }} />
+      <span className="relative h-full overflow-hidden" style={{ width: `${shown ? mine * 100 : 0}%`, background: tone, transition: GLIDE, boxShadow: mine > 0 ? `0 0 8px ${tone}66` : undefined }}>
+        {sheen > 0 && <span key={sheen} aria-hidden="true" className="track-bar-sheen" />}
+      </span>
     </div>
     <div className="mt-2.5 flex items-center gap-3 text-[11px] tabular-nums">
       {MACROS.map((line) => {
@@ -156,12 +187,13 @@ export function MealBudgetStrip({ day, meal, goals, mealName }: { day: Macros; m
         return <span key={line.key} className="flex items-center gap-1" style={{ color: warn ? OVER : DIM }}>
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: line.color }} aria-hidden="true" />
           <span className="sr-only">{line.label} </span>
-          {done ? <Check size={12} strokeWidth={2.6} style={{ color: line.color }} aria-label="Ziel erreicht" />
+          {done ? <Check size={12} strokeWidth={2.6} className={line.key === 'protein' && proteinGlint ? 'track-check-pop' : undefined} style={{ color: line.color }} aria-label="Ziel erreicht" />
             : <><span style={{ color: warn ? OVER : TEXT }}>{fmt(Math.abs(rest))}</span> g{warn ? ' drüber' : ''}</>}
         </span>;
       })}
       <span className="ml-auto flex min-w-0 items-center gap-1.5" style={{ color: FAINT }}>
         <span className="h-1.5 w-3 shrink-0 rounded-full" style={{ background: tone }} aria-hidden="true" /><span className="truncate">{mealName}</span>
+        <span className="shrink-0" style={{ color: TEXT }}>{fmt(meal.kcal)}</span> kcal
       </span>
     </div>
   </section>;

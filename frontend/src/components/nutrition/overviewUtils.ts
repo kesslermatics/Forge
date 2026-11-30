@@ -1,11 +1,11 @@
 import { CARBS, FAT, PROTEIN } from '../track/trackUtils';
 
 export { CARBS, FAT, PROTEIN };
-export const FIBER = '#b5d56a';
-export const SUGAR = '#c084fc';
-export const SALT = '#60a5fa';
-/** Warm tone for "over the goal"; deliberately different from the protein red. */
-export const OVER = '#f0936b';
+export const FIBER = '#b8cf6e';
+export const SUGAR = '#c39be0';
+export const SALT = '#7fb0de';
+/** Copper for "over the goal": calm, no alarm, and clearly apart from the protein coral. */
+export const OVER = '#d4844a';
 export const TRACK = 'rgba(255,247,235,0.08)';
 export const MEAL_PALETTE = ['#e8c58a', '#9bb59a', '#d99a8b', '#8fa3b8', '#c8a488', '#b79bc2', '#a8a58c'];
 

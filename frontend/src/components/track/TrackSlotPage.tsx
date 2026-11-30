@@ -158,7 +158,7 @@ export default function TrackSlotPage() {
     setEntries((current) => (current ?? []).filter((item) => item.id !== entry.id));
     try {
       await deleteTrackEntry(entry.id);
-      haptic('tap');
+      haptic('delete');
       if (offerUndo) showUndo('deleted', [entry], `${entry.name} entfernt`);
       else setUndo(null);
     } catch (caught: unknown) {
@@ -178,7 +178,7 @@ export default function TrackSlotPage() {
   };
 
   const swipeAdd = (item: FoodSummary, from: DOMRect) => {
-    haptic('success');
+    haptic('basket');
     basket.add(item);
     // Two frames: the bar has to be rendered (first item) before the chip can aim at it.
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -199,7 +199,7 @@ export default function TrackSlotPage() {
         setEntries((current) => [...(current ?? []), entry]);
         markFresh(entry.id);
       }
-      haptic('success');
+      haptic('add');
       setBasketOpen(false);
     } catch (caught: unknown) {
       haptic('warning');
@@ -254,16 +254,17 @@ export default function TrackSlotPage() {
           <span className="shrink-0" style={{ color: SAND }}><SlotIcon name={slot?.name ?? ''} size={19} /></span><span className="truncate">{slot?.name ?? ' '}</span>
         </h1>
       </div>
-      <div className="shrink-0 text-right">
+      {/* With goals the strip below names this meal's kcal; without them it is shown here. */}
+      {!dayBase?.goals && <div className="shrink-0 text-right">
         <p key={totals.kcal} className="track-number text-[22px] font-semibold leading-none tabular-nums" style={{ color: TEXT }}>{fmt(totals.kcal)}</p>
         <p className="mt-1 text-[10px]" style={{ color: DIM }}>kcal</p>
-      </div>
+      </div>}
     </header>
 
     {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
 
     <section className="forge-anim forge-d1">
-      <MealBudgetStrip day={dayTotals ?? totals} meal={totals} goals={dayBase?.goals ?? null} mealName={slot?.name ?? 'Diese Mahlzeit'} />
+      <MealBudgetStrip date={date} day={dayTotals ?? totals} meal={totals} goals={dayBase?.goals ?? null} mealName={slot?.name ?? 'Diese Mahlzeit'} />
     </section>
 
     <section className="card-forge forge-anim forge-d1 overflow-hidden">

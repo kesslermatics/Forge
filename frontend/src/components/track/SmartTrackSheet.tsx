@@ -136,7 +136,7 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
                 amount: event.amount, estimated: event.estimated, note: event.amount_note, fresh: event.status === 'tracked',
             });
             if (event.entry) onTrackedRef.current(event.entry);
-            haptic(event.status === 'tracked' ? 'success' : 'warning');
+            haptic(event.status === 'tracked' ? 'add' : 'warning');
         } else if (event.type === 'done') {
             setPhase('done');
         } else {
@@ -210,7 +210,7 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
                 try { await deleteTrackEntry(old); onRemoved(old); }
                 catch { setError('Das vorherige Produkt konnte nicht entfernt werden. Lösch es bitte in der Liste.'); }
             }
-            haptic('success');
+            haptic('add');
             patch(index, {
                 state: 'tracked', entry, changing: false, editing: false, busy: false, fresh: true,
                 ...(card.amountEdited ? {} : { amount: option.amount, estimated: option.estimated, note: option.amount_note }),

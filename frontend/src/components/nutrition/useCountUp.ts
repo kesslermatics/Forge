@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Eases a number from its last shown value to `target`; jumps straight there with reduced motion. */
-export function useCountUp(target: number, duration = 900): number {
-  const [value, setValue] = useState(0);
-  const shown = useRef(0);
+/**
+ * Eases a number from its last shown value to `target`; jumps straight there with reduced motion.
+ * `from` is where the very first animation starts (0 by default).
+ */
+export function useCountUp(target: number, duration = 900, from = 0): number {
+  const [value, setValue] = useState(from);
+  const shown = useRef(from);
 
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

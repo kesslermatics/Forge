@@ -216,7 +216,7 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
       <div className={`flex items-end justify-between gap-3 ${browsing ? 'min-h-[34px]' : 'min-h-[18px]'}`}>
         {browsing ? <div>
           <div className="text-[10px]" style={{ color: DIM }}>{label}</div>
-          <div className="forge-display text-[22px]" style={{ color: TEXT }}>
+          <div className="forge-number text-[19px]" style={{ color: TEXT }}>
             {value !== null ? kg(value) : '–'}
             <span className="ml-0.5 text-[11px]" style={{ color: DIM }}>kg</span>
             {spread !== null && <span className="ml-1 text-[11px]" style={{ color: DIM }}>± {kg(spread)}</span>}

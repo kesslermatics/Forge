@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Plus, Settings2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, Settings2 } from 'lucide-react';
 import {
   createMealSlot, deleteTrackEntry, getMealSlots, getTrackDay, getTrackDayEntries, updateTrackEntry,
   type MealSlot, type TrackDay, type TrackEntry,
@@ -55,6 +55,12 @@ export default function TrackDayPage() {
   const [manageOpen, setManageOpen] = useState(false);
   const [creating, setCreating] = useState<string | null>(null);
   const [editing, setEditing] = useState<TrackEntry | null>(null);
+  // Meals whose foods are unfolded on this page.
+  const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
+  const toggleMeal = (id: string) => {
+    haptic('tap');
+    setUnfolded((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  };
 
   const load = useCallback(async () => {
     setError(null);
@@ -89,7 +95,7 @@ export default function TrackDayPage() {
   const removeEntry = async (entry: TrackEntry) => {
     setEditing(null);
     setEntries((current) => (current ?? []).filter((item) => item.id !== entry.id));
-    try { await deleteTrackEntry(entry.id); haptic('tap'); }
+    try { await deleteTrackEntry(entry.id); haptic('delete'); }
     catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Löschen fehlgeschlagen.'); }
     void load();
   };
@@ -97,6 +103,12 @@ export default function TrackDayPage() {
   const daySlots = day?.slots ?? [];
   const loading = !day || !slots || !entries;
   const groups = slots && entries ? feedGroups(slots, entries) : [];
+  const foodsOf = new Map(groups.map((group) => [group.id, group.entries]));
+  // One card per meal, plus "Ohne Mahlzeit" when something was tracked without one.
+  const meals = [
+    ...daySlots.map((slot) => ({ id: slot.id, name: slot.name, totals: slot.totals, count: slot.entry_count })),
+    ...(day && day.unassigned.entry_count > 0 ? [{ id: 'unassigned', name: 'Ohne Mahlzeit', totals: day.unassigned.totals, count: day.unassigned.entry_count }] : []),
+  ];
 
   return <div className="space-y-4 pb-6">
     <header className="forge-anim flex items-center gap-3">
@@ -118,22 +130,55 @@ export default function TrackDayPage() {
       <div className="forge-skeleton h-[132px] rounded-3xl" />
       {[0, 1, 2].map((item) => <div key={item} className="forge-skeleton h-[72px] rounded-2xl" />)}
     </div> : <>
-      <DayBudgetCard totals={day.totals} goals={day.goals} entryCount={day.entry_count} />
+      <DayBudgetCard date={date} totals={day.totals} goals={day.goals} entryCount={day.entry_count} />
 
       {slots.length > 0 ? <section className="space-y-2">
-        {daySlots.map((slot, index) => <button key={slot.id} type="button" onClick={() => openSlot(slot.id)} className="card-forge tap forge-anim flex w-full items-center gap-3 p-3.5 text-left" style={{ animationDelay: `${0.08 + index * 0.04}s` }}>
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}><SlotIcon name={slot.name} /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-semibold" style={{ color: TEXT }}>{slot.name}</span>
-            {slot.entry_count ? <span className="mt-1 block"><MacroPills compact totals={slot.totals} /></span>
-              : <span className="mt-0.5 block text-[12px]" style={{ color: DIM }}>Noch nichts getrackt</span>}
-          </span>
-          <span className="shrink-0 text-right">
-            {slot.entry_count ? <span className="block text-[16px] font-semibold tabular-nums" style={{ color: TEXT }}>{fmt(slot.totals.kcal)}<span className="ml-0.5 text-[10px] font-normal" style={{ color: DIM }}>kcal</span></span>
-              : <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ color: '#16130f', background: SAND }}><Plus size={16} /></span>}
-          </span>
-          {slot.entry_count > 0 && <ChevronRight size={16} className="shrink-0" style={{ color: DIM }} />}
-        </button>)}
+        {meals.map((meal, index) => {
+          const foods = foodsOf.get(meal.id) ?? [];
+          const open = unfolded.has(meal.id);
+          return <div key={meal.id} className="card-forge forge-anim overflow-hidden" style={{ animationDelay: `${0.08 + index * 0.04}s` }}>
+            <button type="button" onClick={() => openSlot(meal.id)} className="tap flex w-full items-center gap-3 p-3.5 text-left">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ color: SAND, background: 'rgba(232,197,138,0.1)' }}><SlotIcon name={meal.id === 'unassigned' ? '' : meal.name} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold" style={{ color: TEXT }}>{meal.name}</span>
+                {meal.count ? <span className="mt-1 block"><MacroPills compact totals={meal.totals} /></span>
+                  : <span className="mt-0.5 block text-[12px]" style={{ color: DIM }}>Noch nichts getrackt</span>}
+              </span>
+              <span className="shrink-0 text-right">
+                {meal.count ? <span className="block text-[16px] font-semibold tabular-nums" style={{ color: TEXT }}>{fmt(meal.totals.kcal)}<span className="ml-0.5 text-[10px] font-normal" style={{ color: DIM }}>kcal</span></span>
+                  : <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ color: '#16130f', background: SAND }}><Plus size={16} /></span>}
+              </span>
+              {meal.count > 0 && <ChevronRight size={16} className="shrink-0" style={{ color: DIM }} />}
+            </button>
+            {foods.length > 0 && <>
+              <button type="button" onClick={() => toggleMeal(meal.id)} aria-expanded={open}
+                className="tap flex w-full items-center justify-center gap-1 py-2 text-[11.5px] font-medium" style={{ color: DIM, borderTop: `1px solid ${BORDER}` }}>
+                {foods.length} Lebensmittel
+                <ChevronDown size={14} style={{ color: SAND, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+              </button>
+              {/* Timeline: a hairline links the foods of one meal. */}
+              {open && <ul className="forge-expand relative pb-2">
+                <span className="absolute bottom-4 left-[29px] top-1 w-px" style={{ background: `linear-gradient(${SAND}55, ${SAND}08)` }} aria-hidden="true" />
+                {foods.map((entry) => <li key={entry.id}>
+                  <button type="button" onClick={() => { haptic('tap'); setEditing(entry); }} className="tap relative flex w-full items-start gap-3 py-2 pl-[25px] pr-4 text-left">
+                    <span className="relative z-10 mt-[5px] h-[9px] w-[9px] shrink-0 rounded-full" style={{ background: '#1d1913', border: `2px solid ${SAND}` }} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] font-medium" style={{ color: TEXT }}>{entry.name}</span>
+                      <span className="mt-0.5 block truncate text-[11.5px] tabular-nums" style={{ color: DIM }}>
+                        {fmtAmount(entry.amount)} {entry.unit}{entry.brand ? ` · ${entry.brand}` : ''}
+                      </span>
+                      <MacroBar entry={entry} />
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-[14px] font-semibold tabular-nums" style={{ color: TEXT }}>{fmt(entry.kcal)}<span className="ml-0.5 text-[10px] font-normal" style={{ color: DIM }}>kcal</span></span>
+                      <span className="mt-0.5 block text-[10.5px] tabular-nums" style={{ color: FAINT }}>{timeLabel(entry.logged_at)}</span>
+                    </span>
+                  </button>
+                </li>)}
+              </ul>}
+            </>}
+          </div>;
+        })}
         <div className="flex justify-center pt-1">
           <button type="button" onClick={() => { haptic('tap'); setManageOpen(true); }} className="tap flex h-10 items-center gap-2 rounded-full px-4 text-[12px] font-medium" style={{ color: DIM, border: `1px solid ${BORDER}` }}><Settings2 size={14} style={{ color: SAND }} />Mahlzeiten bearbeiten</button>
         </div>
@@ -144,42 +189,6 @@ export default function TrackDayPage() {
         <button type="button" onClick={() => setManageOpen(true)} className="tap mt-3 text-[12px] font-medium" style={{ color: SAND }}>Eigene Mahlzeit anlegen</button>
       </section>}
 
-      {groups.length > 0 && <section className="forge-anim forge-d3 pt-2" aria-label="Alles, was getrackt wurde">
-        <div className="flex items-baseline justify-between px-1 pb-3">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: SAND }}>{date === berlinToday() ? 'Heute gegessen' : 'Gegessen'}</h2>
-          <span className="text-[11px] tabular-nums" style={{ color: FAINT }}>{entries.length} Lebensmittel</span>
-        </div>
-        <div className="space-y-3">
-          {groups.map((group) => <div key={group.id} className="card-forge overflow-hidden">
-            <button type="button" onClick={() => openSlot(group.id)} className="tap flex w-full items-center gap-2.5 px-4 pb-2 pt-3.5 text-left">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ color: '#16130f', background: group.id === 'unassigned' ? DIM : SAND }}><SlotIcon name={group.id === 'unassigned' ? '' : group.name} size={14} /></span>
-              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold" style={{ color: TEXT }}>{group.name}</span>
-              <span className="shrink-0 text-[12px] font-semibold tabular-nums" style={{ color: SAND }}>{fmt(group.kcal)} kcal</span>
-              <ChevronRight size={14} className="shrink-0" style={{ color: FAINT }} />
-            </button>
-            {/* Timeline: a hairline links the entries of one meal. */}
-            <ul className="relative pb-2">
-              <span className="absolute bottom-4 left-[29px] top-1 w-px" style={{ background: `linear-gradient(${SAND}55, ${SAND}08)` }} aria-hidden="true" />
-              {group.entries.map((entry) => <li key={entry.id}>
-                <button type="button" onClick={() => { haptic('tap'); setEditing(entry); }} className="tap relative flex w-full items-start gap-3 py-2 pl-[25px] pr-4 text-left">
-                  <span className="relative z-10 mt-[5px] h-[9px] w-[9px] shrink-0 rounded-full" style={{ background: '#1d1913', border: `2px solid ${SAND}` }} aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium" style={{ color: TEXT }}>{entry.name}</span>
-                    <span className="mt-0.5 block truncate text-[11.5px] tabular-nums" style={{ color: DIM }}>
-                      {fmtAmount(entry.amount)} {entry.unit}{entry.brand ? ` · ${entry.brand}` : ''}
-                    </span>
-                    <MacroBar entry={entry} />
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-[14px] font-semibold tabular-nums" style={{ color: TEXT }}>{fmt(entry.kcal)}<span className="ml-0.5 text-[10px] font-normal" style={{ color: DIM }}>kcal</span></span>
-                    <span className="mt-0.5 block text-[10.5px] tabular-nums" style={{ color: FAINT }}>{timeLabel(entry.logged_at)}</span>
-                  </span>
-                </button>
-              </li>)}
-            </ul>
-          </div>)}
-        </div>
-      </section>}
     </>}
 
     {manageOpen && slots && <MealSlotsSheet slots={slots} onChange={(next) => { setSlots(next); void load(); }} onClose={() => setManageOpen(false)} />}

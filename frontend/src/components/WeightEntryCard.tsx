@@ -289,7 +289,7 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
                 inputMode="decimal"
                 enterKeyHint="done"
                 aria-label="Gewicht in Kilogramm"
-                className="track-amount-input forge-display w-[118px] bg-transparent text-center text-[44px] leading-none outline-none"
+                className="track-amount-input forge-number w-[118px] bg-transparent text-center text-[36px] outline-none"
                 style={{ color: draft !== null ? HOT : latest ? TEXT : FAINT, textShadow: draft !== null ? '0 0 14px rgba(255,170,60,0.45)' : 'none', transition: 'color 0.3s, text-shadow 0.3s' }}
               />
               <span className="text-[13px]" style={{ color: DIM }}>kg</span>

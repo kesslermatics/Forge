@@ -193,7 +193,7 @@ export default function ExerciseStatsCard({ exerciseId, machineProfileId, todayS
                   <p className="text-[11px] tabular-nums" style={{ color: DIM }}>{record.detail}</p>
                 </div>
                 <div className="text-right">
-                  <p className="recap-display text-[22px] tabular-nums" style={{ color: record.today ? EMBER_HOT : EMBER, textShadow: record.today ? '0 0 12px rgba(255,170,60,0.55)' : 'none' }}>{record.value}</p>
+                  <p className="forge-number text-[17px]" style={{ color: record.today ? EMBER_HOT : EMBER, textShadow: record.today ? '0 0 12px rgba(255,170,60,0.55)' : 'none' }}>{record.value}</p>
                   <p className="text-[10.5px] tabular-nums" style={{ color: record.today ? EMBER_HOT : DIM }}>{record.today ? 'Heute · neuer Rekord' : record.date}</p>
                 </div>
               </li>

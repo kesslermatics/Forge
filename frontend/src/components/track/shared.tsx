@@ -1,6 +1,6 @@
-import { Coffee, Cookie, Dumbbell, Moon, Sun, UtensilsCrossed, Zap } from 'lucide-react';
+import { Check, Coffee, Cookie, Dumbbell, Moon, Sun, UtensilsCrossed, Zap } from 'lucide-react';
 import type { TrackMacros } from '../../api/api';
-import { BORDER, CARBS, DIM, FAT, PROTEIN, TEXT, fmt } from './trackUtils';
+import { BORDER, CARBS, DIM, FAT, GOLD_LIGHT, PROTEIN, SAND, TEXT, fmt } from './trackUtils';
 
 /** Icon that matches the slot name ("Frühstück" → coffee, "Pre-Workout" → bolt). */
 export function SlotIcon({ name, size = 18 }: { name: string; size?: number }) {
@@ -26,4 +26,11 @@ export function MacroPills({ totals, compact = false }: { totals: Pick<TrackMacr
       <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em]" style={{ color: DIM }}><span className="h-1.5 w-1.5 rounded-full" style={{ background: item.color }} />{item.label}</div>
       <p className="mt-1 text-[17px] font-semibold tabular-nums" style={{ color: TEXT }}>{fmt(item.value)}<span className="ml-0.5 text-[11px] font-normal" style={{ color: DIM }}>g</span></p>
     </div>)}</div>;
+}
+
+/** Quiet mark for a day in the goal (calories in range, protein reached). */
+export function DayGoalBadge() {
+  return <span className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold" style={{ color: '#16130f', background: `linear-gradient(135deg, ${SAND}, ${GOLD_LIGHT})` }}>
+    <Check size={13} strokeWidth={2.8} />Tag im Ziel
+  </span>;
 }

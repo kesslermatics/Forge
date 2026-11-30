@@ -6,9 +6,12 @@ export const DIM = 'rgba(242,236,226,0.52)';
 export const FAINT = 'rgba(242,236,226,0.32)';
 export const BORDER = 'rgba(232,197,138,0.12)';
 export const PANEL = '#1d1913';
-export const PROTEIN = '#f87171';
-export const CARBS = '#fbbf24';
-export const FAT = '#34d399';
+/* "Brennstoff": nutrition is the calm, golden side of the forge. Macros warm and slightly muted. */
+export const GOLD_LIGHT = '#f3d9a8';
+export const BRASS = '#b8935a';
+export const PROTEIN = '#f0826e';
+export const CARBS = '#f2b84b';
+export const FAT = '#7fcf9f';
 
 export type LayoutContext = { user: UserInfo | null; refreshUser: () => Promise<UserInfo> };
 

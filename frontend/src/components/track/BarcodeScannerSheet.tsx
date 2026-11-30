@@ -50,7 +50,7 @@ export default function BarcodeScannerSheet({ slotId = null, onFound, onOpenSear
     if (busyRef.current || code.length < 6) return;
     busyRef.current = true;
     setLastCode(code); setPhase('looking'); setMessage(null);
-    haptic('success');
+    haptic('scan');
     try {
       const food = await lookupBarcode(code, slotId);
       stopCamera();

@@ -81,7 +81,17 @@ body {
 }
 
 /* ── Forge card  ───────────────────────────────────── */
-/* Forge display type (Big Shoulders), for names and the numbers that matter. */
+/* Numbers read at a glance (kcal, kg, %, sets): Inter with even digits. The condensed display type
+   is only for names and headings; its 6, 8 and 0 are too alike for a quick look. */
+.forge-number {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Forge display type (Big Shoulders), for names and headings, not for numbers. */
 .forge-display {
   font-family: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
   font-weight: 800;
@@ -434,6 +444,37 @@ button:focus { outline: none; }
 .track-basket-bump { animation: track-basket-bump 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .track-add-pop, .track-row-flash, .track-count-bump, .track-scan-line, .track-number, .track-basket-in, .track-basket-bump { animation: none; }
+}
+
+/* "Brennstoff" moments: calm gold, played once, never pulsing. */
+@keyframes track-ring-flash {
+  0%, 20% { opacity: 0; }
+  45% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.track-ring-flash { opacity: 0; animation: track-ring-flash 1.5s ease-out 0.35s both; filter: drop-shadow(0 0 6px rgba(243,217,168,0.8)); }
+@keyframes track-sheen {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(220%); }
+}
+.track-bar-sheen {
+  position: absolute; inset: 0; width: 60%;
+  background: linear-gradient(90deg, transparent, rgba(255,246,222,0.85), transparent);
+  animation: track-sheen 0.9s ease-out 0.15s both;
+}
+.track-gold-sweep {
+  background: linear-gradient(105deg, transparent 30%, rgba(243,217,168,0.2) 50%, transparent 70%);
+  animation: track-sheen 1.6s ease-in-out both;
+}
+@keyframes track-check-pop {
+  0% { transform: scale(0.4); filter: drop-shadow(0 0 0 rgba(243,217,168,0)); }
+  55% { transform: scale(1.5); filter: drop-shadow(0 0 6px rgba(243,217,168,0.9)); }
+  100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(243,217,168,0)); }
+}
+.track-check-pop { animation: track-check-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .track-ring-flash, .track-bar-sheen, .track-gold-sweep, .track-check-pop { animation: none; display: none; }
+  .track-check-pop { display: inline; }
 }
 
 /* ── App feel (installed PWA) ───────────────────────── */

@@ -90,8 +90,25 @@ export function BackDismiss({ onClose }: { onClose: () => void }) {
   return null;
 }
 
+/**
+ * One fixed pattern per action, so they can be told apart without looking:
+ * tap = opening or choosing, add = food tracked (a log dropping onto the fire), basket = slid into the
+ * basket, scan = barcode found, delete = removed, goal = a goal reached, warning = something failed.
+ */
+const HAPTICS = {
+  tap: [8],
+  success: [14],
+  add: [16, 45, 22],
+  basket: [12],
+  scan: [10, 30, 10],
+  delete: [26],
+  goal: [12, 60, 12, 60, 24],
+  warning: [18, 40, 18],
+} as const;
+
+export type HapticKind = keyof typeof HAPTICS;
+
 /** Short vibration on supporting devices (Android); silently ignored elsewhere. */
-export function haptic(kind: 'tap' | 'success' | 'warning' = 'tap') {
-  const pattern = kind === 'success' ? [14] : kind === 'warning' ? [18, 40, 18] : [8];
-  try { navigator.vibrate?.(pattern); } catch { /* unsupported */ }
+export function haptic(kind: HapticKind = 'tap') {
+  try { navigator.vibrate?.([...HAPTICS[kind]]); } catch { /* unsupported */ }
 }

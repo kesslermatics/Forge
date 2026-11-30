@@ -135,7 +135,7 @@ export default function FoodDetailPage() {
     haptic('tap');
     try {
       const entry = await createTrackEntry({ date, slot_id: slotId, source: food.source, source_id: food.source_id, amount: qty });
-      haptic('success');
+      haptic('add');
       setTrackFlash(entry);
       if (canGoBack()) navigate(-1);
       else navigate(slotUrl, { replace: true });

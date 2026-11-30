@@ -197,7 +197,7 @@ export default function FoodSearchPanel({ query, onQueryChange, onQuickAdd, onOp
   // Confirmed on tap (the request runs in the background), so a second "+" never has to wait.
   const quickAdd = (item: FoodSummary) => {
     const key = foodKey(item);
-    haptic('success');
+    haptic('add');
     setAdded((state) => ({ ...state, [key]: { status: 'done', count: state[key]?.status === 'done' ? state[key].count + 1 : 1 } }));
     window.clearTimeout(timers.current[key]);
     timers.current[key] = window.setTimeout(() => setAdded((state) => { const next = { ...state }; delete next[key]; return next; }), CONFIRM_MS);

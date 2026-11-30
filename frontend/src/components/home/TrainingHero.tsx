@@ -76,7 +76,7 @@ function PlannedCard({ routine, label, plan, starting, onStart, onAlternative }:
               <p className="text-[11.5px] tabular-nums" style={{ color: DIM }}>Rekord {set(item.record.weight_kg, item.record.reps)} · zuletzt {set(item.last.weight_kg, item.last.reps)}</p>
             </div>
             <div className="shrink-0 text-right">
-              <p className="forge-display text-[24px]" style={{ color: HOT, textShadow: '0 0 12px rgba(255,170,60,0.45)' }}>{set(item.beat.weight_kg, item.beat.reps)}</p>
+              <p className="forge-number text-[20px]" style={{ color: HOT, textShadow: '0 0 12px rgba(255,170,60,0.45)' }}>{set(item.beat.weight_kg, item.beat.reps)}</p>
               <p className="text-[10.5px]" style={{ color: '#ffb35c' }}>wäre Rekord</p>
             </div>
           </li>)}
@@ -101,8 +101,8 @@ function DoneCard({ done, onStory, onAlternative }: { done: ForgeHome['done_toda
     <Label color={HOT}><Hammer size={12} />Heute geschmiedet</Label>
     <h2 className="forge-display mt-2 text-[34px]" style={{ color: TEXT }}>{done.map((item) => item.name).join(' + ')}</h2>
     <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
-      {facts.map(([value, label]) => <div key={label} className="flex items-baseline gap-1.5"><dd className="forge-display text-[24px]" style={{ color: HOT }}>{value}</dd><dt className="text-[12px]" style={{ color: DIM }}>{label}</dt></div>)}
-      {records > 0 && <div className="flex items-baseline gap-1.5"><dd className="forge-display text-[24px]" style={{ color: '#ffb35c', textShadow: '0 0 12px rgba(255,140,40,0.6)' }}>{records}</dd><dt className="text-[12px]" style={{ color: '#ffb35c' }}>{records === 1 ? 'Rekord' : 'Rekorde'}</dt></div>}
+      {facts.map(([value, label]) => <div key={label} className="flex items-baseline gap-1.5"><dd className="forge-number text-[20px]" style={{ color: HOT }}>{value}</dd><dt className="text-[12px]" style={{ color: DIM }}>{label}</dt></div>)}
+      {records > 0 && <div className="flex items-baseline gap-1.5"><dd className="forge-number text-[20px]" style={{ color: '#ffb35c', textShadow: '0 0 12px rgba(255,140,40,0.6)' }}>{records}</dd><dt className="text-[12px]" style={{ color: '#ffb35c' }}>{records === 1 ? 'Rekord' : 'Rekorde'}</dt></div>}
     </dl>
     <button type="button" onClick={() => onStory(last.id)} className="tap mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={{ color: HOT, background: 'linear-gradient(160deg, #3a1d0c, #1d120a)', border: '1px solid rgba(255,170,80,0.4)' }}><Hammer size={16} />Trainings-Story ansehen</button>
     <button type="button" onClick={onAlternative} className="tap mt-1.5 w-full rounded-xl py-2.5 text-[11.5px] font-medium" style={{ color: DIM, border: `1px solid ${BORDER}` }}>Noch ein Training</button>
@@ -140,7 +140,7 @@ function RestCard({ recovery, onAlternative }: { recovery: ForgeHome['recovery']
         {recovery.map((item) => <li key={item.muscle} aria-label={`${item.muscle}: ${item.charge} Prozent erholt, ${item.sets_48h} Sätze in 48 Stunden, voll in ${fullIn(item.full_in_hours)}`}>
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[14px] font-semibold" style={{ color: '#e3edf3' }}>{item.muscle}</span>
-            <span className="forge-display text-[22px]" style={{ color: item.charge >= 70 ? MINT : '#e3edf3' }}>{item.charge}<span className="ml-0.5 text-[13px]">%</span></span>
+            <span className="forge-number text-[18px]" style={{ color: item.charge >= 70 ? MINT : '#e3edf3' }}>{item.charge}<span className="ml-0.5 text-[13px]">%</span></span>
           </div>
           <div className="mt-1"><ChargeBar charge={item.charge} /></div>
           <p className="mt-1 text-[11.5px] tabular-nums" style={{ color: 'rgba(227,237,243,0.55)' }}>

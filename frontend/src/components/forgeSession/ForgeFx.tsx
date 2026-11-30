@@ -105,7 +105,7 @@ export function RecordStrike({ record }: { record: RecordHit }) {
       <p className="text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: '#ffb35c' }}>Neuer Rekord</p>
       <p className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-snug" style={{ color: '#f2ece0' }}>{record.exercise}</p>
       <div className="mt-1 flex items-end justify-between gap-3">
-        <motion.p className="recap-display shrink-0 text-[34px]"
+        <motion.p className="forge-number shrink-0 text-[27px]"
           initial={{ color: '#5a4a3a' }} animate={{ color: ['#5a4a3a', '#b3261e', '#ff7a1a', '#ffd38f'] }}
           transition={{ delay: 0.3, duration: 1.1, times: [0, 0.3, 0.65, 1] }}>
           {record.weight_kg ? `${fmt(record.weight_kg, record.weight_kg % 1 ? 1 : 0)} kg × ${record.reps}` : `${record.reps} Wdh.`}
