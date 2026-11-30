@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, BrainCircuit, ChevronDown, ChevronLeft, ChevronRight, CirclePlus, ListOrdered,
@@ -26,11 +27,12 @@ import ExerciseOverviewSheet from './forgeSession/ExerciseOverviewSheet';
 import CompletionSummary from './forgeSession/CompletionSummary';
 import SessionWrapUp from './forgeSession/SessionWrapUp';
 import SessionIntro from './forgeSession/SessionIntro';
-import { RecordStrike } from './forgeSession/ForgeFx';
+import { RecordStrike, SparkBurst } from './forgeSession/ForgeFx';
 import { BURST_HAPTICS, burstLevel, heatColor } from './forgeSession/heat';
 import type { RecordHit } from './forgeSession/ForgeFx';
 import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
+import './recap/recap.css';
 import {
   BORDER, DIM, SAND, SET_ROW_COLUMNS, TEXT, coachDecisionFor, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
   needsCoaching, parseWeightInput, toUpdateInput,
@@ -39,6 +41,9 @@ import {
 const SET_SAVE_DELAY = 600;
 const NOTE_SAVE_DELAY = 800;
 const UNDO_WINDOW = 4500;
+/** After the intro: when the first card lands on the anvil, and when the entrance is over. */
+const ENTRANCE_IMPACT_MS = 620;
+const ENTRANCE_MS = 2200;
 
 type PendingDelete = { set: ForgeSessionSet; exerciseId: string; index: number; timer: ReturnType<typeof setTimeout> };
 
@@ -102,7 +107,10 @@ export default function ForgeSessionPage() {
   const [coachingErrors, setCoachingErrors] = useState<Record<string, string>>({});
   const [chatSending, setChatSending] = useState(false);
   const [applyingId, setApplyingId] = useState<string | null>(null);
-  const [briefOpen, setBriefOpen] = useState(false);
+  // The intro shows once per session and device; it is derived, so it is there in the very first frame.
+  const [briefDismissed, setBriefDismissed] = useState(false);
+  // Entrance after the intro: the page drops in, the card strikes and throws sparks on impact.
+  const [entrance, setEntrance] = useState<'idle' | 'dropping' | 'impact'>('idle');
   // Completed sessions open read-only; edit mode lets sets and notes be corrected afterwards.
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(false);
@@ -326,10 +334,20 @@ export default function ForgeSessionPage() {
   // Coach brief: once per session and device.
   const briefKey = sessionId ? `forge-brief-seen:${sessionId}` : '';
   const hasAiBrief = session?.start_coaching?.coaching_source === 'ai' && session.status === 'active';
-  useEffect(() => {
-    if (hasAiBrief && briefKey && !localStorage.getItem(briefKey)) setBriefOpen(true);
-  }, [hasAiBrief, briefKey]);
-  const closeBrief = useCallback(() => { setBriefOpen(false); if (briefKey) localStorage.setItem(briefKey, '1'); }, [briefKey]);
+  const briefSeen = useMemo(() => !briefKey || Boolean(localStorage.getItem(briefKey)), [briefKey]);
+  const briefOpen = hasAiBrief && !briefSeen && !briefDismissed;
+  const entranceTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => entranceTimers.current.forEach(clearTimeout), []);
+  const closeBrief = useCallback(() => {
+    setBriefDismissed(true);
+    if (briefKey) localStorage.setItem(briefKey, '1');
+    window.scrollTo({ top: 0 });
+    setEntrance('dropping');
+    entranceTimers.current.push(
+      setTimeout(() => { setEntrance('impact'); haptic([28, 30, 14]); }, ENTRANCE_IMPACT_MS),
+      setTimeout(() => setEntrance('idle'), ENTRANCE_MS),
+    );
+  }, [briefKey]);
   const loadStory = useCallback(() => getForgeSessionStory(sessionId ?? ''), [sessionId]);
   const closeStory = useCallback(() => setStoryOpen(false), []);
 
@@ -756,7 +774,7 @@ export default function ForgeSessionPage() {
   };
 
   // ── render ─────────────────────────────────────────────────────
-  if (loading) return <ForgeSessionLoader preparing={preparing} progress={coachingProgress} />;
+  if (loading) return <ForgeSessionLoader preparing={preparing} progress={coachingProgress} name={session?.name} />;
   if (!session) return <div className="card-forge p-6 text-center text-[13px]" style={{ color: '#fca5a5' }}>{toast || 'Session nicht gefunden.'}</div>;
 
   const active = session.status === 'active';
@@ -784,12 +802,12 @@ export default function ForgeSessionPage() {
 
   return <div className="space-y-4 pb-24">
     {/* ── header ── */}
-    <header className="forge-anim">
+    <header className={entrance === 'idle' ? 'forge-anim' : 'forge-entrance-header'}>
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => void leave()} aria-label="Zurück zum Dashboard" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><ArrowLeft size={19} /></button>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>{active ? 'Live Session' : editing ? 'Abgeschlossen · Bearbeiten' : 'Abgeschlossen'}</p>
-          <h1 className="truncate text-[20px] font-semibold tracking-tight" style={{ color: TEXT }}>{session.name}</h1>
+          <h1 className="recap-display truncate pb-0.5 text-[30px] leading-[1.05]" style={{ color: active ? heatColor(0.75 + progress * 0.25) : TEXT, transition: 'color 0.8s' }}>{session.name}</h1>
           {session.description && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug" style={{ color: DIM }}>{session.description}</p>}
         </div>
         <div className="text-right">
@@ -847,10 +865,11 @@ export default function ForgeSessionPage() {
         />
       </div>}
 
-      {activeExercise && <section key={activeExercise.id} className={`card-forge overflow-hidden ${slide === 'left' ? 'forge-slide-left' : slide === 'right' ? 'forge-slide-right' : 'forge-anim'}`} style={{ ...cardGlow, transition: 'border-color 0.6s, box-shadow 0.6s' }}>
+      {activeExercise && <section key={activeExercise.id} className={`card-forge relative overflow-hidden ${entrance !== 'idle' ? 'forge-entrance-card' : slide === 'left' ? 'forge-slide-left' : slide === 'right' ? 'forge-slide-right' : 'forge-anim'}`} style={entrance !== 'idle' ? undefined : { ...cardGlow, transition: 'border-color 0.6s, box-shadow 0.6s' }}>
+        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-0 w-0">{entrance === 'impact' && <SparkBurst level={4} />}</span>
         <div className="flex items-start gap-3 p-4 pb-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[21px] font-semibold leading-tight" style={{ color: TEXT }}>{activeExercise.name}</h2>
+            <h2 className="recap-display text-[30px] leading-[0.95]" style={{ color: TEXT }}>{activeExercise.name}</h2>
             {canPickProfile ? <button type="button" disabled={!active || exerciseBusy} onClick={() => setProfileSheetOpen(true)} className="tap mt-1.5 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium disabled:opacity-60" style={{ color: SAND, background: 'rgba(232,197,138,0.08)', border: `1px solid ${SAND}33` }}>
               {exerciseBusy && <Loader2 size={12} className="animate-spin" />}{activeExercise.machine_profile_name ?? (profileOptions.length ? 'Gerät wählen' : 'Kein Geräteprofil')}<ChevronDown size={13} />
             </button> : <p className="mt-1 text-[12px]" style={{ color: DIM }}>{muscleLabel(activeExercise.primary_muscle_group)}</p>}
@@ -946,13 +965,13 @@ export default function ForgeSessionPage() {
     </div>}
 
     {/* ── sheets & dialogs ── */}
-    {briefOpen && session.start_coaching && <SessionIntro
+    <AnimatePresence>{briefOpen && session.start_coaching && <SessionIntro
       name={session.name}
       headline={session.start_coaching.headline}
       focus={session.start_coaching.session_focus}
       exercises={session.exercises.map((exercise) => exercise.name)}
       onStart={closeBrief}
-    />}
+    />}</AnimatePresence>
 
     {record && <RecordStrike key={record.id} record={record} />}
 

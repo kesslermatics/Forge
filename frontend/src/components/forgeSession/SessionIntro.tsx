@@ -47,8 +47,11 @@ export default function SessionIntro({ name, headline, focus, exercises, onStart
 
   const style = { '--recap-bg': theme.bg, '--recap-fg': theme.fg, '--recap-dim': theme.dim, '--recap-accent': theme.accent } as CSSProperties;
   return <MotionConfig reducedMotion="user">
-    <div className="recap-root" role="dialog" aria-modal="true" aria-label={`Training ${name}`}>
-      <motion.div className="recap-stage" style={style} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+    {/* Leaving (inside AnimatePresence): the forge flares up and opens onto the workout underneath. */}
+    <motion.div className="recap-root" role="dialog" aria-modal="true" aria-label={`Training ${name}`}
+      exit={{ opacity: [1, 1, 0], backgroundColor: ['#0a0806', '#4a1f08', '#4a1f08'], transition: { duration: 0.55, times: [0, 0.35, 1], ease: 'easeIn' } }}>
+      <motion.div className="recap-stage" style={style} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}
+        exit={{ scale: 1.08, opacity: 0, transition: { duration: 0.2, ease: 'easeIn' } }}>
         <motion.div aria-hidden="true" className="pointer-events-none absolute inset-x-[-30%] bottom-[-40%] h-[80%] rounded-full"
           style={{ background: 'radial-gradient(closest-side, rgba(255,120,30,0.5), rgba(255,80,10,0.16) 55%, transparent)' }}
           initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: STRIKE, duration: 2.4, ease: 'easeOut' }} />
@@ -101,6 +104,6 @@ export default function SessionIntro({ name, headline, focus, exercises, onStart
           </motion.div>
         </motion.div>
       </motion.div>
-    </div>
+    </motion.div>
   </MotionConfig>;
 }

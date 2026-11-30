@@ -1,6 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
 import SessionIntro from '../components/forgeSession/SessionIntro';
+import ForgeSessionLoader from '../components/ForgeSessionLoader';
+import { applyCoachingEvent, initialCoachingProgress } from '../components/forgeSession/coachingProgress';
+import type { CoachingProgress } from '../components/forgeSession/coachingProgress';
+import type { ForgeCoachingStreamEvent } from '../api/api';
 import { RecordStrike, SparkBurst } from '../components/forgeSession/ForgeFx';
 import type { RecordHit } from '../components/forgeSession/ForgeFx';
 import { BURST_HAPTICS, burstLevel, heatColor } from '../components/forgeSession/heat';
@@ -11,9 +15,37 @@ import { MOCK_COVER, MOCK_INTRO, MOCK_STORY } from './sessionMock';
 const SETS = 3;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** A plausible preparation: the real step events with invented timing (about 11 s). */
+const PREPARATION: [number, ForgeCoachingStreamEvent][] = [
+  [300, { type: 'step', id: 'profiles', status: 'active' }],
+  [900, { type: 'step', id: 'profiles', status: 'done', detail: '5 Übungen, 2 Geräteprofile' }],
+  [1000, { type: 'step', id: 'nutrition', status: 'active' }],
+  [1600, { type: 'step', id: 'nutrition', status: 'done', detail: 'Ø 1.720 kcal, 142 g Protein' }],
+  [1700, { type: 'step', id: 'history', status: 'active' }],
+  [2600, { type: 'step', id: 'history', status: 'done', detail: '14 Trainings ausgewertet' }],
+  [2700, { type: 'step', id: 'ai', status: 'active' }],
+  [2700, { type: 'ai', phase: 'thinking', attempt: 1 }],
+  ...Array.from({ length: 10 }, (_, index): [number, ForgeCoachingStreamEvent] => [6200 + index * 400, {
+    type: 'ai', phase: 'writing', attempt: 1, done_exercises: Math.floor((index + 1) / 2), total_exercises: 5, done_sets: Math.round(((index + 1) * 17) / 10), total_sets: 17,
+  }]),
+  [10300, { type: 'step', id: 'ai', status: 'done' }],
+  [10400, { type: 'step', id: 'save', status: 'active' }],
+  [11000, { type: 'step', id: 'save', status: 'done' }],
+];
+
+function LoaderDemo({ onDone }: { onDone: () => void }) {
+  const [progress, setProgress] = useState<CoachingProgress>(() => initialCoachingProgress(Date.now()));
+  useEffect(() => {
+    const timers = PREPARATION.map(([at, event]) => setTimeout(() => setProgress((current) => applyCoachingEvent(current, event, Date.now())), at));
+    timers.push(setTimeout(onDone, 11600));
+    return () => timers.forEach(clearTimeout);
+  }, [onDone]);
+  return <ForgeSessionLoader preparing progress={progress} name={MOCK_INTRO.name} />;
+}
+
 /** /preview/session: the workout effects with an invented session, to tune intro, sparks, record stamp and story. */
 export default function SessionPreview() {
-  const [mode, setMode] = useState<'intro' | 'story' | 'story-offline' | null>(null);
+  const [mode, setMode] = useState<'loader' | 'intro' | 'story' | 'story-offline' | null>(null);
   const [done, setDone] = useState<boolean[][]>(() => MOCK_INTRO.exercises.map(() => Array(SETS).fill(false)));
   const [burst, setBurst] = useState<{ key: string; level: number } | null>(null);
   const [record, setRecord] = useState<RecordHit | null>(null);
@@ -22,6 +54,7 @@ export default function SessionPreview() {
   const loadStory = useCallback(() => wait(1500).then(() => MOCK_STORY), []);
   const failStory = useCallback(() => wait(800).then(() => Promise.reject(new Error('offline'))), []);
   const close = useCallback(() => setMode(null), []);
+  const toIntro = useCallback(() => setMode('intro'), []);
 
   const total = done.flat().length;
   const progress = done.flat().filter(Boolean).length / total;
@@ -46,6 +79,7 @@ export default function SessionPreview() {
     }
   };
 
+  if (mode === 'loader') return <LoaderDemo onDone={toIntro} />;
   if (mode === 'intro') return <SessionIntro {...MOCK_INTRO} onStart={close} />;
   if (mode === 'story' || mode === 'story-offline') {
     return <SessionStoryPlayer cover={MOCK_COVER} load={mode === 'story' ? loadStory : failStory} onClose={close} />;
@@ -57,8 +91,8 @@ export default function SessionPreview() {
       <p className="mt-2 text-[14px] leading-relaxed" style={{ color: 'rgba(242,236,224,0.6)' }}>
         Erfundenes Training. Hake Sätze ab: jede fertige Übung sprüht Funken, mit jeder weiteren heftiger.
       </p>
-      <div className="mt-5 grid grid-cols-3 gap-2">
-        {([['intro', 'Intro'], ['story', 'Story'], ['story-offline', 'Story offline']] as const).map(([id, label]) => <button key={id} type="button"
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        {([['loader', 'Laden + Intro'], ['intro', 'Intro'], ['story', 'Story'], ['story-offline', 'Story offline']] as const).map(([id, label]) => <button key={id} type="button"
           className="tap h-11 rounded-xl text-[13px] font-semibold" style={{ background: 'rgba(232,197,138,0.1)', border: '1px solid rgba(232,197,138,0.25)' }}
           onClick={() => setMode(id)}>{label}</button>)}
       </div>
