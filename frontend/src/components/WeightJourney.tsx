@@ -213,7 +213,7 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
   return (
     <div>
       {/* At rest the card above already says it all; the header only speaks while browsing. */}
-      <div className="flex min-h-[34px] items-end justify-between gap-3">
+      <div className={`flex items-end justify-between gap-3 ${browsing ? 'min-h-[34px]' : 'min-h-[18px]'}`}>
         {browsing ? <div>
           <div className="text-[10px]" style={{ color: DIM }}>{label}</div>
           <div className="forge-display text-[22px]" style={{ color: TEXT }}>
@@ -221,7 +221,7 @@ export default function WeightJourney({ entries, goal }: { entries: WeightHistor
             <span className="ml-0.5 text-[11px]" style={{ color: DIM }}>kg</span>
             {spread !== null && <span className="ml-1 text-[11px]" style={{ color: DIM }}>± {kg(spread)}</span>}
           </div>
-        </div> : <div className="pb-0.5 text-[10.5px]" style={{ color: DIM }}>← Verlauf · wischen · Prognose →</div>}
+        </div> : <span />}
         {!browsing && targetKg !== null && !reached && eta !== null && entries.length >= 5 && (
           <button type="button" className="tap pb-0.5 text-[11px] tabular-nums" onClick={() => { setSelected(null); glideTo(Math.min(eta, maxFocus)); }} style={{ color: onTime ? GOLD : BEHIND }}>
             Ankunft →
