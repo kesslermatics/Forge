@@ -31,7 +31,8 @@ export default function TrainingDayCard({ plan, stats, next, starting, onOpen, o
     boxShadow: next ? '0 0 26px -10px rgba(255,122,26,0.6)' : 'none',
     background: 'linear-gradient(180deg, rgba(255,154,60,0.045), rgba(255,247,235,0.02) 70%)',
   }}>
-    {plan.has_image && <ForgePlanImagePreview plan={plan} fit="cover" className="w-[78px] shrink-0 self-stretch" />}
+    {/* The whole image, rounded on every corner, with a little room around it (portrait cards stay whole). */}
+    {plan.has_image && <ForgePlanImagePreview plan={plan} fit="natural" className="my-2.5 ml-2.5 flex h-[104px] max-w-[96px] shrink-0 items-center self-center" imageClassName="rounded-[10px] shadow-[0_6px_16px_-6px_rgba(0,0,0,0.8)]" />}
     <div className="min-w-0 flex-1 py-3 pl-4 pr-2">
       <div className="flex items-start gap-1">
         <button type="button" onClick={onOpen} className="tap min-w-0 flex-1 text-left">

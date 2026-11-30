@@ -301,8 +301,9 @@ export default function ForgeTrainingDayPage() {
     {/* Hero: the day's image as a banner (or an ember glow), name and description on top of it. */}
     <section className="relative -mx-4 -mt-6 overflow-hidden px-4 pb-4 pt-6" style={{ background: plan?.has_image ? undefined : 'radial-gradient(120% 90% at 85% 0%, rgba(255,122,26,0.22), transparent 60%)' }}>
       {plan?.has_image && <>
-        <ForgePlanImagePreview plan={plan} fit="cover" className="absolute inset-0 h-full w-full" />
-        <span aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(22,19,15,0.35) 0%, rgba(22,19,15,0.55) 45%, #16130f 100%)' }} />
+        {/* A blurred, darkened copy fills the background; the image itself is shown whole on the right. */}
+        <ForgePlanImagePreview plan={plan} fit="cover" className="absolute inset-0 h-full w-full scale-110 opacity-60 blur-2xl" />
+        <span aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(22,19,15,0.45) 0%, rgba(22,19,15,0.7) 55%, #16130f 100%)' }} />
       </>}
       <div className="relative">
         <header className="flex items-center gap-3">
@@ -310,7 +311,9 @@ export default function ForgeTrainingDayPage() {
           <p className="min-w-0 flex-1 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: SAND }}>{plan ? (draft.plan_type === 'course' ? 'Kurs' : 'Trainingstag') : 'Neuer Trainingstag'}</p>
           {plan && <button type="button" onClick={() => setMenuOpen(true)} className="tap flex h-11 w-11 items-center justify-center rounded-full" style={{ color: TEXT, background: 'rgba(22,19,15,0.55)', backdropFilter: 'blur(6px)' }} aria-label="Weitere Aktionen"><MoreHorizontal size={20} /></button>}
         </header>
-        <div className={plan?.has_image ? 'pt-24' : 'pt-5'}>
+        {/* The image shown whole and centred, like a card on display. */}
+        {plan?.has_image && <ForgePlanImagePreview plan={plan} fit="natural" className="mx-auto mt-3 flex h-[180px] max-w-[80%] justify-center" imageClassName="rounded-xl shadow-[0_16px_34px_-10px_rgba(0,0,0,0.9),0_0_40px_-12px_rgba(255,140,40,0.45)]" />}
+        <div className={plan?.has_image ? 'pt-4' : 'pt-5'}>
           <input value={draft.name} onChange={(event) => update({ name: event.target.value })} maxLength={255} placeholder="Name, z. B. Push A" aria-label="Name des Trainingstags" className="forge-display w-full bg-transparent text-[40px] outline-none placeholder:text-[rgba(242,236,226,0.25)]" style={{ color: TEXT }} />
           <textarea value={draft.description} onChange={(event) => update({ description: event.target.value })} maxLength={500} rows={2} placeholder="Fokus oder kurze Beschreibung (optional)" aria-label="Beschreibung" className="mt-1 w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none placeholder:text-[rgba(242,236,226,0.3)]" style={{ color: 'rgba(242,236,226,0.8)' }} />
         </div>

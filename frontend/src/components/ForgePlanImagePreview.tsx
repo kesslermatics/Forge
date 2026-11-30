@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { fetchForgePlanImage } from '../api/api';
 import type { ForgePlan } from '../api/api';
 
-/** `fit`: contain (thumbnail, whole image) or cover (banner, fills the frame). */
-export default function ForgePlanImagePreview({ plan, className, fit = 'contain' }: { plan: ForgePlan; className: string; fit?: 'contain' | 'cover' }) {
+/**
+ * `fit`: contain (whole image, letterboxed), cover (fills the frame, may crop) or natural (whole image at
+ * its own proportions, height of the frame; `imageClassName` styles the image itself, e.g. its rounding).
+ */
+export default function ForgePlanImagePreview({ plan, className, fit = 'contain', imageClassName = '' }: { plan: ForgePlan; className: string; fit?: 'contain' | 'cover' | 'natural'; imageClassName?: string }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -27,6 +30,6 @@ export default function ForgePlanImagePreview({ plan, className, fit = 'contain'
 
   if (!plan.has_image) return null;
   return <div className={`pointer-events-none shrink-0 overflow-hidden ${className}`}>
-    {imageUrl && <img src={imageUrl} alt={`Bild für ${plan.name}`} className={`h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} />}
+    {imageUrl && <img src={imageUrl} alt={`Bild für ${plan.name}`} className={`${fit === 'natural' ? 'h-full w-auto max-w-full' : `h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} ${imageClassName}`} />}
   </div>;
 }
