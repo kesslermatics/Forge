@@ -1,220 +1,351 @@
-import type { ChangeEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Camera, ChevronLeft, ImagePlus, Loader2, LockKeyhole, Pencil, Save, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
-import { useGoBack } from './navigation';
+import { Camera, ChevronLeft, ChevronRight, Film, Loader2, LockKeyhole, Plus, Undo2, X } from 'lucide-react';
 import {
   createForgeProgressPhoto, deleteForgeProgressPhoto, fetchForgeProgressPhotoImage,
   listForgeProgressPhotos, updateForgeProgressPhoto,
 } from '../api/api';
 import type { ForgeProgressPhoto, ForgeProgressPhotoView } from '../api/api';
 import ConfirmDialog from './ConfirmDialog';
+import { haptic } from './navigation';
+import ProgressCamera from './progress/ProgressCamera';
+import CompareSlider from './progress/CompareSlider';
+import PhotoViewer from './progress/PhotoViewer';
+import PhotoDetailsSheet from './progress/PhotoDetailsSheet';
+import Timelapse from './progress/Timelapse';
+import { DIM, EMBER, EMBER_BUTTON, FAINT, LINE, PANEL, STEEL, TEXT, VIEWS, berlinToday, longDate, shortDate, viewLabel } from './progress/darkroom';
 
-const SAND = '#e8c58a';
-const TEXT = '#f2ece0';
-const DIM = 'rgba(242,236,226,0.52)';
-const BORDER = 'rgba(232,197,138,0.11)';
-const VIEWS: Array<{ value: ForgeProgressPhotoView; label: string }> = [
-  { value: 'front', label: 'Vorne' }, { value: 'side', label: 'Seite' },
-  { value: 'back', label: 'Hinten' }, { value: 'other', label: 'Sonstiges' },
-];
+const LAST_VIEW_KEY = 'forge-progress-view';
+const DAY_MS = 86_400_000;
 
-const isoToday = () => new Date().toISOString().slice(0, 10);
-const photoLabel = (view: ForgeProgressPhotoView) => VIEWS.find((item) => item.value === view)?.label ?? view;
-
-async function compressImage(file: File): Promise<File> {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    throw new Error('Bitte wähle ein JPEG-, PNG- oder WebP-Bild. HEIC wird aus Datenschutz- und Kompatibilitätsgründen nicht verarbeitet.');
-  }
-  if (file.size > 10 * 1024 * 1024) throw new Error('Das Bild darf höchstens 10 MiB groß sein.');
-
-  const sourceUrl = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = sourceUrl;
-    await image.decode();
-    // Full-HD-scale upper bound; retain the original aspect ratio rather than cropping body shots.
-    const scale = Math.min(1, 1920 / Math.max(image.naturalWidth, image.naturalHeight));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Das Bild konnte nicht vorbereitet werden.');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
-    if (!blob) throw new Error('Das Bild konnte nicht komprimiert werden.');
-    return new File([blob], 'forge-progress.webp', { type: 'image/webp' });
-  } finally {
-    URL.revokeObjectURL(sourceUrl);
-  }
+const kg = (value: number) => value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const signedKg = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${kg(Math.abs(value))} kg`;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00`) - Date.parse(`${from}T12:00:00`)) / DAY_MS);
+const byNewest = (a: ForgeProgressPhoto, b: ForgeProgressPhoto) => b.taken_on.localeCompare(a.taken_on) || b.created_at.localeCompare(a.created_at);
+const storedView = (): ForgeProgressPhotoView => {
+  const value = localStorage.getItem(LAST_VIEW_KEY);
+  return VIEWS.some((item) => item.value === value) ? value as ForgeProgressPhotoView : 'front';
+};
+function agoLabel(iso: string) {
+  const days = daysBetween(iso, berlinToday());
+  if (days <= 0) return 'heute';
+  if (days === 1) return 'gestern';
+  if (days < 14) return `vor ${days} Tagen`;
+  if (days < 60) return `vor ${Math.round(days / 7)} Wochen`;
+  return `vor ${Math.round(days / 30)} Monaten`;
 }
 
+/**
+ * Progress, the darkroom: one tap opens the camera, the photo is saved the moment it is taken and
+ * develops in the list. Below: before and after of one view, and the history by day.
+ * Colours stay neutral so skin tones look true.
+ */
 export default function ForgeProgressPhotosPage() {
-  const goBack = useGoBack('/forge');
-  const inputRef = useRef<HTMLInputElement>(null);
   const [photos, setPhotos] = useState<ForgeProgressPhoto[]>([]);
   const [total, setTotal] = useState(0);
-  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const urlsRef = useRef(urls);
+  const requested = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [takenOn, setTakenOn] = useState(isoToday());
-  const [view, setView] = useState<ForgeProgressPhotoView>('front');
-  const [note, setNote] = useState('');
+  const [camera, setCamera] = useState<ForgeProgressPhotoView | null>(null);
+  const [uploading, setUploading] = useState<{ url: string; view: ForgeProgressPhotoView } | null>(null);
+  const [saved, setSaved] = useState<ForgeProgressPhoto | null>(null);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<number | null>(null);
   const [editing, setEditing] = useState<ForgeProgressPhoto | null>(null);
-  const [compareIds, setCompareIds] = useState<string[]>([]);
-  const [compareSplit, setCompareSplit] = useState(50);
-  const [photoToDelete, setPhotoToDelete] = useState<ForgeProgressPhoto | null>(null);
+  const [deleting, setDeleting] = useState<ForgeProgressPhoto | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [compareView, setCompareView] = useState<ForgeProgressPhotoView | null>(null);
+  const [pair, setPair] = useState<{ before: string; after: string } | null>(null);
+  const [timelapse, setTimelapse] = useState(false);
 
-  const comparison = useMemo(() => compareIds.map((id) => photos.find((photo) => photo.id === id)).filter((photo): photo is ForgeProgressPhoto => Boolean(photo)), [compareIds, photos]);
-
-  const loadPhotos = async () => {
-    setLoading(true); setError(null);
-    try {
-      const result = await listForgeProgressPhotos(100);
-      setPhotos(result.items); setTotal(result.total);
-    } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'Progress-Fotos konnten nicht geladen werden.');
-    } finally { setLoading(false); }
-  };
-
-  useEffect(() => { void loadPhotos(); }, []);
+  useEffect(() => { urlsRef.current = urls; }, [urls]);
+  useEffect(() => () => Object.values(urlsRef.current).forEach((url) => URL.revokeObjectURL(url)), []);
 
   useEffect(() => {
-    let current = true;
-    const urls: string[] = [];
-    // Load each image independently: one missing file must not block the others.
-    void Promise.all(photos.map(async (photo) => {
-      try {
-        const blob = await fetchForgeProgressPhotoImage(photo.id);
-        const url = URL.createObjectURL(blob);
-        urls.push(url);
-        return [photo.id, url] as const;
-      } catch {
-        return null;
-      }
-    })).then((results) => {
-      if (!current) return;
-      const loaded = results.filter((entry): entry is readonly [string, string] => entry !== null);
-      setImageUrls(Object.fromEntries(loaded));
-      const missing = results.length - loaded.length;
-      if (missing > 0) setError(missing === 1 ? 'Ein privates Bild konnte nicht geladen werden.' : `${missing} private Bilder konnten nicht geladen werden.`);
+    listForgeProgressPhotos(100)
+      .then((result) => { setPhotos([...result.items].sort(byNewest)); setTotal(result.total); })
+      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Progress-Fotos konnten nicht geladen werden.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  // Images are private and come through the API one by one; each is fetched once and kept.
+  useEffect(() => {
+    photos.filter((photo) => !requested.current.has(photo.id)).forEach((photo) => {
+      requested.current.add(photo.id);
+      fetchForgeProgressPhotoImage(photo.id)
+        .then((blob) => { const url = URL.createObjectURL(blob); setUrls((current) => ({ ...current, [photo.id]: url })); })
+        .catch(() => setError('Ein privates Bild konnte nicht geladen werden.'));
     });
-    return () => { current = false; urls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [photos]);
 
-  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+  const forget = (id: string) => {
+    const url = urlsRef.current[id];
+    if (url) URL.revokeObjectURL(url);
+    setUrls((current) => { const next = { ...current }; delete next[id]; return next; });
+  };
 
-  const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.target;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    setError(null); setNotice(null);
+  const latestOf = (view: ForgeProgressPhotoView) => photos.find((photo) => photo.view === view);
+  const ghost = (view: ForgeProgressPhotoView) => {
+    const photo = latestOf(view);
+    return photo && urls[photo.id] ? { url: urls[photo.id], date: photo.taken_on } : null;
+  };
+
+  const capture = async (file: File, view: ForgeProgressPhotoView) => {
+    setCamera(null);
+    setError(null);
+    setSaved(null);
+    localStorage.setItem(LAST_VIEW_KEY, view);
+    const localUrl = URL.createObjectURL(file);
+    setUploading({ url: localUrl, view });
     try {
-      const prepared = await compressImage(file);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setSelectedFile(prepared); setPreviewUrl(URL.createObjectURL(prepared));
+      const form = new FormData();
+      form.append('image', file);
+      form.append('taken_on', berlinToday());
+      form.append('view', view);
+      const created = await createForgeProgressPhoto(form);
+      // The local copy is the same picture: no need to download it again.
+      requested.current.add(created.id);
+      setUrls((current) => ({ ...current, [created.id]: localUrl }));
+      setPhotos((current) => [created, ...current].sort(byNewest));
+      setTotal((current) => current + 1);
+      setSaved(created);
+      setFresh(created.id);
+      setCompareView(view);
+      setPair(null);
+      haptic('success');
     } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'Das Bild konnte nicht vorbereitet werden.');
+      URL.revokeObjectURL(localUrl);
+      setError(caught instanceof Error ? caught.message : 'Foto konnte nicht gespeichert werden.');
+      haptic('warning');
+    } finally {
+      setUploading(null);
     }
   };
 
-  const uploadPhoto = async () => {
-    if (!selectedFile) { inputRef.current?.click(); return; }
-    setSaving(true); setError(null); setNotice(null);
-    try {
-      const form = new FormData();
-      form.append('image', selectedFile);
-      form.append('taken_on', takenOn);
-      form.append('view', view);
-      if (note.trim()) form.append('note', note.trim());
-      const created = await createForgeProgressPhoto(form);
-      setPhotos((current) => [created, ...current]); setTotal((current) => current + 1);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setSelectedFile(null); setPreviewUrl(null); setNote(''); setTakenOn(isoToday()); setView('front');
-      setNotice('Dein privater Snapshot wurde gespeichert.');
-    } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'Foto konnte nicht gespeichert werden.');
-    } finally { setSaving(false); }
-  };
-
-  const toggleComparison = (photoId: string) => {
-    setCompareIds((current) => {
-      if (current.includes(photoId)) return current.filter((id) => id !== photoId);
-      if (current.length === 2) return [current[1], photoId];
-      return [...current, photoId];
-    });
-  };
-
-  const beginEdit = (photo: ForgeProgressPhoto) => { setEditing(photo); setTakenOn(photo.taken_on); setView(photo.view); setNote(photo.note ?? ''); setError(null); setNotice(null); };
-  const cancelEdit = () => { setEditing(null); setTakenOn(isoToday()); setView('front'); setNote(''); };
-
-  const saveEdit = async () => {
-    if (!editing) return;
-    setSaving(true); setError(null);
-    try {
-      const updated = await updateForgeProgressPhoto(editing.id, { taken_on: takenOn, view, note: note.trim() || null });
-      setPhotos((current) => current.map((photo) => photo.id === updated.id ? updated : photo).sort((a, b) => b.taken_on.localeCompare(a.taken_on)));
-      cancelEdit(); setNotice('Snapshot-Details gespeichert.');
-    } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'Details konnten nicht gespeichert werden.');
-    } finally { setSaving(false); }
-  };
-
-  const removePhoto = async (photo: ForgeProgressPhoto) => {
-    setSaving(true); setError(null); setNotice(null);
+  const remove = async (photo: ForgeProgressPhoto) => {
+    setBusy(true); setError(null);
     try {
       await deleteForgeProgressPhoto(photo.id);
-      setPhotos((current) => current.filter((item) => item.id !== photo.id)); setTotal((current) => Math.max(0, current - 1));
-      setCompareIds((current) => current.filter((id) => id !== photo.id));
-      if (editing?.id === photo.id) cancelEdit();
-      setNotice('Snapshot gelöscht.');
+      const rest = photos.filter((item) => item.id !== photo.id);
+      setPhotos(rest);
+      setTotal((current) => Math.max(0, current - 1));
+      forget(photo.id);
+      if (saved?.id === photo.id) setSaved(null);
+      setPair(null);
+      if (viewer !== null) setViewer(rest.length ? Math.min(viewer, rest.length - 1) : null);
+      haptic('delete');
     } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'Snapshot konnte nicht gelöscht werden.');
-    } finally { setSaving(false); }
+      setError(caught instanceof Error ? caught.message : 'Foto konnte nicht gelöscht werden.');
+    } finally { setBusy(false); }
   };
 
-  return <div className="space-y-4 forge-anim">
-    <header className="flex items-start gap-3">
-      <button onClick={goBack} className="tap mt-1 p-1 cursor-pointer" aria-label="Zurück" style={{ color: SAND }}><ArrowLeft size={19} /></button>
-      <div><p className="text-[12px] uppercase tracking-[0.18em]" style={{ color: SAND }}>Forge journal</p><h1 className="text-[27px] font-semibold tracking-tight mt-1" style={{ color: TEXT }}>Progress</h1><p className="text-[13px] mt-1" style={{ color: DIM }}>Private Snapshots, nur für deinen Account.</p></div>
+  const saveDetails = async (photo: ForgeProgressPhoto, data: { taken_on: string; view: ForgeProgressPhotoView; note: string | null }) => {
+    const updated = await updateForgeProgressPhoto(photo.id, data);
+    const next = photos.map((item) => item.id === updated.id ? updated : item).sort(byNewest);
+    setPhotos(next);
+    if (saved?.id === updated.id) setSaved(updated);
+    if (viewer !== null) setViewer(next.findIndex((item) => item.id === updated.id));
+    setPair(null);
+    setEditing(null);
+  };
+
+  // Before and after: one view, oldest to newest.
+  const views = useMemo(() => VIEWS.filter((item) => photos.some((photo) => photo.view === item.value)), [photos]);
+  const activeView = compareView && views.some((item) => item.value === compareView) ? compareView : photos[0]?.view ?? null;
+  const series = useMemo(() => photos.filter((photo) => photo.view === activeView).reverse(), [photos, activeView]);
+  const before = series.find((photo) => photo.id === pair?.before) ?? series[0];
+  const after = series.find((photo) => photo.id === pair?.after) ?? series.at(-1);
+  const step = (side: 'before' | 'after', by: number) => {
+    if (!before || !after) return;
+    const current = series.indexOf(side === 'before' ? before : after);
+    const target = series[Math.min(series.length - 1, Math.max(0, current + by))];
+    setPair({ before: side === 'before' ? target.id : before.id, after: side === 'after' ? target.id : after.id });
+  };
+
+  // The history by day, grouped by month.
+  const months = useMemo(() => {
+    const days = new Map<string, ForgeProgressPhoto[]>();
+    photos.forEach((photo) => days.set(photo.taken_on, [...(days.get(photo.taken_on) ?? []), photo]));
+    const grouped = new Map<string, Array<{ date: string; items: ForgeProgressPhoto[] }>>();
+    [...days].forEach(([date, items]) => {
+      const month = date.slice(0, 7);
+      grouped.set(month, [...(grouped.get(month) ?? []), { date, items: items.sort((a, b) => VIEWS.findIndex((v) => v.value === a.view) - VIEWS.findIndex((v) => v.value === b.view)) }]);
+    });
+    return [...grouped];
+  }, [photos]);
+  const firstWeight = [...photos].reverse().find((photo) => photo.context.weight_kg != null)?.context.weight_kg ?? null;
+
+  const today = berlinToday();
+  const takenToday = new Set(photos.filter((photo) => photo.taken_on === today).map((photo) => photo.view));
+  const nextView = saved ? VIEWS.find((item) => item.value !== 'other' && !takenToday.has(item.value)) : undefined;
+  const last = photos[0];
+  const oldest = photos.at(-1);
+
+  if (loading) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: STEEL }} /></div>;
+
+  return <div className="space-y-6 forge-anim pb-4">
+    <header>
+      <h1 className="forge-display text-[34px]" style={{ color: TEXT }}>Progress</h1>
+      <p className="mt-0.5 text-[13px]" style={{ color: DIM }}>
+        {total ? `${total} ${total === 1 ? 'Foto' : 'Fotos'} · seit ${new Date(`${oldest?.taken_on}T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}` : 'Dein Körper, Woche für Woche.'}
+      </p>
     </header>
 
-    <div className="card-forge p-4 flex gap-3" style={{ borderColor: `${SAND}28` }}><LockKeyhole size={17} className="shrink-0 mt-0.5" style={{ color: SAND }} /><p className="text-[11px] leading-relaxed" style={{ color: DIM }}>Bilder werden privat gespeichert, nie veröffentlicht und weder an Gemini noch an eine KI-Auswertung gesendet.</p></div>
-
-    {(error || notice) && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ background: error ? 'rgba(248,113,113,0.1)' : 'rgba(232,197,138,0.1)', color: error ? '#fca5a5' : SAND }}>{error || notice}</div>}
-
-    <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={(event) => void chooseFile(event)} />
-    <section className="card-forge p-4 space-y-3">
-      <div className="flex items-center justify-between gap-3"><div><h2 className="text-[16px] font-semibold" style={{ color: TEXT }}>{editing ? 'Snapshot bearbeiten' : 'Neuer Snapshot'}</h2><p className="text-[11px] mt-0.5" style={{ color: DIM }}>{editing ? 'Ändere Datum, Ansicht oder Notiz.' : 'Kamera oder Galerie · JPEG, PNG, WebP · max. 10 MiB'}</p></div>{editing && <button onClick={cancelEdit} className="tap p-1 cursor-pointer" aria-label="Bearbeiten schließen" style={{ color: DIM }}><X size={17} /></button>}</div>
-      {!editing && <><button onClick={() => inputRef.current?.click()} className="tap relative w-full min-h-36 overflow-hidden rounded-2xl border border-dashed cursor-pointer" style={{ borderColor: previewUrl ? `${SAND}66` : BORDER, background: 'rgba(255,247,235,0.025)' }}>{previewUrl ? <img src={previewUrl} alt="Vorschau des neuen Snapshots" className="h-44 w-full object-cover" /> : <span className="flex flex-col items-center gap-2 py-9" style={{ color: SAND }}><Camera size={23} /><span className="text-[12px] font-medium">Foto aufnehmen oder auswählen</span></span>}</button>{selectedFile && <p className="text-[10px] truncate" style={{ color: DIM }}>{selectedFile.size < 1024 * 1024 ? `${Math.round(selectedFile.size / 1024)} KB` : `${(selectedFile.size / 1024 / 1024).toFixed(1)} MB`} · wird privat als WebP gespeichert</p>}</>}
-      <SnapshotFields takenOn={takenOn} view={view} note={note} onTakenOn={setTakenOn} onView={setView} onNote={setNote} />
-      <div className="flex gap-2">{editing ? <button onClick={() => void saveEdit()} disabled={saving} className="btn-forge flex-1">{saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}Details speichern</button> : <button onClick={() => void uploadPhoto()} disabled={saving || !selectedFile} className="btn-forge flex-1">{saving ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}Snapshot speichern</button>}{!editing && selectedFile && <button onClick={() => { if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(null); setSelectedFile(null); }} className="tap px-3 cursor-pointer" style={{ color: DIM }} aria-label="Auswahl entfernen"><X size={18} /></button>}</div>
+    {/* One tap to the camera. */}
+    <section className="space-y-2">
+      <button type="button" onClick={() => { haptic('tap'); setCamera(storedView()); }} disabled={Boolean(uploading)}
+        className="tap flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl text-[16px] font-semibold disabled:opacity-60" style={{ ...EMBER_BUTTON, boxShadow: '0 10px 28px rgba(255,122,26,0.22)' }}>
+        <Camera size={20} />Foto machen
+      </button>
+      <p className="flex items-center justify-center gap-1.5 text-[11.5px]" style={{ color: FAINT }}>
+        <LockKeyhole size={11} />{last ? `Zuletzt ${agoLabel(last.taken_on)} · ` : ''}privat, nie an eine KI gesendet
+      </p>
     </section>
 
-    {comparison.length === 2 && <Comparison photos={comparison} urls={imageUrls} split={compareSplit} onSplit={setCompareSplit} onClose={() => setCompareIds([])} />}
+    {error && <div className="flex items-start gap-3 rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>
+      <span className="flex-1">{error}</span><button type="button" onClick={() => setError(null)} aria-label="Hinweis schließen" className="tap"><X size={15} /></button>
+    </div>}
 
-    <section className="space-y-3"><div className="flex items-end justify-between"><div><h2 className="text-[18px] font-semibold" style={{ color: TEXT }}>Dein Verlauf</h2><p className="text-[11px] mt-1" style={{ color: DIM }}>{total} {total === 1 ? 'Snapshot' : 'Snapshots'} · wähle zwei zum Vergleichen</p></div>{compareIds.length > 0 && <button onClick={() => setCompareIds([])} className="tap text-[11px] cursor-pointer" style={{ color: SAND }}>Auswahl löschen</button>}</div>
-      {loading ? <div className="py-10 flex justify-center"><Loader2 className="animate-spin" style={{ color: SAND }} /></div> : photos.length ? <div className="grid grid-cols-2 gap-3">{photos.map((photo) => <PhotoCard key={photo.id} photo={photo} imageUrl={imageUrls[photo.id]} selected={compareIds.includes(photo.id)} saving={saving} onCompare={() => toggleComparison(photo.id)} onEdit={() => beginEdit(photo)} onDelete={() => setPhotoToDelete(photo)} />)}</div> : <div className="card-forge p-7 text-center"><ImagePlus size={23} className="mx-auto" style={{ color: SAND }} /><h2 className="text-[15px] font-semibold mt-3" style={{ color: TEXT }}>Dein erster Fortschritts-Snapshot</h2><p className="text-[12px] leading-relaxed mt-1.5" style={{ color: DIM }}>Mach ein Foto unter ähnlichem Licht und aus derselben Perspektive. Forge ergänzt es mit Datum, Gewicht und deinen Workouts, wenn diese Daten vorhanden sind.</p></div>}</section>
-    <ConfirmDialog open={photoToDelete !== null} busy={saving} destructive title="Snapshot löschen?" description={photoToDelete ? `Der Snapshot vom ${formatDate(photoToDelete.taken_on)} und das zugehörige Bild werden dauerhaft gelöscht und können nicht wiederhergestellt werden.` : ''} confirmLabel="Snapshot löschen" onCancel={() => setPhotoToDelete(null)} onConfirm={() => { const photo = photoToDelete; setPhotoToDelete(null); if (photo) void removePhoto(photo); }} />
+    {/* The photo that was just taken: saving, then developing, with undo. */}
+    {(uploading || saved) && <SavedCard url={uploading?.url ?? (saved ? urls[saved.id] : undefined)} view={uploading?.view ?? saved!.view} saving={Boolean(uploading)}
+      nextView={uploading ? undefined : nextView?.value}
+      onChange={() => saved && setEditing(saved)} onUndo={() => saved && void remove(saved)} busy={busy}
+      onNext={(view) => setCamera(view)} onDismiss={() => setSaved(null)} />}
+
+    {!photos.length && !uploading && <EmptyState />}
+
+    {/* Before and after. */}
+    {activeView && series.length > 0 && <section className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="forge-display text-[24px]" style={{ color: TEXT }}>Vergleich</h2>
+        {series.length >= 3 && <button type="button" onClick={() => setTimelapse(true)} className="tap flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold" style={{ color: STEEL, border: `1px solid ${LINE}` }}><Film size={14} />Zeitraffer</button>}
+      </div>
+      {views.length > 1 && <div className="grid gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Ansicht vergleichen" style={{ gridTemplateColumns: `repeat(${views.length}, minmax(0, 1fr))`, background: 'rgba(255,255,255,0.05)' }}>
+        {views.map((item) => <button key={item.value} type="button" role="radio" aria-checked={activeView === item.value} onClick={() => { setCompareView(item.value); setPair(null); }}
+          className="tap h-9 rounded-xl text-[12.5px] font-semibold" style={activeView === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.label}</button>)}
+      </div>}
+
+      {before && after && before.id !== after.id
+        ? <>
+          <CompareSlider key={`${before.id}-${after.id}`} before={{ url: urls[before.id], date: before.taken_on }} after={{ url: urls[after.id], date: after.taken_on }} aspect={after.width / after.height || 0.75} />
+          <CompareFacts before={before} after={after} />
+          <div className="overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
+            <PickRow label="Vorher" photo={before} canBack={series.indexOf(before) > 0} canForward={series.indexOf(before) < series.indexOf(after) - 1} onStep={(by) => step('before', by)} />
+            <PickRow label="Nachher" photo={after} canBack={series.indexOf(after) > series.indexOf(before) + 1} canForward={series.indexOf(after) < series.length - 1} onStep={(by) => step('after', by)} divider />
+          </div>
+        </>
+        : <div className="rounded-2xl p-4 text-center" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
+          {after && urls[after.id] && <img src={urls[after.id]} alt={`Progress-Foto ${viewLabel(after.view)}`} className="mx-auto max-h-72 rounded-xl object-contain" />}
+          <p className="mt-3 text-[12.5px] leading-relaxed" style={{ color: DIM }}>Ab dem zweiten Foto dieser Ansicht siehst du hier vorher und nachher übereinander.</p>
+        </div>}
+    </section>}
+
+    {/* The history by day. */}
+    {months.length > 0 && <section className="space-y-4">
+      <h2 className="forge-display text-[24px]" style={{ color: TEXT }}>Verlauf</h2>
+      {months.map(([month, days]) => <div key={month} className="space-y-2">
+        <h3 className="px-1 text-[12px] font-semibold" style={{ color: STEEL }}>{new Date(`${month}-15T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>
+        <div className="overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
+          {days.map((day, row) => {
+            const weight = day.items.find((photo) => photo.context.weight_kg != null)?.context.weight_kg ?? null;
+            const change = weight != null && firstWeight != null && day.date !== oldest?.taken_on ? weight - firstWeight : null;
+            return <div key={day.date} className="flex items-center gap-3 px-3 py-3" style={{ borderTop: row ? `1px solid ${LINE}` : 'none' }}>
+              <div className="w-11 shrink-0 text-center">
+                <p className="forge-number text-[20px] leading-none" style={{ color: TEXT }}>{Number(day.date.slice(8))}</p>
+                <p className="mt-1 text-[11px]" style={{ color: DIM }}>{new Date(`${day.date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short' })}</p>
+              </div>
+              <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+                {day.items.map((photo) => <button key={photo.id} type="button" onClick={() => setViewer(photos.indexOf(photo))} aria-label={`${viewLabel(photo.view)}, ${longDate(photo.taken_on)} ansehen`}
+                  className="tap relative h-24 shrink-0 overflow-hidden rounded-xl" style={{ aspectRatio: `${photo.width / photo.height || 0.75}`, background: 'rgba(255,255,255,0.04)' }}>
+                  {urls[photo.id]
+                    ? <img src={urls[photo.id]} alt="" className={`h-full w-full object-contain ${fresh === photo.id ? 'photo-develop' : ''}`} />
+                    : <Loader2 size={15} className="absolute inset-0 m-auto animate-spin" style={{ color: FAINT }} />}
+                  {fresh === photo.id && <span aria-hidden="true" className="photo-safelight pointer-events-none absolute inset-0" />}
+                  <span className="absolute inset-x-0 bottom-0 px-1.5 pb-1 pt-3 text-left text-[10px] font-medium" style={{ color: '#fff', background: 'linear-gradient(transparent, rgba(0,0,0,0.65))' }}>{viewLabel(photo.view)}</span>
+                </button>)}
+              </div>
+              {weight != null && <div className="shrink-0 text-right">
+                <p className="forge-number text-[14px]" style={{ color: TEXT }}>{kg(weight)} kg</p>
+                {change != null && <p className="forge-number mt-0.5 text-[11.5px]" style={{ color: DIM }}>{signedKg(change)}</p>}
+              </div>}
+            </div>;
+          })}
+        </div>
+      </div>)}
+      {total > photos.length && <p className="text-center text-[11.5px]" style={{ color: FAINT }}>Die neuesten {photos.length} von {total} Fotos.</p>}
+    </section>}
+
+    {camera && <ProgressCamera initialView={camera} ghost={ghost} busy={Boolean(uploading)} onCapture={(file, view) => void capture(file, view)} onClose={() => setCamera(null)} />}
+    {viewer !== null && <PhotoViewer photos={photos} urls={urls} index={viewer} onIndex={setViewer} onEdit={setEditing} onDelete={setDeleting} onClose={() => setViewer(null)} />}
+    {editing && <PhotoDetailsSheet photo={editing} onSave={(data) => saveDetails(editing, data)} onClose={() => setEditing(null)} />}
+    {timelapse && <Timelapse photos={series} urls={urls} onClose={() => setTimelapse(false)} />}
+    <ConfirmDialog open={deleting !== null} busy={busy} destructive title="Foto löschen?"
+      description={deleting ? `Das Foto vom ${longDate(deleting.taken_on)} wird dauerhaft gelöscht.` : ''} confirmLabel="Löschen"
+      onCancel={() => setDeleting(null)} onConfirm={() => { const photo = deleting; setDeleting(null); if (photo) void remove(photo); }} />
   </div>;
 }
 
-function SnapshotFields({ takenOn, view, note, onTakenOn, onView, onNote }: { takenOn: string; view: ForgeProgressPhotoView; note: string; onTakenOn: (value: string) => void; onView: (value: ForgeProgressPhotoView) => void; onNote: (value: string) => void }) {
-  return <><div className="grid grid-cols-2 gap-2"><label className="text-[11px]" style={{ color: DIM }}>Datum<input type="date" max={isoToday()} value={takenOn} onChange={(event) => onTakenOn(event.target.value)} className="input-forge mt-1 !px-3 !py-2.5 text-[12px]" /></label><label className="text-[11px]" style={{ color: DIM }}>Ansicht<select value={view} onChange={(event) => onView(event.target.value as ForgeProgressPhotoView)} className="input-forge mt-1 !px-3 !py-2.5 text-[12px]">{VIEWS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div><textarea value={note} maxLength={500} onChange={(event) => onNote(event.target.value)} rows={2} placeholder="Optional: z. B. morgens, gleiches Licht, nach Push-Tag" className="input-forge resize-none text-[12px]" /></>;
+/** The photo just taken. It develops in the tray while the upload finishes; undo removes it again. */
+function SavedCard({ url, view, saving, nextView, busy, onChange, onUndo, onNext, onDismiss }: {
+  url?: string; view: ForgeProgressPhotoView; saving: boolean; nextView?: ForgeProgressPhotoView; busy: boolean;
+  onChange: () => void; onUndo: () => void; onNext: (view: ForgeProgressPhotoView) => void; onDismiss: () => void;
+}) {
+  return <section className="photo-fade-in overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }} aria-live="polite">
+    <div className="flex gap-3 p-3">
+      <div className="relative h-28 w-[84px] shrink-0 overflow-hidden rounded-xl bg-black">
+        {url && <img src={url} alt="" className="photo-develop h-full w-full object-contain" />}
+        <span aria-hidden="true" className="photo-safelight pointer-events-none absolute inset-0" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-start gap-2">
+          <p className="flex-1 text-[15px] font-semibold" style={{ color: TEXT }}>{saving ? 'Wird entwickelt …' : 'Gespeichert'}</p>
+          {!saving && <button type="button" onClick={onDismiss} aria-label="Schließen" className="tap -m-1 p-1" style={{ color: FAINT }}><X size={16} /></button>}
+        </div>
+        <p className="mt-0.5 text-[12.5px]" style={{ color: DIM }}>{viewLabel(view)} · heute</p>
+        {!saving && <div className="mt-auto flex gap-2 pt-2">
+          <button type="button" onClick={onChange} className="tap h-9 rounded-xl px-3 text-[12.5px] font-semibold" style={{ color: TEXT, background: 'rgba(255,255,255,0.07)' }}>Ändern</button>
+          <button type="button" onClick={onUndo} disabled={busy} className="tap flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold disabled:opacity-50" style={{ color: DIM, background: 'rgba(255,255,255,0.04)' }}><Undo2 size={13} />Rückgängig</button>
+        </div>}
+        {saving && <Loader2 size={16} className="mt-auto animate-spin" style={{ color: FAINT }} />}
+      </div>
+    </div>
+    {nextView && <button type="button" onClick={() => onNext(nextView)} className="tap flex w-full items-center gap-2 px-4 py-3 text-left text-[13px] font-medium" style={{ color: EMBER, borderTop: `1px solid ${LINE}` }}>
+      <Plus size={15} />{viewLabel(nextView)} auch noch?
+    </button>}
+  </section>;
 }
 
-function PhotoCard({ photo, imageUrl, selected, saving, onCompare, onEdit, onDelete }: { photo: ForgeProgressPhoto; imageUrl?: string; selected: boolean; saving: boolean; onCompare: () => void; onEdit: () => void; onDelete: () => void }) {
-  const context = [photo.context.weight_kg != null ? `${photo.context.weight_kg.toFixed(1)} kg` : null, photo.context.workout_names.length ? photo.context.workout_names.join(' · ') : null].filter(Boolean).join(' · ');
-  return <article className="card-forge overflow-hidden"><button onClick={onCompare} className="tap relative block aspect-[3/4] w-full overflow-hidden cursor-pointer" aria-pressed={selected} aria-label={`${formatDate(photo.taken_on)} zum Vergleich auswählen`} style={{ background: 'rgba(255,247,235,0.04)' }}>{imageUrl ? <img src={imageUrl} alt={`Progress Snapshot ${formatDate(photo.taken_on)}`} className="h-full w-full object-cover" /> : <Loader2 size={19} className="absolute inset-0 m-auto animate-spin" style={{ color: SAND }} />}{selected && <span className="absolute left-2 top-2 rounded-full px-2 py-1 text-[9px] font-semibold" style={{ background: SAND, color: '#16130f' }}>Vergleich ✓</span>}</button><div className="p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="text-[12px] font-semibold" style={{ color: TEXT }}>{formatDate(photo.taken_on)}</p><p className="text-[10px] mt-0.5" style={{ color: SAND }}>{photoLabel(photo.view)}</p></div><div className="flex shrink-0 gap-1"><button onClick={onEdit} disabled={saving} className="tap p-1 cursor-pointer disabled:opacity-50" aria-label="Snapshot bearbeiten" style={{ color: SAND }}><Pencil size={14} /></button><button onClick={onDelete} disabled={saving} className="tap p-1 cursor-pointer disabled:opacity-50" aria-label="Snapshot löschen" style={{ color: DIM }}><Trash2 size={14} /></button></div></div>{context && <p className="text-[10px] leading-relaxed mt-2 line-clamp-2" style={{ color: DIM }}>{context}</p>}{photo.note && <p className="text-[10px] leading-relaxed mt-1 line-clamp-2" style={{ color: 'rgba(242,236,226,0.7)' }}>{photo.note}</p>}</div></article>;
+function CompareFacts({ before, after }: { before: ForgeProgressPhoto; after: ForgeProgressPhoto }) {
+  const days = daysBetween(before.taken_on, after.taken_on);
+  const delta = before.context.weight_kg != null && after.context.weight_kg != null ? after.context.weight_kg - before.context.weight_kg : null;
+  const span = days >= 60 ? `${Math.round(days / 30)} Monate` : days >= 14 ? `${Math.round(days / 7)} Wochen` : `${days} ${days === 1 ? 'Tag' : 'Tage'}`;
+  return <div className="flex items-baseline justify-center gap-5">
+    <p className="text-center"><span className="forge-number block text-[20px]" style={{ color: TEXT }}>{span}</span><span className="text-[11.5px]" style={{ color: DIM }}>dazwischen</span></p>
+    {delta != null && <p className="text-center"><span className="forge-number block text-[20px]" style={{ color: TEXT }}>{signedKg(delta)}</span><span className="text-[11.5px]" style={{ color: DIM }}>Gewicht</span></p>}
+  </div>;
 }
 
-function Comparison({ photos, urls, split, onSplit, onClose }: { photos: ForgeProgressPhoto[]; urls: Record<string, string>; split: number; onSplit: (value: number) => void; onClose: () => void }) {
-  const [before, after] = photos;
-  return <section className="card-forge overflow-hidden" style={{ borderColor: `${SAND}36` }}><div className="flex items-center justify-between p-4"><div><p className="text-[10px] uppercase tracking-widest" style={{ color: SAND }}>Vergleich</p><h2 className="text-[16px] font-semibold mt-1" style={{ color: TEXT }}>{formatDate(before.taken_on)} ↔ {formatDate(after.taken_on)}</h2></div><button onClick={onClose} className="tap p-1 cursor-pointer" aria-label="Vergleich schließen" style={{ color: DIM }}><X size={17} /></button></div><div className="relative aspect-[3/4] overflow-hidden bg-black">{urls[before.id] && <img src={urls[before.id]} alt={`Vorher: ${formatDate(before.taken_on)}`} className="absolute inset-0 h-full w-full object-cover" />}{urls[after.id] && <div className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${split}%` }}><img src={urls[after.id]} alt={`Nachher: ${formatDate(after.taken_on)}`} className="h-full max-w-none object-cover" style={{ width: `${10000 / split}%` }} /></div>}<span className="absolute bottom-3 left-3 rounded-full px-2 py-1 text-[9px]" style={{ background: 'rgba(22,19,15,0.78)', color: TEXT }}>{formatDate(before.taken_on)}</span><span className="absolute bottom-3 right-3 rounded-full px-2 py-1 text-[9px]" style={{ background: 'rgba(22,19,15,0.78)', color: TEXT }}>{formatDate(after.taken_on)}</span></div><div className="p-4 flex items-center gap-3"><ChevronLeft size={16} style={{ color: SAND }} /><input type="range" min="1" max="99" value={split} onChange={(event) => onSplit(Number(event.target.value))} className="flex-1 accent-[#e8c58a]" aria-label="Vergleich verschieben" /><SlidersHorizontal size={16} style={{ color: SAND }} /></div></section>;
+function PickRow({ label, photo, canBack, canForward, onStep, divider = false }: {
+  label: string; photo: ForgeProgressPhoto; canBack: boolean; canForward: boolean; onStep: (by: number) => void; divider?: boolean;
+}) {
+  return <div className="flex items-center gap-2 px-2 py-1.5" style={{ borderTop: divider ? `1px solid ${LINE}` : 'none' }}>
+    <button type="button" onClick={() => onStep(-1)} disabled={!canBack} aria-label={`${label}: älteres Foto`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: TEXT }}><ChevronLeft size={18} /></button>
+    <div className="min-w-0 flex-1 text-center">
+      <p className="text-[11px]" style={{ color: DIM }}>{label}</p>
+      <p className="text-[13.5px] font-semibold" style={{ color: TEXT }}>{shortDate(photo.taken_on)}{photo.context.weight_kg != null && <span className="forge-number font-normal" style={{ color: DIM }}> · {kg(photo.context.weight_kg)} kg</span>}</p>
+    </div>
+    <button type="button" onClick={() => onStep(1)} disabled={!canForward} aria-label={`${label}: neueres Foto`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: TEXT }}><ChevronRight size={18} /></button>
+  </div>;
 }
 
-function formatDate(value: string) { return new Date(`${value}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' }); }
+function EmptyState() {
+  return <section className="rounded-2xl p-5" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
+    <h2 className="text-[16px] font-semibold" style={{ color: TEXT }}>Dein erstes Foto</h2>
+    <ul className="mt-3 space-y-2 text-[13px] leading-relaxed" style={{ color: DIM }}>
+      <li>Gleicher Spiegel, gleiches Licht, am besten morgens.</li>
+      <li>Ab dem zweiten Foto liegt das letzte als Geist über der Kamera, damit du genauso stehst.</li>
+      <li>Gewicht und Trainings des Tages hängt Forge automatisch an.</li>
+    </ul>
+  </section>;
+}

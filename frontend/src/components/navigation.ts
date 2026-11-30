@@ -29,10 +29,14 @@ export function useGoBack(fallback: string) {
 let pendingBack = false;
 const waiting: (() => void)[] = [];
 const liveOverlays = new Set<string>();
+// The popstate of such a code-triggered back: open overlays must not read it as the user's back,
+// the waiting sheet has already pushed its entry by the time their listeners run.
+let consumedPop: Event | null = null;
 if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', () => {
+  window.addEventListener('popstate', (event) => {
     if (pendingBack) {
       pendingBack = false;
+      consumedPop = event;
       waiting.splice(0).forEach((push) => push());
       return;
     }
@@ -61,8 +65,8 @@ export function useBackDismiss(onClose: () => void) {
       pushed = true;
     };
     liveOverlays.add(key);
-    const onPop = () => {
-      if (!pushed || closedByBack) return;
+    const onPop = (event: PopStateEvent) => {
+      if (!pushed || closedByBack || event === consumedPop) return;
       // Still on (or back on) this overlay's entry: a nested overlay above it was closed.
       if ((window.history.state as { forgeOverlay?: string } | null)?.forgeOverlay === key) return;
       closedByBack = true;

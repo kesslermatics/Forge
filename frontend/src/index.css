@@ -539,3 +539,17 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
   .bar-anim { width: var(--bar-w); }
   .ring-anim { stroke-dashoffset: var(--ring-end); }
 }
+
+/* Progress "Dunkelkammer": a new photo develops like a print in the tray, from a pale, soft
+   ghost to the finished image; a dim red safelight glow fades with it. */
+@keyframes photo-develop {
+  0% { filter: brightness(2.2) contrast(0.35) saturate(0) blur(6px); opacity: 0.4; }
+  45% { filter: brightness(1.35) contrast(0.7) saturate(0.3) blur(1.5px); opacity: 1; }
+  100% { filter: none; opacity: 1; }
+}
+@keyframes photo-safelight { 0% { opacity: 0.55; } 100% { opacity: 0; } }
+.photo-develop { animation: photo-develop 2.4s cubic-bezier(0.3, 0.6, 0.3, 1) both; }
+.photo-safelight { animation: photo-safelight 2.4s ease-out both; background: radial-gradient(circle at 50% 40%, rgba(200,40,30,0.35), transparent 70%); }
+@keyframes photo-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.photo-fade-in { animation: photo-fade-in 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .photo-develop, .photo-safelight, .photo-fade-in { animation: none; } .photo-safelight { opacity: 0; } }

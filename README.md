@@ -55,6 +55,10 @@ The plan area uses the calm side of the training fire: ember accents, names in t
 
 The live session uses the same forge look without getting in the way of logging: while the session is prepared the forge heats up (temperature and glowing bar follow the real server steps), a full-screen intro with the coach's plan opens the workout and hands over with the first exercise card struck onto the anvil, the progress bar and the current exercise glow hotter as sets are done, every finished exercise throws sparks off the check button (stronger with each exercise, the last one makes the screen edges glow), and a new record is stamped onto the top of the screen. Everything is drawn without taking input, ends within about two seconds and is skipped with reduced motion. After "Training beenden" a short story plays: the moved load, new records, each exercise against last time, this week's sets per muscle and one line from the coach (`GET /api/forge/sessions/{id}/story`; numbers computed per request, texts cached until the session is edited). `/preview/session` shows all of it with an invented workout.
 
+### Progress photos ("Dunkelkammer")
+
+The progress page stays neutral so skin tones look true: cool steel for structure, ember only on the camera button. "Foto machen" opens an in-app camera (rear camera first, for mirror photos) with the last photo of the chosen view laid over the live image as a ghost, a 3/10-second self-timer, camera flip and gallery import; when the browser camera is unavailable it falls back to the phone's own camera. The photo is saved the moment it is taken (today, chosen view) and develops in place, with undo, a details sheet for date/view/note and an offer for the next view. Below: before and after of one view with a drag seam on the image, a flipbook of the view, and the history by day with the weight of each day. Photos are never cropped; images are encoded in the browser (WebP, or JPEG where WebP encoding is missing) and normalized again on the server.
+
 ## Architecture
 
 ```text
