@@ -49,7 +49,7 @@ export default function ForgeAlternativeStartSheet({ plans, suggestedPlanId, sta
     if (text.length < 3 || locked) return;
     setBusy('ai'); setError(null);
     try { onSessionCreated(await startForgeAiSession(text)); }
-    catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Die KI konnte gerade keine Session zusammenstellen.'); }
+    catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Die Session konnte gerade nicht zusammengestellt werden.'); }
     finally { setBusy(null); }
   };
 

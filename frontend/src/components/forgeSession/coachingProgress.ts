@@ -13,7 +13,7 @@ export const COACHING_STEPS: Array<{ id: ForgeCoachingStepId; label: string }> =
   { id: 'profiles', label: 'Session & Geräte laden' },
   { id: 'nutrition', label: 'Ernährung der letzten Tage' },
   { id: 'history', label: 'Trainingsverlauf auswerten' },
-  { id: 'ai', label: 'KI plant deine Sätze' },
+  { id: 'ai', label: 'Deine Sätze werden geschmiedet' },
   { id: 'save', label: 'Ziele speichern' },
 ];
 

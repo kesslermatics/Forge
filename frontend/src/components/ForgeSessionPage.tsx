@@ -296,14 +296,14 @@ export default function ForgeSessionPage() {
       commitSession(prepared);
     } catch (caught: unknown) {
       if (receivedEvents) {
-        setStartCoachingError(errorMessage(caught, 'Das KI-Coaching konnte nicht erstellt werden.'));
+        setStartCoachingError(errorMessage(caught, 'Deine Sätze konnten gerade nicht vorbereitet werden.'));
       } else {
         // Streaming unavailable (e.g. a proxy): fall back to the plain request without live steps.
         setCoachingProgress(null);
         try {
           commitSession(await generateForgeSessionStartCoaching(id, false));
         } catch (fallbackError: unknown) {
-          setStartCoachingError(errorMessage(fallbackError, 'Das KI-Coaching konnte nicht erstellt werden.'));
+          setStartCoachingError(errorMessage(fallbackError, 'Deine Sätze konnten gerade nicht vorbereitet werden.'));
         }
       }
     } finally {

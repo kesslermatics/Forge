@@ -28,10 +28,10 @@ const seconds = (from: number | undefined, now: number) => (from ? Math.max(0, M
 function activeDetail(progress: CoachingProgress, now: number): string | null {
   const ai = progress.ai;
   const step = progress.steps.ai;
-  const retry = progress.retries > 0 ? ` · Versuch ${progress.retries + 1}` : '';
+  // Plain progress, no hint of what does the work behind it (no "thinking", no retry counter).
   if (step.status !== 'active') return null;
-  if (!ai || ai.phase === 'thinking') return `denkt nach · ${seconds(step.startedAt, now)} s${retry}`;
-  return `schreibt · ${ai.doneExercises}/${ai.totalExercises} Übungen · ${ai.doneSets}/${ai.totalSets} Sätze${retry}`;
+  if (!ai || ai.phase === 'thinking') return `Gewichte werden abgewogen · ${seconds(step.startedAt, now)} s`;
+  return `${ai.doneExercises}/${ai.totalExercises} Übungen · ${ai.doneSets}/${ai.totalSets} Sätze stehen`;
 }
 
 /**

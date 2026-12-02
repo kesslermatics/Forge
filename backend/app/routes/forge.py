@@ -80,6 +80,7 @@ from app.services.ai_service import (
     ForgeCoachingGenerationError,
     _build_deterministic_set_targets,
     _compute_exercise_progression,
+    forge_warmup_reps,
     generate_forge_exercise_draft,
     generate_forge_plan_draft,
     generate_forge_plan_edit,
@@ -1495,6 +1496,9 @@ def _session_coaching_context(
             "set_index": set_data.position + 1,
             "requires_weight": exercise.equipment != "none",
         }
+        if set_data.set_type == "warmup":
+            earlier_warmups = sum(1 for other in exercise.sets if other.set_type == "warmup" and other.position < set_data.position)
+            item["warmup_reps"] = forge_warmup_reps(earlier_warmups)
         # Pre-filled values are history-derived anchors ("same load, +1 rep"). The model only
         # sees routine template values when no comparable history exists.
         if not evidence_by_id[str(exercise.id)]["recent_exposures"]:
@@ -3137,13 +3141,9 @@ def get_plan_overview(current_user: User = Depends(get_current_user), db: Sessio
 
 
 @router.get("/home")
-def get_forge_home(
-    plan_id: UUID | None = None,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """Training facts for the home screen; ``plan_id`` is today's routine (what to beat, records within reach)."""
-    return forge_home.home(db, current_user, plan_id)
+def get_forge_home(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Training facts for the home screen: what was done today and the recovery of the muscles."""
+    return forge_home.home(db, current_user)
 
 
 @router.get("/sessions/{session_id}/story")

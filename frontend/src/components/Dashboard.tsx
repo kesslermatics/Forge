@@ -61,7 +61,7 @@ export default function Dashboard() {
     const refreshForgeDashboard = useCallback(() => {
         getForgeToday().then((today) => {
             setForgeToday(today);
-            getForgeHome(today.routine?.id ?? null).then(setForgeHome).catch(() => { });
+            getForgeHome().then(setForgeHome).catch(() => { });
         }).catch(() => { });
         getActiveForgeSession().then(setActiveForgeSession).catch(() => { });
     }, []);

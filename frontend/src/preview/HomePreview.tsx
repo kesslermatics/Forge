@@ -31,15 +31,6 @@ const consistency = (trainedToday: boolean): ConsistencyData => ({
   nutrition_streak_days: 8, training_streak_weeks: 6, training_sessions_this_week: 2, training_weekly_goal: 4,
 });
 
-const PLAN: ForgeHome['plan'] = {
-  plan_id: 'plan-push',
-  last: { date: day(-7), volume_kg: 8015, minutes: 68 },
-  in_reach: [
-    { exercise: 'Bankdrücken', record: { weight_kg: 82.5, reps: 6, e1rm_kg: 99, date: day(-21) }, last: { weight_kg: 80, reps: 7, e1rm_kg: 98.7, date: day(-7) }, beat: { weight_kg: 80, reps: 8 }, closeness: 0.997 },
-    { exercise: 'Schulterdrücken an der Maschine', record: { weight_kg: 50, reps: 10, e1rm_kg: 66.7, date: day(-7) }, last: { weight_kg: 50, reps: 10, e1rm_kg: 66.7, date: day(-7) }, beat: { weight_kg: 50, reps: 11 }, closeness: 1 },
-  ],
-};
-
 const RECOVERY: ForgeHome['recovery'] = [
   { muscle: 'Brust', charge: 38, sets_48h: 9, last_date: day(-1), full_in_hours: 50 },
   { muscle: 'Trizeps', charge: 46, sets_48h: 7.5, last_date: day(-1), full_in_hours: 40 },
@@ -51,10 +42,10 @@ type TrainingState = 'morning' | 'active' | 'done' | 'rest';
 type WeightState = 'on_track' | 'behind' | 'almost';
 
 const TRAINING: Record<TrainingState, { label: string; home: ForgeHome; routine: ForgePlan | null; active: ForgeSession | null; kcal: number }> = {
-  morning: { label: 'Morgens, Trainingstag', home: { today: TODAY, plan: PLAN, done_today: [], recovery: RECOVERY }, routine: ROUTINE, active: null, kcal: 420 },
-  active: { label: 'Training läuft', home: { today: TODAY, plan: PLAN, done_today: [], recovery: RECOVERY }, routine: ROUTINE, active: ACTIVE, kcal: 1180 },
-  done: { label: 'Nach dem Training', home: { today: TODAY, plan: PLAN, done_today: [{ id: 's-done', name: 'Push A', volume_kg: 8460, sets: 17, minutes: 71, records: 2 }], recovery: RECOVERY }, routine: ROUTINE, active: null, kcal: 1730 },
-  rest: { label: 'Ruhetag', home: { today: TODAY, plan: null, done_today: [], recovery: RECOVERY }, routine: null, active: null, kcal: 1890 },
+  morning: { label: 'Morgens, Trainingstag', home: { today: TODAY, done_today: [], recovery: RECOVERY }, routine: ROUTINE, active: null, kcal: 420 },
+  active: { label: 'Training läuft', home: { today: TODAY, done_today: [], recovery: RECOVERY }, routine: ROUTINE, active: ACTIVE, kcal: 1180 },
+  done: { label: 'Nach dem Training', home: { today: TODAY, done_today: [{ id: 's-done', name: 'Push A', volume_kg: 8460, sets: 17, minutes: 71, records: 2 }], recovery: RECOVERY }, routine: ROUTINE, active: null, kcal: 1730 },
+  rest: { label: 'Ruhetag', home: { today: TODAY, done_today: [], recovery: RECOVERY }, routine: null, active: null, kcal: 1890 },
 };
 
 /** Sixty days of morning weights: a steady trend plus water swings, deterministic. */

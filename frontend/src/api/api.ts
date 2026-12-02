@@ -474,18 +474,9 @@ export interface ConsistencyData {
 export const getConsistency = () =>
   apiRequest<ConsistencyData>('/api/briefing/consistency');
 
-/** A best set: weight × reps and its estimated 1RM (Epley). */
-export interface HomeBestSet { weight_kg: number | null; reps: number; e1rm_kg: number | null; date: string }
-
 /** Training facts for the home screen (`GET /api/forge/home`). */
 export interface ForgeHome {
   today: string;
-  /** Today's routine: the same session last time and records that one small step would beat. */
-  plan: {
-    plan_id: string;
-    last: { date: string; volume_kg: number; minutes: number } | null;
-    in_reach: { exercise: string; record: HomeBestSet; last: HomeBestSet; beat: { weight_kg: number; reps: number }; closeness: number }[];
-  } | null;
   /** Sessions completed today. */
   done_today: { id: string; name: string; volume_kg: number; sets: number; minutes: number; records: number }[];
   /**
@@ -495,8 +486,7 @@ export interface ForgeHome {
   recovery: { muscle: string; charge: number; sets_48h: number; last_date: string; full_in_hours: number }[];
 }
 
-export const getForgeHome = (planId: string | null) =>
-  apiRequest<ForgeHome>(`/api/forge/home${planId ? `?plan_id=${encodeURIComponent(planId)}` : ''}`, { cache: 'no-store' });
+export const getForgeHome = () => apiRequest<ForgeHome>('/api/forge/home', { cache: 'no-store' });
 
 /* ── Native food tracking ───────────────────────────── */
 

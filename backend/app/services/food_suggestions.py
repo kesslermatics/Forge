@@ -1,9 +1,10 @@
 """Which foods to offer first on a meal page, from the user's own diary.
 
-People eat the same things at the same meal: oats at breakfast, a shake after training. A food's
-weight for a meal is the sum of its past entries in that meal, each halving in weight every
-three weeks, so a new habit takes over within a few weeks. Meals without any history (a new slot,
-"Ohne Mahlzeit") fall back to what the user tracked around the same time of day.
+People eat the same things at the same meal: oats at breakfast, a shake after training. What is
+"typical" for a meal is what it held in the rolling last seven days (counted per entry), so a new
+habit shows up within days. Only a meal that stayed empty for a week falls back to its older
+history (each entry halving in weight every three weeks), and meals without any history (a new
+slot, "Ohne Mahlzeit") fall back to what the user tracked around the same time of day.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from app.models import NutritionEntry
 
 BERLIN = ZoneInfo("Europe/Berlin")
 HALF_LIFE_DAYS = 21.0
+RECENT_DAYS = 7
 TIME_WINDOW_HOURS = 1.5
 MAX_SUGGESTIONS = 12
 
@@ -28,6 +30,8 @@ class FoodUsage:
     latest: NutritionEntry          # newest entry of this food (any meal)
     order: int                      # 0 = most recently tracked food
     score: float = 0.0              # habit weight for the requested meal
+    recent: int = 0                 # entries in the requested meal within the last RECENT_DAYS
+    older: float = 0.0              # decayed weight of all entries in the requested meal
     meal_amount: float | None = None  # last amount tracked in the requested meal
     in_meal_on_day: bool = False    # already in the requested meal on the requested day
 
@@ -63,6 +67,8 @@ def food_usage(
     usage: dict[FoodKey, FoodUsage] = {}
     by_time: dict[FoodKey, float] = {}
     now_hour = _hour(now)
+    # The week ends on the day being tracked (tracking yesterday afterwards looks at the week up to it).
+    reference = min(day, today)
     for entry in entries:
         key = (entry.source, entry.source_id)
         item = usage.get(key)
@@ -70,7 +76,9 @@ def food_usage(
             item = usage[key] = FoodUsage(latest=entry, order=len(usage))
         weight = 0.5 ** (max((today - entry.date).days, 0) / HALF_LIFE_DAYS)
         if entry.slot_id == slot_id:
-            item.score += weight
+            item.older += weight
+            if 0 <= (reference - entry.date).days < RECENT_DAYS:
+                item.recent += 1
             if item.meal_amount is None:
                 item.meal_amount = entry.amount
             if entry.date == day:
@@ -79,6 +87,11 @@ def food_usage(
         hour = _hour(entry.logged_at)
         if day == today and hour is not None and now_hour is not None and _hour_distance(hour, now_hour) <= TIME_WINDOW_HOURS:
             by_time[key] = by_time.get(key, 0.0) + weight
+
+    # The rolling week decides; a meal that stayed empty all week keeps its older habits.
+    has_recent = any(item.recent for item in usage.values())
+    for item in usage.values():
+        item.score = float(item.recent) if has_recent else item.older
 
     if slot_id is None or not any(item.score for item in usage.values()):
         # No habit for this meal yet: what the user eats around this time of day is the best guess.

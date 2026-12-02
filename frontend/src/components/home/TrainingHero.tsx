@@ -1,4 +1,4 @@
-import { Dumbbell, Flame, Hammer, Loader2, Moon, Trophy } from 'lucide-react';
+import { Dumbbell, Flame, Hammer, Loader2, Moon } from 'lucide-react';
 import type { ForgeHome, ForgePlan, ForgeSession } from '../../api/api';
 import ForgePlanImagePreview from '../ForgePlanImagePreview';
 import { heatColor } from '../forgeSession/heat';
@@ -10,9 +10,6 @@ const BORDER = 'rgba(255,154,60,0.12)';
 const HOT = '#ffd38f';
 
 const kg = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: value % 1 ? 1 : 0 });
-const set = (weight: number | null, reps: number) => (weight ? `${kg(weight)} × ${reps}` : `${reps} Wdh.`);
-const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-const weekday = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
 
 function Label({ children, color = '#ffb35c' }: { children: React.ReactNode; color?: string }) {
   return <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color }}>{children}</p>;
@@ -39,16 +36,14 @@ function ActiveCard({ session, onContinue, onDiscard, busy }: { session: ForgeSe
   </section>;
 }
 
-/** Today's routine with what there is to beat: the same session last time and records one small step away. */
-function PlannedCard({ routine, label, plan, starting, onStart, onAlternative }: {
-  routine: ForgePlan; label: string; plan: ForgeHome['plan']; starting: boolean; onStart: () => void; onAlternative: () => void;
+/** Today's routine: name, what it is, and the start. */
+function PlannedCard({ routine, label, starting, onStart, onAlternative }: {
+  routine: ForgePlan; label: string; starting: boolean; onStart: () => void; onAlternative: () => void;
 }) {
   const course = routine.plan_type === 'course';
   const meta = course
     ? `Kurs · ${routine.default_duration_minutes} Min. · ohne Tracking`
     : `${routine.exercises.length} Übungen${routine.default_duration_minutes ? ` · ca. ${routine.default_duration_minutes} Min.` : ''}`;
-  const last = plan?.last;
-  const inReach = plan?.in_reach ?? [];
   return <section className="card-forge forge-anim forge-d1 relative overflow-hidden p-5" aria-label="Training heute" style={{ borderColor: 'rgba(255,154,60,0.28)' }}>
     <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full" style={{ background: 'radial-gradient(closest-side, rgba(255,122,26,0.16), transparent)' }} />
     <div className="relative flex items-start gap-3">
@@ -60,29 +55,6 @@ function PlannedCard({ routine, label, plan, starting, onStart, onAlternative }:
       </div>
       {routine.has_image && <ForgePlanImagePreview plan={routine} className="h-16 w-16 shrink-0 rounded-xl" />}
     </div>
-
-    {!course && (last || inReach.length > 0) && <div className="relative mt-4 rounded-2xl p-3.5" style={{ background: 'rgba(255,122,26,0.06)', border: '1px solid rgba(255,154,60,0.18)' }}>
-      {last && <p className="text-[12.5px] leading-snug" style={{ color: 'rgba(242,236,226,0.78)' }}>
-        <span style={{ color: DIM }}>Zu schlagen · {weekday(last.date)}, {shortDate(last.date)}: </span>
-        <span className="font-semibold tabular-nums" style={{ color: TEXT }}>{kg(last.volume_kg)} kg</span>
-        {last.minutes > 0 && <span style={{ color: DIM }}> in {last.minutes} Min.</span>}
-      </p>}
-      {inReach.length > 0 && <>
-        <p className={`flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] ${last ? 'mt-3' : ''}`} style={{ color: '#ffb35c' }}><Trophy size={11} />Rekord in Reichweite</p>
-        <ul className="mt-1.5 flex flex-col gap-2">
-          {inReach.map((item) => <li key={item.exercise} className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug" style={{ color: TEXT }}>{item.exercise}</p>
-              <p className="text-[11.5px] tabular-nums" style={{ color: DIM }}>Rekord {set(item.record.weight_kg, item.record.reps)} · zuletzt {set(item.last.weight_kg, item.last.reps)}</p>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="forge-number text-[20px]" style={{ color: HOT, textShadow: '0 0 12px rgba(255,170,60,0.45)' }}>{set(item.beat.weight_kg, item.beat.reps)}</p>
-              <p className="text-[10.5px]" style={{ color: '#ffb35c' }}>wäre Rekord</p>
-            </div>
-          </li>)}
-        </ul>
-      </>}
-    </div>}
 
     <button type="button" onClick={onStart} disabled={starting} className="tap relative mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold disabled:opacity-70" style={FORGE_BUTTON}>
       {starting ? <Loader2 size={16} className="animate-spin" /> : <Dumbbell size={16} />}{course ? 'Kurs als erledigt markieren' : 'Training starten'}
@@ -172,6 +144,6 @@ export default function TrainingHero({ routine, rotation, active, home, starting
 }) {
   if (active) return <ActiveCard session={active} onContinue={onContinue} onDiscard={onDiscard} busy={starting} />;
   if (home?.done_today.length) return <DoneCard done={home.done_today} onStory={onStory} onAlternative={onAlternative} />;
-  if (routine) return <PlannedCard routine={routine} label={rotation ? 'Als Nächstes' : 'Heute dran'} plan={home?.plan?.plan_id === routine.id ? home.plan : null} starting={starting} onStart={() => onStart(routine)} onAlternative={onAlternative} />;
+  if (routine) return <PlannedCard routine={routine} label={rotation ? 'Als Nächstes' : 'Heute dran'} starting={starting} onStart={() => onStart(routine)} onAlternative={onAlternative} />;
   return <RestCard recovery={home?.recovery ?? []} onAlternative={onAlternative} />;
 }

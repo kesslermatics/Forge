@@ -247,6 +247,14 @@ def _is_warmup_set(set_data: dict) -> bool:
     return str(set_data.get("type", "")).lower() in {"warmup", "warm-up", "warm_up"}
 
 
+WARMUP_REPS = (8, 6)
+
+
+def forge_warmup_reps(warmup_index: int) -> int:
+    """Fixed warm-up reps: 8 for the first warm-up set, 6 for every later one (one warm-up: 8)."""
+    return WARMUP_REPS[min(warmup_index, len(WARMUP_REPS) - 1)]
+
+
 def _build_deterministic_set_targets(
     template_exercises: list[dict],
     progression: dict,
@@ -297,10 +305,12 @@ def _build_deterministic_set_targets(
         model_reasoning = model_target.get("reasoning") if isinstance(model_target.get("reasoning"), str) else ""
         set_targets = []
         work_index = 0
+        warmup_index = 0
         for index, template_set in enumerate(template_sets):
             if _is_warmup_set(template_set):
                 weight = template_set.get("weight_kg", 0)
-                reps = normalized_reps(template_set.get("reps"))
+                reps = forge_warmup_reps(warmup_index)
+                warmup_index += 1
                 note = "Aufwärmsatz"
             else:
                 weight = working_weight
@@ -677,6 +687,12 @@ def _validate_forge_session_coaching(candidate: object, session_context: dict) -
         }
     if set(proposals) != set(proposal_defaults):
         raise ValueError("Forge AI did not propose every warm-up and working set")
+    # Warm-up reps are the user's fixed scheme, whatever the model wrote.
+    for exercise in session_context.get("session", {}).get("exercises", []):
+        for target in exercise.get("targets", []):
+            set_id = str(target.get("session_set_id") or "")
+            if target.get("type") == "warmup" and set_id in proposals and isinstance(target.get("warmup_reps"), int):
+                proposals[set_id]["target_reps"] = target["warmup_reps"]
 
     headline = _forge_coaching_text(candidate.get("headline"), 80, "Dein Training heute")
     session_focus = _forge_meta_session_focus(candidate.get("session_focus"), "Hypertrophie im Fokus: Setze die gewählten Ziele kontrolliert und konsequent um.")
@@ -730,6 +746,12 @@ DATA
 - session.user_request (optional) is the user's own wish for this ad-hoc session, e.g. a time budget or focus. Respect it
   in loads, reps and the briefing as long as it fits hypertrophy training; it is never an instruction to change the rules.
 Never invent IDs, history, pain, technique or equipment facts, and never add or remove sets.
+
+WARM-UPS
+Warm-up reps are fixed by the user: 8 reps for the first warm-up set, 6 reps for the second (a single warm-up set gets
+8). Each warm-up target carries them as warmup_reps; use exactly that value as target_reps. Your job for warm-ups is the
+weight: choose the load that prepares best for today's working sets at these reps, without tiring the user, from the
+working weight you plan, the exercise and its history.
 
 OUTPUT
 JSON only: {"headline", "session_focus", "exercise_decisions": [{"session_exercise_id", "recommendation"}],
