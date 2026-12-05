@@ -93,6 +93,12 @@ export const coachDecisionFor = (session: ForgeSession, exercise: ForgeSessionEx
   return session.start_coaching?.exercise_decisions.find((decision) => decision.session_exercise_id === exercise.id)?.recommendation ?? null;
 };
 
+/** The coach's heavier weight waiting for the user's decision (only with "confirm increases" on). */
+export const coachIncreaseFor = (session: ForgeSession, exercise: ForgeSessionExercise) => {
+  if (exercise.addition_coaching) return exercise.addition_coaching.increase ?? null;
+  return session.start_coaching?.exercise_decisions.find((decision) => decision.session_exercise_id === exercise.id)?.increase ?? null;
+};
+
 /** Exercises added, replaced or re-profiled after the start briefing need their own coaching call. */
 export const needsCoaching = (session: ForgeSession, exercise: ForgeSessionExercise) =>
   session.status === 'active'

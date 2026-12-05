@@ -31,6 +31,7 @@ class UserResponse(BaseModel):
     height_cm: Optional[float] = None
     language: str = "de"
     training_plan: Optional[list[str]] = None
+    confirm_weight_increases: bool = False
 
     class Config:
         from_attributes = True
@@ -105,12 +106,14 @@ class ProfileUpdate(BaseModel):
     """User-managed identity and body data, excluding credentials and daily weight."""
     first_name: Optional[str] = Field(None, max_length=100)
     height_cm: Optional[float] = Field(None, ge=80, le=280)
+    confirm_weight_increases: Optional[bool] = None
 
 
 class ProfileResponse(BaseModel):
     message: str
     first_name: Optional[str] = None
     height_cm: Optional[float] = None
+    confirm_weight_increases: bool = False
 
 
 # ============ Language Schemas ============
@@ -435,10 +438,24 @@ class ForgeSessionCoachGuidanceResponse(BaseModel):
     rationale: str
 
 
+class ForgeWeightIncreaseResponse(BaseModel):
+    """A heavier weight the coach suggests and the user confirms (or not) after warming up."""
+    weight_kg: float
+    reps: Optional[int] = None
+    from_weight_kg: float
+    from_reps: Optional[int] = None
+    status: Literal["open", "accepted", "declined"] = "open"
+
+
+class ForgeWeightIncreaseDecision(BaseModel):
+    accept: bool
+
+
 class ForgeSessionCoachExerciseDecisionResponse(BaseModel):
     session_exercise_id: UUID
     recommendation: str = Field(..., max_length=360)
     evidence_refs: list[str] = Field(default_factory=list, max_length=20)
+    increase: Optional[ForgeWeightIncreaseResponse] = None
 
 
 class ForgeSessionStartCoachingResponse(BaseModel):
@@ -452,6 +469,7 @@ class ForgeSessionStartCoachingResponse(BaseModel):
 class ForgeSessionAdditionCoachingResponse(BaseModel):
     recommendation: str = Field(..., max_length=360)
     evidence_refs: list[str] = Field(default_factory=list, max_length=20)
+    increase: Optional[ForgeWeightIncreaseResponse] = None
     coach_evidence: dict = Field(default_factory=dict)
 
 

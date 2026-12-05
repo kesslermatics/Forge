@@ -9,7 +9,7 @@ Forge is a private, full-stack training coach for planning workouts, logging ses
 ### Training in Forge
 
 - Own exercise library with muscle groups, equipment, notes, and optional machine-specific profiles.
-- Reusable routines with prescribed warm-up and working sets. Warm-ups always use 8 reps for the first and 6 for the second set (a single warm-up: 8); the coach picks their weights.
+- Reusable routines with prescribed warm-up and working sets. Warm-ups always use 8 reps for the first and 6 for the second set (a single warm-up: 8); the coach picks their weights. A profile switch ("Mehr Gewicht: Direkt / Fragen") decides how heavier weights arrive: set directly as targets, or offered after the last warm-up ("Bereit für 34 kg?") while the sets keep last time's weight with one more rep. Without a machine profile, proposed weights are rounded onto the step the user's own history shows (machines and cables mostly 2.5 kg, dumbbells 2 kg).
 - Training programs organized as either a weekly schedule or a rotation.
 - A "today" view that selects the scheduled or next routine.
 - Editable workout-session snapshots: a started session remains historically accurate even when the original routine changes later.

@@ -49,6 +49,7 @@ with engine.connect() as _conn:
     _legacy_migrations = [
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS training_plan JSON;",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS height_cm DOUBLE PRECISION;",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS confirm_weight_increases BOOLEAN NOT NULL DEFAULT FALSE;",
         "ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS agent_details JSON;",
         # nutrition_goals existed before sugar/salt limits; create_all does not add columns.
         "ALTER TABLE nutrition_goals ADD COLUMN IF NOT EXISTS sugar DOUBLE PRECISION;",

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Ruler, ScrollText, Target, UserRound } from 'lucide-react';
-import { getGoals, getGoogleHealthStatus, listPersonalApiKeys, logoutUser, updateLanguage } from '../api/api';
+import { ArrowLeft, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Ruler, ScrollText, Target, TrendingUp, UserRound } from 'lucide-react';
+import { getGoals, getGoogleHealthStatus, listPersonalApiKeys, logoutUser, updateLanguage, updateUserProfile } from '../api/api';
 import type { GoalsData, GoogleHealthStatus, PersonalApiKey, UserInfo } from '../api/api';
 import { useLanguage } from '../i18n';
 import type { Lang } from '../i18n';
@@ -63,6 +63,15 @@ export default function SettingsPage() {
         try { await updateLanguage(next); localStorage.setItem('lang', next); await refreshUser(); }
         catch { setNotice('Sprache konnte nicht geändert werden.'); }
     };
+    // Shown at once, saved in the background; a failure puts it back.
+    const [confirmIncreases, setConfirmIncreases] = useState<boolean | null>(null);
+    const confirmMode = confirmIncreases ?? Boolean(user?.confirm_weight_increases);
+    const changeIncreaseMode = async (confirm: boolean) => {
+        if (confirm === confirmMode) return;
+        setConfirmIncreases(confirm);
+        try { await updateUserProfile({ confirm_weight_increases: confirm }); await refreshUser(); }
+        catch { setConfirmIncreases(!confirm); setNotice('Einstellung konnte nicht gespeichert werden.'); }
+    };
     const copyId = async () => {
         if (!user) return;
         try { await navigator.clipboard.writeText(user.id); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* not allowed */ }
@@ -113,6 +122,24 @@ export default function SettingsPage() {
                 value={goals?.nutrition_rules?.trim() ? undefined : 'keine'}
                 detail={goals?.nutrition_rules?.trim() ? <span className="line-clamp-2">{goals.nutrition_rules}</span> : undefined}
                 onClick={goals ? () => setSheet('rules') : undefined} />
+        </Section>
+
+        <Section title="Training">
+            <div className="px-4 py-3.5">
+                <div className="flex items-center gap-3">
+                    <span className="shrink-0" style={{ color: EMBER }}><TrendingUp size={18} /></span>
+                    <span className="min-w-0 flex-1 text-[14.5px]" style={{ color: TEXT }}>Mehr Gewicht</span>
+                    <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-xl p-0.5" role="radiogroup" aria-label="Mehr Gewicht" style={{ background: 'rgba(255,247,235,0.06)' }}>
+                        {([[false, 'Direkt'], [true, 'Fragen']] as const).map(([value, label]) => <button key={label} type="button" role="radio" aria-checked={confirmMode === value} onClick={() => void changeIncreaseMode(value)}
+                            className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold" style={confirmMode === value ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{label}</button>)}
+                    </span>
+                </div>
+                <p className="mt-2 pl-[30px] text-[12px] leading-snug" style={{ color: FAINT }}>
+                    {confirmMode
+                        ? 'Der Coach schlägt mehr Gewicht vor, du entscheidest nach dem Aufwärmen. Bis dahin steht das Gewicht vom letzten Mal drin.'
+                        : 'Der Coach setzt mehr Gewicht direkt als Ziel, sobald du so weit bist.'}
+                </p>
+            </div>
         </Section>
 
         <Section title="Verbindungen">

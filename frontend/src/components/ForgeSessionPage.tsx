@@ -8,7 +8,7 @@ import {
 import {
   addForgeSessionExercise, addForgeSessionSet, applyForgeSessionAction, completeForgeSession,
   deleteForgeSession, deleteForgeSessionExercise, deleteForgeSessionSet, dismissForgeSessionAction,
-  generateForgeSessionExerciseAdditionCoaching, generateForgeSessionStartCoaching, getForgeSessionStory,
+  decideForgeWeightIncrease, generateForgeSessionExerciseAdditionCoaching, generateForgeSessionStartCoaching, getForgeSessionStory,
   getForgeExercises, getForgeExerciseHistory, getForgeMachineProfiles, getForgeSession, getForgeSessionPlanChanges, reorderForgeSessionExercises,
   replaceForgeSessionExercise, sendForgeSessionChat, streamForgeSessionStartCoaching, updateForgeSession, updateForgeSessionExercise, updateForgeSessionSet,
 } from '../api/api';
@@ -35,8 +35,9 @@ import type { StoryCover } from './sessionStory/SessionStorySlides';
 import './recap/recap.css';
 import { refreshNavStatus } from './nav/useNavStatus';
 import { CoachIcon } from './nav/navIcons';
+import IncreasePrompt from './forgeSession/IncreasePrompt';
 import {
-  BORDER, DIM, FORGE_BUTTON, ACCENT, SET_ROW_COLUMNS, TEXT, coachDecisionFor, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
+  BORDER, DIM, FORGE_BUTTON, ACCENT, SET_ROW_COLUMNS, TEXT, coachDecisionFor, coachIncreaseFor, formatKg, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
   needsCoaching, parseWeightInput, toUpdateInput,
 } from './forgeSession/shared';
 
@@ -84,6 +85,7 @@ export default function ForgeSessionPage() {
   const [now, setNow] = useState(() => Date.now());
 
   const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
+  const [decidingIncrease, setDecidingIncrease] = useState<string | null>(null);
   const [activeSetId, setActiveSetId] = useState<string | null>(null);
   const [justCheckedId, setJustCheckedId] = useState<string | null>(null);
   // Sparks off the check button (level 1–5) and the record stamp at the top; both clear themselves.
@@ -174,6 +176,19 @@ export default function ForgeSessionPage() {
       throw caught;
     });
   }, [commitSession, hasLocalWork, showToast]);
+
+  /** "Confirm increases" mode: take the coach's heavier weight for the open working sets, or keep last time's. */
+  const decideIncrease = (exercise: ForgeSessionExercise, accept: boolean) => {
+    const current = sessionRef.current;
+    if (!current || decidingIncrease) return;
+    setDecidingIncrease(exercise.id);
+    haptic(accept ? [14, 40, 22] : 10);
+    setWeightDrafts((drafts) => { const next = { ...drafts }; exercise.sets.forEach((set) => { delete next[set.id]; }); return next; });
+    enqueue(() => decideForgeWeightIncrease(current.id, exercise.id, accept), 'Konnte gerade nicht übernommen werden.')
+      .then((server) => commitSession(server))
+      .catch(() => undefined)
+      .finally(() => setDecidingIncrease(null));
+  };
 
   const findSet = useCallback((setId: string) => sessionRef.current?.exercises.flatMap((exercise) => exercise.sets).find((set) => set.id === setId) ?? null, []);
   const exerciseOfSet = useCallback((setId: string) => sessionRef.current?.exercises.find((exercise) => exercise.sets.some((set) => set.id === setId)) ?? null, []);
@@ -791,6 +806,13 @@ export default function ForgeSessionPage() {
     ? { borderColor: heatColor(0.25 + exerciseHeat * 0.6, 0.35 + exerciseHeat * 0.35), boxShadow: `0 0 ${Math.round(exerciseHeat * (14 + progress * 26))}px -6px ${heatColor(0.3 + exerciseHeat * 0.55, 0.45)}` }
     : { borderColor: `${ACCENT}26` };
   const decision = activeExercise ? coachDecisionFor(session, activeExercise) : null;
+  // The heavier weight is asked for once warmed up and before the first working set is done.
+  const increase = activeExercise ? coachIncreaseFor(session, activeExercise) : null;
+  const increaseOpen = active && increase?.status === 'open';
+  const warmedUp = Boolean(activeExercise?.sets.every((set) => set.set_type !== 'warmup' || set.completed));
+  const workingStarted = Boolean(activeExercise?.sets.some((set) => set.set_type === 'working' && set.completed));
+  const askIncrease = increaseOpen && warmedUp && !workingStarted;
+  const lastWarmupIndex = activeExercise ? activeExercise.sets.map((set) => set.set_type).lastIndexOf('warmup') : -1;
   const exerciseBusy = activeExercise ? busyExerciseIds.includes(activeExercise.id) : false;
   const exerciseCoaching = activeExercise ? coachingIds.includes(activeExercise.id) : false;
   const coachingError = activeExercise ? coachingErrors[activeExercise.id] : undefined;
@@ -885,7 +907,10 @@ export default function ForgeSessionPage() {
             <BrainCircuit className="mt-0.5 shrink-0" size={16} style={{ color: ACCENT }} />
             {exerciseCoaching ? <div className="flex-1 space-y-1.5" aria-label="Coach plant diese Übung"><div className="forge-skeleton h-3 w-11/12 rounded" /><div className="forge-skeleton h-3 w-3/4 rounded" /><p className="pt-0.5 text-[11px]" style={{ color: DIM }}>Coach plant diese Übung…</p></div>
               : coachingError ? <div className="flex flex-1 items-center gap-2"><p className="flex-1 text-[12px]" style={{ color: DIM }}>{coachingError}</p><button type="button" onClick={() => retryCoaching(activeExercise.id)} className="tap flex h-9 items-center gap-1 rounded-lg px-2.5 text-[11px]" style={{ color: ACCENT }}><RefreshCw size={13} />Erneut</button></div>
-                : <p className="text-[13px] leading-relaxed" style={{ color: 'rgba(242,236,226,0.85)' }}>{decision}</p>}
+                : <div className="min-w-0 flex-1">
+                  <p className="text-[13px] leading-relaxed" style={{ color: 'rgba(242,236,226,0.85)' }}>{decision}</p>
+                  {increaseOpen && increase && !askIncrease && !workingStarted && <p className="mt-1.5 text-[12px]" style={{ color: ACCENT }}>Vorschlag {formatKg(increase.weight_kg)} kg · du entscheidest nach dem Aufwärmen</p>}
+                </div>}
           </div>
         </aside>}
 
@@ -893,8 +918,9 @@ export default function ForgeSessionPage() {
           <span>Satz</span><span className="text-center">kg</span><span className="text-center">Wdh.</span><span />
         </div>
         <div className="space-y-1.5 px-3">
+          {askIncrease && increase && lastWarmupIndex < 0 && <IncreasePrompt increase={increase} busy={decidingIncrease === activeExercise.id} onDecide={(accept) => decideIncrease(activeExercise, accept)} />}
           {activeExercise.sets.map((set, index) => {
-            return <SetRow
+            const row = <SetRow
               key={set.id}
               set={set}
               label={setLabels[index]}
@@ -914,6 +940,8 @@ export default function ForgeSessionPage() {
               onDelete={() => deleteSet(set)}
               onToggleType={() => toggleSetType(set)}
             />;
+            if (!(askIncrease && increase && index === lastWarmupIndex)) return row;
+            return <div key={set.id} className="space-y-1.5">{row}<IncreasePrompt increase={increase} busy={decidingIncrease === activeExercise.id} onDecide={(accept) => decideIncrease(activeExercise, accept)} /></div>;
           })}
         </div>
 

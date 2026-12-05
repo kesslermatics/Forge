@@ -97,6 +97,8 @@ export interface UserInfo {
   height_cm: number | null;
   language: 'de' | 'en';
   training_plan: string[] | null;
+  /** The coach suggests heavier weights; the user confirms them after warming up. */
+  confirm_weight_increases: boolean;
 }
 
 export const getMe = () => apiRequest<UserInfo>('/user/me');
@@ -132,7 +134,7 @@ export const updateLanguage = (language: 'de' | 'en') =>
     body: JSON.stringify({ language }),
   });
 
-export const updateUserProfile = (data: { first_name?: string | null; height_cm?: number | null }) =>
+export const updateUserProfile = (data: { first_name?: string | null; height_cm?: number | null; confirm_weight_increases?: boolean }) =>
   apiRequest<{ message: string; first_name: string | null; height_cm: number | null }>('/user/profile', {
     method: 'PATCH',
     body: JSON.stringify(data),
@@ -1009,10 +1011,20 @@ export interface ForgeSessionCoachGuidance {
   rationale: string;
 }
 
+/** A heavier weight the coach suggests, decided by the user after warming up (profile setting). */
+export interface ForgeWeightIncrease {
+  weight_kg: number;
+  reps: number | null;
+  from_weight_kg: number;
+  from_reps: number | null;
+  status: 'open' | 'accepted' | 'declined';
+}
+
 export interface ForgeSessionCoachDecision {
   session_exercise_id: string;
   recommendation: string;
   evidence_refs: string[];
+  increase?: ForgeWeightIncrease | null;
 }
 
 export interface ForgeSessionStartCoaching {
@@ -1026,6 +1038,7 @@ export interface ForgeSessionStartCoaching {
 export interface ForgeSessionAdditionCoaching {
   recommendation: string;
   evidence_refs: string[];
+  increase?: ForgeWeightIncrease | null;
   coach_evidence: ForgeCoachEvidence;
 }
 
@@ -1188,6 +1201,9 @@ export const deleteForgeSession = (id: string) =>
   apiRequest<void>(`/api/forge/sessions/${id}`, { method: 'DELETE' });
 export const addForgeSessionExercise = (sessionId: string, data: { exercise_id?: string; name?: string; machine_profile_id?: string | null; notes?: string | null; sets: ForgeSessionSetInput[] }) =>
   apiRequest<ForgeSession>(`/api/forge/sessions/${sessionId}/exercises`, { method: 'POST', body: JSON.stringify(data) });
+/** Accept the coach's heavier weight for the open working sets, or keep last time's. */
+export const decideForgeWeightIncrease = (sessionId: string, sessionExerciseId: string, accept: boolean) =>
+  apiRequest<ForgeSession>(`/api/forge/sessions/${sessionId}/exercises/${sessionExerciseId}/weight-increase`, { method: 'POST', body: JSON.stringify({ accept }) });
 export const generateForgeSessionExerciseAdditionCoaching = (sessionId: string, sessionExerciseId: string) =>
   apiRequest<ForgeSession>(`/api/forge/sessions/${sessionId}/exercises/${sessionExerciseId}/addition-coaching`, { method: 'POST' });
 export const updateForgeSessionSet = (sessionId: string, setId: string, data: ForgeSessionSetUpdateInput) =>

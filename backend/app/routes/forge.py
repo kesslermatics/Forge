@@ -1,5 +1,6 @@
 """Native Forge exercise library, plans, and explicit-save AI drafts."""
 import asyncio
+import copy
 import json
 import logging
 from datetime import date, datetime, timedelta, timezone
@@ -12,6 +13,7 @@ from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
@@ -66,6 +68,7 @@ from app.schemas import (
     ForgeStartSessionRequest,
     ForgeTodayResponse,
     ForgeApplySessionActionRequest,
+    ForgeWeightIncreaseDecision,
 )
 from app.services.progress_photo_storage import (
     PhotoStorageUnavailable,
@@ -1561,6 +1564,55 @@ def _apply_forge_set_proposals(session: ForgeWorkoutSession, coaching: dict) -> 
             set_data.coach_suggested_reps = reps
 
 
+def _hold_weight_increases(session: ForgeWorkoutSession, coaching: dict, context: dict) -> None:
+    """For users who confirm heavier weights themselves (profile setting).
+
+    Wherever the coach raised a working set above last time's weight, the set keeps last time's
+    weight with one more rep as its target; the heavier target stays in coach_suggested_* and the
+    exercise decision carries it as an open ``increase`` that the user accepts after warming up.
+    """
+    evidence = {
+        str(item.get("session_exercise_id")): item
+        for item in (context.get("coach_evidence") or {}).get("exercises") or []
+        if isinstance(item, dict)
+    }
+    decisions = {
+        str(item.get("session_exercise_id")): item
+        for item in coaching.get("exercise_decisions", [])
+        if isinstance(item, dict)
+    }
+    for exercise in session.exercises:
+        decision = decisions.get(str(exercise.id))
+        exposures = (evidence.get(str(exercise.id)) or {}).get("recent_exposures") or []
+        if decision is None or not exposures or exercise.equipment == "none":
+            continue
+        last_sets = [
+            row for row in exposures[0].get("sets") or []
+            if isinstance(row.get("actual_weight_kg"), (int, float)) and row["actual_weight_kg"] > 0
+        ]
+        if not last_sets:
+            continue
+        increase: dict | None = None
+        working = [item for item in exercise.sets if item.set_type == "working"]
+        for index, set_data in enumerate(working):
+            last = last_sets[min(index, len(last_sets) - 1)]
+            proposed = set_data.target_weight_kg
+            if set_data.completed or proposed is None or proposed <= float(last["actual_weight_kg"]) + 1e-6:
+                continue
+            if increase is None or proposed > increase["weight_kg"]:
+                increase = {
+                    "weight_kg": float(proposed), "reps": set_data.target_reps,
+                    "from_weight_kg": float(last["actual_weight_kg"]), "from_reps": last.get("actual_reps"),
+                    "status": "open",
+                }
+            set_data.target_weight_kg = float(last["actual_weight_kg"])
+            last_reps = last.get("actual_reps")
+            if isinstance(last_reps, int) and last_reps >= 1:
+                set_data.target_reps = min(200, last_reps + 1)
+        if increase is not None:
+            decision["increase"] = increase
+
+
 def _serialize_session_summary(session: ForgeWorkoutSession) -> dict:
     """Return history metadata without exposing the full immutable session snapshot."""
     all_sets = [set_data for exercise in session.exercises for set_data in exercise.sets]
@@ -2291,11 +2343,15 @@ async def _run_start_coaching(
     await emit({"type": "step", "id": "history", "status": "done", "detail": f"Verlauf für {with_history} von {len(evidence)} Übungen"})
 
     await emit({"type": "step", "id": "ai", "status": "active"})
+    if user.confirm_weight_increases:
+        context["profile"] = {**(context.get("profile") or {}), "confirms_weight_increases": True}
     coaching = await generate_forge_session_start_coaching(context, user.language or "de", on_event=on_event)
     await emit({"type": "step", "id": "ai", "status": "done"})
 
     await emit({"type": "step", "id": "save", "status": "active"})
     _apply_forge_set_proposals(session, coaching)
+    if user.confirm_weight_increases:
+        _hold_weight_increases(session, coaching, context)
     coaching.pop("set_proposals", None)
     session.start_coaching = coaching
     db.commit()
@@ -2639,11 +2695,15 @@ async def _apply_isolated_session_exercise_coaching(
     context = _session_coaching_context(
         db, user, session, coaching_profile, only_exercise_id=exercise.id,
     )
+    if user.confirm_weight_increases:
+        context["profile"] = {**(context.get("profile") or {}), "confirms_weight_increases": True}
     try:
         generated = await generate_forge_session_start_coaching(context, user.language or "de")
     except ForgeCoachingGenerationError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     _apply_forge_set_proposals(session, generated)
+    if user.confirm_weight_increases:
+        _hold_weight_increases(session, generated, context)
     decision = next(
         (item for item in generated.get("exercise_decisions", []) if item.get("session_exercise_id") == str(exercise.id)),
         None,
@@ -2654,6 +2714,7 @@ async def _apply_isolated_session_exercise_coaching(
         "recommendation": decision["recommendation"],
         "evidence_refs": decision.get("evidence_refs") or [],
         "coach_evidence": generated.get("coach_evidence") or {},
+        **({"increase": decision["increase"]} if decision.get("increase") else {}),
     }
 
 
@@ -2670,6 +2731,64 @@ async def generate_session_exercise_addition_coaching(session_id: UUID, session_
         await _apply_isolated_session_exercise_coaching(db, current_user, session, exercise)
         db.commit()
         db.refresh(session)
+    return _serialize_session(session)
+
+
+@router.post("/sessions/{session_id}/exercises/{session_exercise_id}/weight-increase", response_model=ForgeSessionResponse)
+def decide_weight_increase(
+    session_id: UUID,
+    session_exercise_id: UUID,
+    data: ForgeWeightIncreaseDecision,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Accept or decline the coach's heavier weight after warming up.
+
+    Accepting moves the open working sets to the coach's targets (clearing what was typed into
+    them); declining keeps last time's weight. Either way the question does not come back.
+    """
+    session = _owned_session(db, current_user.id, session_id)
+    if session.status != "active":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only a running session can change its targets.")
+    exercise = next((item for item in session.exercises if item.id == session_exercise_id), None)
+    if exercise is None:
+        raise _not_found("Session exercise not found")
+
+    decided = "accepted" if data.accept else "declined"
+    found = False
+    if isinstance(exercise.addition_coaching, dict) and isinstance(exercise.addition_coaching.get("increase"), dict):
+        coaching = copy.deepcopy(exercise.addition_coaching)
+        coaching["increase"]["status"] = decided
+        exercise.addition_coaching = coaching
+        flag_modified(exercise, "addition_coaching")
+        found = True
+    elif isinstance(session.start_coaching, dict):
+        coaching = copy.deepcopy(session.start_coaching)
+        for decision in coaching.get("exercise_decisions") or []:
+            if str(decision.get("session_exercise_id")) == str(exercise.id) and isinstance(decision.get("increase"), dict):
+                decision["increase"]["status"] = decided
+                found = True
+        if found:
+            session.start_coaching = coaching
+            flag_modified(session, "start_coaching")
+    if not found:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="There is no weight suggestion to decide for this exercise.")
+
+    for set_data in exercise.sets:
+        if set_data.set_type != "working" or set_data.completed or set_data.coach_suggested_weight_kg is None:
+            continue
+        if data.accept:
+            set_data.target_weight_kg = set_data.coach_suggested_weight_kg
+            if set_data.coach_suggested_reps is not None:
+                set_data.target_reps = set_data.coach_suggested_reps
+            set_data.actual_weight_kg = None
+            set_data.actual_reps = None
+        else:
+            # The held target becomes the coach's target, so history never shows a "missed" heavier weight.
+            set_data.coach_suggested_weight_kg = set_data.target_weight_kg
+            set_data.coach_suggested_reps = set_data.target_reps
+    db.commit()
+    db.refresh(session)
     return _serialize_session(session)
 
 
