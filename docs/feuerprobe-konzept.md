@@ -81,16 +81,27 @@ Ein schmaler Streifen mit beiden Temperaturen, der Glutfront und „+N heute“.
 
 ### 3.4 Die Feuerprobe-Seite
 
-Von oben nach unten:
+**Oben die Arena** über die volle Breite: Der Hintergrund selbst ist geteilt, das eigene Feuer drückt von links, das Anlassblau des Gegners von rechts. Wo beide aufeinandertreffen (beim eigenen Anteil an der Glut), steht die weißglühende Naht und sprüht Funken, mehr je knapper es ist. In der Arena stehen:
 
-1. **Kopf:** beide Avatare mit Temperaturring (°C und Glühfarbe) und Rang.
-2. **Glutfront groß**, darunter die Führungstage, z. B. „Robert 41 · Matti 23“.
-3. **Aufträge** der Woche, mit Fortschritt.
-4. **Bahnen:** Halter, Werte und was zur Eroberung fehlt.
-5. **Gerichte:** das letzte Urteil, der nächste Termin und das Siegel des laufenden Loses.
-6. **Chronik:** die wichtigsten Zeilen aus dem Zunftbuch, mit Link zum vollständigen Zunftbuch.
-7. **Zunder geben:** vorgefertigte Sprüche mit echten Zahlen, einmal pro Tag.
-8. **Pakt:** Einsatz des laufenden Monats, die vergangenen Monatsbilanzen, Sichtbarkeit, Duell beenden.
+- beide Namen und Temperaturen groß, darunter Glühfarbe und Rang;
+- „Zunder werfen“ auf der eigenen Seite und der zuletzt erhaltene Zunder als Sprechblase auf der Seite des Gegners;
+- „Du führst / Matti führt / Gleichstand“ mit den Anteilen;
+- unten drei Werte: Funken heute, Führungstage, Abstand zum nächsten Rang.
+
+Beim Öffnen schlagen beide Feuer von den Seiten zusammen und treffen sich am aktuellen Stand (Blitz an der Naht, Haptik). Hat seit dem letzten Besuch die Führung gewechselt, wird „Führungswechsel“ über die Naht gestempelt. Ein geworfener Zunder fliegt sichtbar über die Naht.
+
+**Darunter ruhig**, ohne Kartenstapel:
+
+1. **Verlauf der Front:** Fläche über der Mitte in Glut, darunter in Blau.
+2. **Gericht:** ein bereitliegendes Urteil als glühende Zeile, sonst „Nächstes Zwischengericht in N Tagen“; frühere Urteile aufklappbar.
+3. **Diese Woche:** die eigenen Aufträge mit Fortschrittsbalken, die des Gegners als eine Zeile mit Punkten (aufklappbar).
+4. **Bahnen:** jede Bahn als kleines Tauziehen mit Naht; Halter mit Krone; Details aufklappbar.
+5. **Kampfbuch:** die letzten Zunftbuch-Zeilen entlang einer Mittelnaht, eigene links, die des Gegners rechts; Link zum ganzen Zunftbuch.
+6. **Pakt:** Einsatz, vergangene Monatsbilanzen, Kraftwerte verdeckt/offen, Duell beenden.
+
+Ohne Duell zeigt die Arena nur das eigene Feuer und „noch kein Gegner“, darunter den Fehdehandschuh. Die Einladung ist eine Zeremonie: Das Blau des Herausforderers drückt von oben, der Handschuh fällt auf die Naht; beim Aufheben prallen beide Farben zusammen.
+
+**Haptik (nur Android):** Zusammenprall beim Öffnen, Führungswechsel, Zunder-Wurf, Fehdehandschuh werfen und aufheben (schwerer Doppelschlag), Siegelbruch und jeder eigene Hammer im Urteil, Landen der Monatsbilanz.
 
 ---
 

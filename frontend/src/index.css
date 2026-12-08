@@ -598,6 +598,24 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 .fp-seal-right { animation: fp-seal-right 0.6s ease-in 0.2s both; }
 .fp-icon-glow { animation: fp-icon-glow 1.6s ease-out both; }
 .fp-plus { animation: fp-plus 2.2s ease-out both; }
+/* Arena: sparks rise and scatter at the seam; a thrown Zunder crosses it; the gauntlet drops. */
+@keyframes fp-spark { 0% { opacity: 0; transform: translate(0, 0) scale(0.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -60px)) scale(0.3); } }
+@keyframes fp-row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fp-badge { 0% { opacity: 0; transform: scale(2) rotate(-12deg); } 60% { opacity: 1; transform: scale(0.94) rotate(-6deg); } 100% { opacity: 1; transform: scale(1) rotate(-6deg); } }
+@keyframes fp-drop { 0% { opacity: 0; transform: translateY(-90px) rotate(-24deg) scale(1.2); } 70% { opacity: 1; transform: translateY(6px) rotate(4deg) scale(1); } 85% { transform: translateY(-3px) rotate(-1deg); } 100% { opacity: 1; transform: none; } }
+@keyframes fp-pulse-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,154,60,0.0), inset 0 0 0 1px rgba(255,154,60,0.45); } 50% { box-shadow: 0 0 26px -4px rgba(255,154,60,0.6), inset 0 0 0 1px rgba(255,180,100,0.8); } }
+.fp-spark { animation: fp-spark var(--t, 1.6s) ease-out var(--d, 0s) infinite both; }
+.fp-spark-once { animation: fp-spark 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) var(--d, 0s) both; }
+.fp-row-in { animation: fp-row-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fp-badge { animation: fp-badge 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes fp-slam { 0% { opacity: 0; transform: scale(1.7); filter: blur(3px); } 60% { opacity: 1; transform: scale(0.96); filter: none; } 100% { opacity: 1; transform: none; } }
+.fp-slam { animation: fp-slam 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fp-drop { animation: fp-drop 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) 0.15s both; }
+.fp-pulse-glow { animation: fp-pulse-glow 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fp-spark, .fp-spark-once { animation: none; opacity: 0; }
+  .fp-row-in, .fp-badge, .fp-drop, .fp-pulse-glow, .fp-slam { animation: none; }
+}
 .fp-glow-in { animation: fp-glow-in 1.4s ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {

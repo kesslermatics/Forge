@@ -80,11 +80,24 @@ export function useBannerState() {
 }
 
 /** One pattern per Feuerprobe moment (actions with their own pattern get no second one). */
+const buzz = (pattern: number[]) => { try { navigator.vibrate?.(pattern); } catch { /* unsupported */ } };
 export const fpHaptic = {
-  lead: () => { try { navigator.vibrate?.([30, 50, 30, 50, 70]); } catch { /* unsupported */ } },
-  order: () => { try { navigator.vibrate?.([14, 40, 34]); } catch { /* unsupported */ } },
-  lane: () => { try { navigator.vibrate?.([44, 30, 14]); } catch { /* unsupported */ } },
+  lead: () => buzz([30, 50, 30, 50, 70]),
+  order: () => buzz([14, 40, 34]),
+  lane: () => buzz([44, 30, 14]),
   tap: () => haptic('tap'),
+  /** Both fires slam into each other when the arena opens. */
+  clash: () => buzz([10, 24, 46]),
+  /** A Zunder flies across the seam. */
+  throw: () => buzz([8, 30, 8, 60, 22]),
+  /** One hammer strike of the Zunftmeister. */
+  hammer: () => buzz([18]),
+  /** The seal of a court breaks. */
+  seal: () => buzz([12, 30, 26]),
+  /** The gauntlet is taken up: a heavy double blow. */
+  gauntlet: () => buzz([60, 60, 90]),
+  /** A count-up lands on its number. */
+  land: () => buzz([6]),
 };
 
 /** Counts from ``from`` to ``to`` in at most 1.4 s (instantly with reduced motion). */

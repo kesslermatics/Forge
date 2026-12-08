@@ -4,7 +4,9 @@ import { DIM, FAINT, LINE, ME, RIVAL, STATUS_COLOR, STATUS_LABEL, TEXT, shortDay
 /** One Zunftbuch line in a list: number, day, person, Funken, status, rule and the short calculation. */
 export default function LineRow({ line, onOpen, first = false }: { line: FpLine; onOpen: (line: FpLine) => void; first?: boolean }) {
   const struck = line.status === 'storniert';
-  return <button type="button" onClick={() => onOpen(line)} className="tap block w-full px-3.5 py-2.5 text-left" style={{ borderTop: first ? 'none' : `1px solid ${LINE}` }}>
+  // Who it belongs to shows as a strip of their fire on the left edge.
+  return <button type="button" onClick={() => onOpen(line)} className="tap relative block w-full px-3.5 py-2.5 text-left" style={{ borderTop: first ? 'none' : `1px solid ${LINE}` }}>
+    <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full" style={{ background: line.own ? ME : RIVAL, boxShadow: `0 0 8px ${line.own ? ME : RIVAL}88` }} />
     <span className="flex items-baseline gap-2">
       <span className="forge-number w-11 shrink-0 text-[11px]" style={{ color: FAINT }}>#{line.nr}</span>
       <span className="h-1.5 w-1.5 shrink-0 self-center rounded-full" style={{ background: line.own ? ME : RIVAL }} aria-label={line.name} />

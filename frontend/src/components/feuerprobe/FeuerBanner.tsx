@@ -6,7 +6,7 @@ import { ChevronRight, Coins, Flame, Gavel } from 'lucide-react';
 import Glutfront from './Glutfront';
 import { fpHaptic, readSeen, totalOf, useBannerState, useCountUp, writeSeen } from './live';
 import type { FpOrigin } from './live';
-import { DIM, FAINT, GOLD, ME, ME_HOT, RIVAL, TEXT, de, glowHex, shortDay } from './theme';
+import { DIM, FAINT, GOLD, ME, ME_HOT, RIVAL, RIVAL_HOT, SEAM, TEXT, de, glowHex, shortDay } from './theme';
 
 /**
  * The slim Feuerprobe strip on Home: both temperatures, the front and "+N heute". A tap opens the
@@ -85,32 +85,48 @@ export default function FeuerBanner() {
     </span>;
   } else {
     const rival = duel.rival.standing;
-    body = <span className="block">
-      <span className="flex items-center gap-2.5">
-        <Temp value={me.temperature} glow={me.glow} />
-        <span className="min-w-0 flex-1"><Glutfront share={duel.share} glimmend={me.glimmend > 0} flash={flash} /></span>
-        <Temp value={rival?.temperature ?? 20} glow={rival?.glow ?? null} rival />
+    body = <span className="relative block">
+      <span className="flex items-end justify-between gap-3">
+        <Side name={state.me.name} value={me.temperature} glow={me.glow} color={ME_HOT} />
+        <Side name={duel.rival.name} value={rival?.temperature ?? 20} glow={rival?.glow ?? null} color={RIVAL_HOT} right />
       </span>
-      <span className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px]">
-        <span style={{ color: DIM }}>
+      <span className="mt-2 flex items-center justify-between gap-2 text-[11.5px]">
+        <span style={{ color: 'rgba(242,236,226,0.75)' }}>
           {!duel.running ? <>Start mit dem Abstich · {shortDay(duel.started_on)}</>
-            : <><span className="forge-number" style={{ color: shownToday > 0 ? ME_HOT : DIM }}>+{de(shownToday)}</span> heute</>}
+            : <><span className="forge-number" style={{ color: shownToday > 0 ? ME_HOT : DIM }}>+{de(shownToday)}</span> heute · {duel.leader === 'me' ? 'du führst' : duel.leader === 'rival' ? `${duel.rival.name} führt` : 'Gleichstand'}</>}
         </span>
-        {notice
-          ? <span className="inline-flex min-w-0 items-center gap-1 truncate font-semibold" style={{ color: bilanzReady || stakeAsk ? GOLD : ME_HOT }}>{bilanzReady || stakeAsk ? <Coins size={12} className="shrink-0" /> : <Gavel size={12} className="shrink-0" />}<span className="truncate">{notice}</span></span>
-          : <span className="truncate" style={{ color: FAINT }}>{duel.rival.name}</span>}
+        {notice && <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full px-2 py-0.5 font-semibold" style={{ color: bilanzReady || stakeAsk ? GOLD : ME_HOT, background: 'rgba(10,8,6,0.45)' }}>{bilanzReady || stakeAsk ? <Coins size={12} className="shrink-0" /> : <Gavel size={12} className="shrink-0" />}<span className="truncate">{notice}</span></span>}
       </span>
     </span>;
   }
 
+  // With a duel the strip is a small arena: both fires pressed together, the seam between them.
+  const front = duel && me ? Math.max(0.08, Math.min(0.92, duel.running ? duel.share : 0.5)) : null;
   return <>
     <button ref={ref} type="button" onClick={open} aria-label="Feuerprobe öffnen"
-      className="tap forge-anim block w-full rounded-2xl px-3.5 py-3 text-left"
-      style={{ background: 'linear-gradient(90deg, rgba(255,154,60,0.07), rgba(255,247,235,0.025) 50%, rgba(111,159,232,0.06))', border: '1px solid rgba(255,154,60,0.14)' }}>
+      className="tap forge-anim relative block w-full overflow-hidden rounded-2xl px-4 py-3.5 text-left"
+      style={{ background: front === null ? 'linear-gradient(90deg, rgba(255,154,60,0.07), rgba(255,247,235,0.025) 50%, rgba(111,159,232,0.06))' : '#0e0b09', border: '1px solid rgba(255,154,60,0.18)' }}>
+      {front !== null && <>
+        <span aria-hidden="true" className="absolute inset-y-0 left-0" style={{ width: `${front * 100}%`, background: 'linear-gradient(90deg, rgba(255,106,16,0.42), rgba(255,150,60,0.24) 75%, rgba(255,214,150,0.45))', transition: 'width 1.1s cubic-bezier(0.22,1,0.36,1)' }} />
+        <span aria-hidden="true" className="absolute inset-y-0 right-0" style={{ width: `${(1 - front) * 100}%`, background: 'linear-gradient(270deg, rgba(62,122,226,0.42), rgba(110,159,232,0.22) 75%, rgba(200,222,255,0.42))', transition: 'width 1.1s cubic-bezier(0.22,1,0.36,1)' }} />
+        <span aria-hidden="true" className={`absolute inset-y-0 w-[2px] -translate-x-1/2 ${flash ? 'fp-seam-flash' : ''}`} style={{ left: `${front * 100}%`, background: SEAM, boxShadow: `0 0 12px 3px ${SEAM}99`, transition: 'left 1.1s cubic-bezier(0.22,1,0.36,1)' }} />
+        <span aria-hidden="true" className="fp-breathe absolute inset-y-0 w-10 -translate-x-1/2" style={{ left: `${front * 100}%`, background: `radial-gradient(closest-side, ${SEAM}44, transparent)` }} />
+      </>}
       {body}
     </button>
     {flight && <SparkFlight from={flight.from} to={flight.to} count={flight.count} onDone={() => setFlight(null)} />}
   </>;
+}
+
+function Side({ name, value, glow, color, right = false }: { name: string; value: number; glow: string | null; color: string; right?: boolean }) {
+  const dot = glowHex(glow);
+  return <span className={`min-w-0 ${right ? 'text-right' : ''}`}>
+    <span className="forge-display block truncate text-[19px] leading-none" style={{ color, textShadow: '0 1px 10px rgba(0,0,0,0.5)' }}>{name}</span>
+    <span className={`mt-1 flex items-center gap-1.5 ${right ? 'justify-end' : ''}`}>
+      <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: dot, boxShadow: `0 0 6px ${dot}` }} />
+      <span className="forge-number text-[17px] leading-none" style={{ color: TEXT }}>{de(value)}<span className="ml-0.5 text-[10.5px] font-medium" style={{ color: DIM }}>°C</span></span>
+    </span>
+  </span>;
 }
 
 function Temp({ value, glow, rival = false }: { value: number; glow: string | null; rival?: boolean }) {

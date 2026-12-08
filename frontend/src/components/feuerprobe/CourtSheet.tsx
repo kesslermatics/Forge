@@ -4,6 +4,7 @@ import ForgeSheet from '../ForgeSheet';
 import { appealFeuerprobeCourt, markFeuerprobeCourtSeen } from '../../api/api';
 import type { FpCourt, FpState, FpVerdict } from '../../api/api';
 import ConfirmDialog from '../ConfirmDialog';
+import { fpHaptic } from './live';
 import { DIM, FAINT, LINE, ME, ME_HOT, RIVAL, SEAM, TEXT, de, longDay } from './theme';
 
 async function sha256(text: string) {
@@ -21,6 +22,18 @@ export default function CourtSheet({ court, onClose, onState }: { court: FpCourt
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const judged = court.status === 'geurteilt';
+
+  // The first time a verdict opens it is felt: the seal breaks, then each of your hammers strikes
+  // in time with its animation (VerdictBlock: start 1.6 s, cards 0.25 s apart, hammers 0.12 s apart).
+  useEffect(() => {
+    if (!judged || court.seen) return;
+    const timers: number[] = [];
+    if (court.kind === 'zwischen' && court.seal) timers.push(window.setTimeout(() => fpHaptic.seal(), 250));
+    (court.mine?.cards ?? []).forEach((card, i) => {
+      for (let j = 0; j < card.level; j += 1) timers.push(window.setTimeout(() => fpHaptic.hammer(), (1.6 + 0.3 + i * 0.25 + j * 0.12) * 1000 + 300));
+    });
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [court.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (judged && !court.seen) markFeuerprobeCourtSeen(court.id).catch(() => undefined);

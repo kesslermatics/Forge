@@ -20,7 +20,9 @@ export default function MonthSheet({ summary, rival, onClose }: { summary: FpMon
     if (summary.seen || marked.current) return;
     marked.current = true;
     markFeuerprobeMonthSeen(summary.id).catch(() => undefined);
-    if (summary.winner === 'me') window.setTimeout(() => fpHaptic.lead(), reduce ? 0 : 1600);
+    // The totals land, then the verdict is stamped: a festive pattern for a win, one blow otherwise.
+    window.setTimeout(() => fpHaptic.land(), reduce ? 0 : 1400);
+    window.setTimeout(() => (summary.winner === 'me' ? fpHaptic.lead() : fpHaptic.hammer()), reduce ? 0 : 1600);
   }, [summary, reduce]);
 
   const total = Math.max(1, (summary.mine ?? 0) + (summary.theirs ?? 0));
@@ -49,7 +51,7 @@ export default function MonthSheet({ summary, rival, onClose }: { summary: FpMon
         <div className="absolute inset-y-0 right-0" style={{ width: `${(reduce ? 1 - share : (summary.theirs ? theirs / total : 0)) * 100}%`, background: `linear-gradient(270deg, ${RIVAL}66, ${RIVAL})` }} />
       </div>
 
-      <section className="fp-stamp text-center" style={delay(1.5)}>
+      <section className="fp-slam text-center" style={delay(1.5)}>
         <p className="forge-display text-[30px] leading-tight" style={{ color: summary.winner === 'me' ? ME_HOT : summary.winner === 'rival' ? RIVAL : SEAM }}>{verdict}</p>
         <p className="mt-2 inline-flex items-center gap-2 rounded-2xl px-3.5 py-2 text-[14px]" style={{ color: summary.stake ? GOLD : DIM, background: summary.stake ? 'rgba(239,192,98,0.1)' : 'transparent' }}>
           {summary.stake && <Coins size={16} />}{stakeLine}
