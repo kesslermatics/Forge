@@ -27,7 +27,7 @@ from app.models import (  # noqa: E402
     FeuerprobeBooking, FeuerprobeCourt, FeuerprobeDuel, FeuerprobeLane, FeuerprobeMember, FeuerprobeOrder, ForgeExercise,
     ForgeSessionExercise, ForgeSessionSet, ForgeWorkoutSession, NutritionEntry, NutritionGoal, ProfileGoal, User, WeightEntry,
 )
-from app.services.feuerprobe import courts, data, jobs, llm, months, service  # noqa: E402
+from app.services.feuerprobe import courts, data, jobs, llm, mcp_tools, months, service  # noqa: E402
 from app.services.feuerprobe.lanes import month_end, month_start  # noqa: E402
 
 BERLIN = data.BERLIN
@@ -352,6 +352,84 @@ def test_month_stake_and_bilanz():
     check(months.view(db, duel, robert.id, day2)["prompt"] is None and months.view(db, duel, matti.id, day2)["prompt"] == "festlegen", "skip is personal")
     months.skip(db, duel, matti.id, day2)
     check(months.row(db, duel, this_month).status == "ohne", "both skipped → ohne")
+    db.close()
+
+
+def test_mcp_tools():
+    """The read-only MCP tools: rules from the code, standing with reasons, ledger and courts, with the app's masking."""
+    import json
+    Session = setup_db()
+    jobs.SessionLocal = Session
+    llm.ask_json = fake_judge(cheat=False)
+    db = Session()
+    robert = seed_user(db, "Robert", kg=64.0, slope=-0.03, kcal=1600, bench=55.0, offset=0)
+    matti = seed_user(db, "Matti", kg=76.0, slope=0.02, kcal=2850, bench=62.5, offset=1)
+    start = data.now_berlin().date() - timedelta(days=40)
+    for user in (robert, matti):
+        db.add(FeuerprobeMember(user_id=user.id, started_on=start))
+    duel = FeuerprobeDuel(user_a_id=robert.id, user_b_id=matti.id, started_on=start, stake="Döner")
+    db.add(duel)
+    db.commit()
+
+    # rules: table of contents, one chapter with the live threshold, everything, unknown topic
+    toc = mcp_tools.regeln(db, robert)
+    topics = {t["thema"] for t in toc["themen"]}
+    check({"temperatur", "glutfront", "fuehrungstage", "einsatz", "kalorien", "bahnen", "gerichte", "sichtbarkeit"} <= topics, f"topics {topics}")
+    check("52 %" in mcp_tools.regeln(db, robert, thema="fuehrungstage")["formel"], "lead threshold comes from the code")
+    check(len(mcp_tools.regeln(db, robert, thema="gerichte")["zunftordnung"]) == len(courts.CARDS), "full card catalogue")
+    check(len(mcp_tools.regeln(db, robert, thema="alles")["kapitel"]) == len(topics), "everything at once")
+    try:
+        mcp_tools.regeln(db, robert, thema="quatsch")
+        raise AssertionError("unknown topic must fail")
+    except mcp_tools.FeuerprobeToolError:
+        pass
+
+    # standing with reasons for both, and the gap to a lead day
+    stand = mcp_tools.stand(db, robert)
+    check(stand["duell"] and stand["duell"]["gegner"]["name"] == "Matti", "duel in the standing")
+    check(stand["warum"]["ich"] and stand["warum"]["Matti"], "heat breakdown for both")
+    heat = sum(row["hitze"] for row in stand["warum"]["ich"])
+    check(abs(heat - stand["ich"]["hitze"]) < 2.0, f"breakdown adds up to the heat: {heat} vs {stand['ich']['hitze']}")
+    gap = stand["duell"]["bis_zur_fuehrung"]
+    check(gap["mir_fehlen_funken_heute"] >= 0 and gap["dem_gegner_fehlen_funken_heute"] >= 0, "lead gap")
+    check(all(item["progress"] is None for item in stand["duell"]["gegner_auftraege"]["items"]), "rival order progress hidden")
+
+    # the ledger through the tool keeps the rival's private inputs hidden
+    rival_lines = mcp_tools.zunftbuch(db, matti, wer="gegner", limit=200)["zeilen"]
+    check(rival_lines and all(not line["own"] for line in rival_lines), "only Robert's lines")
+    for line in rival_lines:
+        leaked = set(line["inputs"]) & service.PRIVATE_INPUTS
+        check(not leaked, f"private inputs of the rival leaked: {leaked} in {line['rule']}")
+    kcal = mcp_tools.zunftbuch(db, matti, wer="gegner", regel="R-KCAL")["zeilen"]
+    check(kcal and all("kcal" not in line["calc"] for line in kcal), "rival calories hidden in the calculation")
+    own = mcp_tools.zunftbuch(db, robert, wer="ich", regel="R-KCAL", limit=5)["zeilen"]
+    check(own and "kcal" in own[0]["inputs"], "own calories visible")
+    window = mcp_tools.zunftbuch(db, robert, von=start, bis=start + timedelta(days=6), limit=200)["zeilen"]
+    check(window and all(start.isoformat() <= line["day"] <= (start + timedelta(days=6)).isoformat() for line in window), "date range")
+    one = mcp_tools.zunftbuch(db, matti, nr=rival_lines[0]["nr"])
+    check(one["line"]["nr"] == rival_lines[0]["nr"] and not set(one["line"]["inputs"]) & service.PRIVATE_INPUTS, "single line masked too")
+    stranger = User(username="fremd", hashed_password="x", first_name="Fremd")
+    db.add(stranger)
+    db.commit()
+    try:
+        mcp_tools.zunftbuch(db, stranger, nr=rival_lines[0]["nr"])
+        raise AssertionError("a stranger must not read the line")
+    except mcp_tools.FeuerprobeToolError:
+        pass
+
+    # courts: sealed ones stay sealed, judged ones come with both verdicts
+    listed = mcp_tools.gerichte(db, robert)["gerichte"]
+    sealed = [c for c in listed if c["status"] != "geurteilt" and c["kind"] == "zwischen"]
+    check(sealed, "a sealed draw exists")
+    detail = mcp_tools.gerichte(db, robert, gericht_id=sealed[0]["id"])
+    check(detail["cards"] is None and detail["mine"] is None and detail["seal"], "sealed cards stay hidden")
+    asyncio.run(jobs.run_duel(duel.id))
+    db.expire_all()
+    judged = [c for c in mcp_tools.gerichte(db, robert)["gerichte"] if c["status"] == "geurteilt"]
+    check(judged and judged[0]["funken"], "judged courts with totals")
+    full = mcp_tools.gerichte(db, robert, gericht_id=judged[0]["id"])
+    check(full["mine"]["cards"] and full["theirs"]["cards"], "both verdicts in detail")
+    check(json.dumps(mcp_tools.stand(db, matti), default=str), "standing serialises")
     db.close()
 
 

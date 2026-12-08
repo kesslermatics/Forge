@@ -272,7 +272,8 @@ def serialize_line(line: FeuerprobeBooking, *, settled: date, net: dict[str, flo
 
 
 def ledger_lines(db: Session, viewer: User, *, who: str = "alle", rule: str | None = None, day: date | None = None,
-                 source_type: str | None = None, before: int | None = None, limit: int = 60) -> list[dict]:
+                 source_type: str | None = None, before: int | None = None, limit: int = 60,
+                 day_from: date | None = None, day_to: date | None = None) -> list[dict]:
     duel = open_duel(db, viewer.id)
     users = [viewer.id]
     names = {str(viewer.id): display_name(viewer)}
@@ -291,6 +292,10 @@ def ledger_lines(db: Session, viewer: User, *, who: str = "alle", rule: str | No
         query = query.filter(FeuerprobeBooking.rule == rule)
     if day:
         query = query.filter(FeuerprobeBooking.day == day)
+    if day_from:
+        query = query.filter(FeuerprobeBooking.day >= day_from)
+    if day_to:
+        query = query.filter(FeuerprobeBooking.day <= day_to)
     if source_type:
         query = query.filter(FeuerprobeBooking.source_type == source_type)
     if before:

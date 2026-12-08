@@ -24,6 +24,7 @@ from app.services.nutrition_native import berlin_today
 from app.services.profile_goals import GoalError
 from app.services.chat_agent import execute_coach_tool
 from app.services.forge_plan_tools import ForgePlanToolError, PlanExerciseSpec, ProgramRoutineSpec
+from app.services.feuerprobe import mcp_tools as feuerprobe
 from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,11 @@ mcp = MCPServer(
         "(weight goal with dates, daily kcal/macro/sugar/salt targets, free-text nutrition rules), the free-text note of a day and the body weight. "
         "Day notes (day_note) are delivered with workouts and nutrition data of that day. "
         "Workout tracking itself happens in the Forge app and cannot be changed here. "
-        "Call list_plans / list_exercises / get_training_program first to obtain IDs, and only modify what the user asked for."
+        "Call list_plans / list_exercises / get_training_program first to obtain IDs, and only modify what the user asked for. "
+        "The feuerprobe_* tools read the Feuerprobe duel (a points game against a friend): feuerprobe_regeln explains every rule "
+        "and formula, feuerprobe_stand gives the current standing and why, feuerprobe_zunftbuch the individual bookings with "
+        "their calculation, feuerprobe_gerichte the verdicts of the LLM judge. They are read only and show exactly what the app "
+        "shows: the rival's calories, protein and body weight stay hidden, sealed court cards stay sealed."
     ),
     token_verifier=ForgeApiKeyVerifier(),
     auth=AuthSettings(
@@ -140,7 +145,7 @@ async def _call_sync(function: Callable[..., dict[str, Any]], **kwargs: Any) -> 
         return await run_in_threadpool(run)
     except ToolError:
         raise
-    except (ForgePlanToolError, GoalError) as exc:
+    except (ForgePlanToolError, GoalError, feuerprobe.FeuerprobeToolError) as exc:
         raise ToolError(str(exc)) from exc
     except Exception as exc:
         logger.exception("MCP tool %s failed", getattr(function, "__name__", "?"))
@@ -555,6 +560,51 @@ async def update_exercise(
         exercise_id=exercise_id, name=name, primary_muscle_group=primary_muscle_group, equipment=equipment,
         icon=icon, secondary_muscle_groups=secondary_muscle_groups, machine_profile_ids=machine_profile_ids,
     )
+
+
+# ── Feuerprobe (read only) ──────────────────────────────────────────────────────
+
+@mcp.tool()
+async def feuerprobe_regeln(
+    thema: Annotated[str | None, Field(description="Chapter id from the table of contents, or 'alles'. Omit for the table of contents.")] = None,
+) -> dict[str, Any]:
+    """Explain how the Feuerprobe computes everything: Funken, temperature, Glutfront, lead days, rank, the monthly stake,
+    every scoring rule (sets, records, calories, protein, weighing, trend, milestones, orders, lanes), the courts with the
+    full card catalogue, plausibility checks, visibility and the schedule. Numbers come straight from the code."""
+    return await _call_sync(feuerprobe.regeln, thema=thema)
+
+
+@mcp.tool()
+async def feuerprobe_stand() -> dict[str, Any]:
+    """Current Feuerprobe standing and why: both temperatures, the front share and who leads, lead days, rank, Funken today,
+    where the heat comes from per rule for both players, how many Funken are missing to a lead day, this week's orders,
+    the lanes, the month's stake, the last monthly balance and the next court."""
+    return await _call_sync(feuerprobe.stand)
+
+
+@mcp.tool()
+async def feuerprobe_zunftbuch(
+    wer: Literal["alle", "ich", "gegner"] = "alle",
+    regel: Annotated[str | None, Field(description="Rule id, e.g. R-KCAL, R-SATZ, R-BAHN, G-ZWISCHEN")] = None,
+    von: Annotated[str | None, Field(description="YYYY-MM-DD, first day (inclusive)")] = None,
+    bis: Annotated[str | None, Field(description="YYYY-MM-DD, last day (inclusive)")] = None,
+    nr: Annotated[int | None, Field(ge=1, description="One line by its number, with its full history of corrections")] = None,
+    limit: Annotated[int, Field(ge=1, le=200)] = 60,
+) -> dict[str, Any]:
+    """Read the Zunftbuch (ledger): every booking with rule, inputs, calculation, reason and status
+    (glimmend, Glut, ausgesetzt, storniert), newest first, plus the sum per player."""
+    return await _call_sync(feuerprobe.zunftbuch, wer=wer, regel=regel, von=_parse_day(von, "von"),
+                            bis=_parse_day(bis, "bis"), nr=nr, limit=limit)
+
+
+@mcp.tool()
+async def feuerprobe_gerichte(
+    gericht_id: Annotated[str | None, Field(description="Court id from the list; omit for the list")] = None,
+) -> dict[str, Any]:
+    """Read the courts of the LLM judge (Zwischengericht every two weeks, Monatsgericht at month end): without an id a list
+    with totals and nicknames; with an id the cards, levels 0-3, reasons, evidence and appeals of both players.
+    Courts that are not yet judged only show their seal."""
+    return await _call_sync(feuerprobe.gerichte, gericht_id=gericht_id)
 
 
 mcp_http_app = mcp.streamable_http_app(
