@@ -12,6 +12,7 @@ from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from app.config import settings
@@ -85,6 +86,10 @@ mcp = MCPServer(
     ),
 )
 
+# Without annotations MCP clients must assume a tool writes (readOnlyHint defaults to false, destructiveHint
+# to true) and ask before every call. The pure read tools say so; write tools keep the cautious default.
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+
 
 async def _call(name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
     access_token = get_access_token()
@@ -106,19 +111,19 @@ async def _call(name: str, arguments: dict[str, Any] | None = None) -> dict[str,
         db.close()
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_user_profile() -> dict[str, Any]:
     """Read the user's profile, daily calorie/macro targets (nutrition_targets) and the goals (weight goal, nutrition rules)."""
     return await _call("get_user_profile")
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_training_plan() -> dict[str, Any]:
     """Read native Forge training plans, descriptions, and exercises."""
     return await _call("get_training_plan")
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_latest_workout() -> dict[str, Any]:
     """Read the most recently completed workout with notes, in-workout exercise notes (session_note), the closing training_note, cardio_done/cardio_minutes and completed sets."""
     return await _call("get_latest_workout")
@@ -156,7 +161,7 @@ def _range_args(**values: Any) -> dict[str, Any]:
     return {key: value for key, value in values.items() if value is not None}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_workouts(
     start_date: Annotated[str | None, Field(description="YYYY-MM-DD, inclusive")] = None,
     end_date: Annotated[str | None, Field(description="YYYY-MM-DD, inclusive; default today")] = None,
@@ -177,7 +182,7 @@ async def get_workouts(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_exercise_history(
     exercise_name: Annotated[str, Field(min_length=1, max_length=120)],
     start_date: Annotated[str | None, Field(description="YYYY-MM-DD, inclusive")] = None,
@@ -194,7 +199,7 @@ async def get_exercise_history(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_nutrition_day(
     date: str | None = None,
     include_food_items: bool = False,
@@ -207,7 +212,7 @@ async def get_nutrition_day(
     return await _call("get_nutrition_day", arguments)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_nutrition_range(
     start_date: Annotated[str | None, Field(description="YYYY-MM-DD, inclusive")] = None,
     end_date: Annotated[str | None, Field(description="YYYY-MM-DD, inclusive; default today")] = None,
@@ -224,7 +229,7 @@ async def get_nutrition_range(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_steps(date: str | None = None) -> dict[str, Any]:
     """Read step count for YYYY-MM-DD; omit date for today.
 
@@ -234,7 +239,7 @@ async def get_steps(date: str | None = None) -> dict[str, Any]:
     return await _call("get_steps", {"date": date} if date is not None else {})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_sleep(date: str | None = None) -> dict[str, Any]:
     """Read sleep duration and stage breakdown (light, deep, REM, awake) for the night ending on YYYY-MM-DD.
 
@@ -244,7 +249,7 @@ async def get_sleep(date: str | None = None) -> dict[str, Any]:
     return await _call("get_sleep", {"date": date} if date is not None else {})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_weight_history(
     days: Annotated[int, Field(ge=7, le=365)] = 90,
 ) -> dict[str, Any]:
@@ -252,7 +257,7 @@ async def get_weight_history(
     return await _call("get_weight_history", {"days": days})
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_weekly_recaps(
     limit: Annotated[int, Field(ge=1, le=26)] = 6,
 ) -> dict[str, Any]:
@@ -268,7 +273,7 @@ class GoalScenario(BaseModel):
     extra_steps_per_day: float = Field(0, ge=0, le=40000)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_volume_and_frequency_analysis(
     weeks: Annotated[int, Field(ge=1, le=26, description="Complete weeks to analyse (default 8)")] = 8,
     end_date: Annotated[str | None, Field(description="YYYY-MM-DD; default today")] = None,
@@ -280,7 +285,7 @@ async def get_volume_and_frequency_analysis(
     return await _call("get_volume_and_frequency_analysis", _range_args(weeks=weeks, end_date=end_date))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_strength_progression_analytics(
     exercise_name: Annotated[str | None, Field(max_length=120, description="Exact name for one lift with a timeline; omit for a summary of the most-trained lifts")] = None,
     start_date: str | None = None,
@@ -295,7 +300,7 @@ async def get_strength_progression_analytics(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_metabolic_trend_analysis(
     windows: Annotated[list[Annotated[int, Field(ge=7, le=120)]] | None, Field(max_length=4, description="Window lengths in days; default [30, 60, 90]")] = None,
 ) -> dict[str, Any]:
@@ -303,7 +308,7 @@ async def get_metabolic_trend_analysis(
     return await _call("get_metabolic_trend_analysis", _range_args(windows=windows))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_macro_adherence_score(
     start_date: str | None = None,
     end_date: str | None = None,
@@ -316,7 +321,7 @@ async def get_macro_adherence_score(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_sleep_and_performance_correlation(
     start_date: str | None = None,
     end_date: str | None = None,
@@ -329,7 +334,7 @@ async def get_sleep_and_performance_correlation(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_performance_correlations(
     start_date: str | None = None,
     end_date: str | None = None,
@@ -339,7 +344,7 @@ async def get_performance_correlations(
     return await _call("get_performance_correlations", _range_args(start_date=start_date, end_date=end_date, days=days))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def project_goal_timeline(
     target_weight_kg: Annotated[float | None, Field(ge=30, le=300, description="Default: the target weight from the profile goals")] = None,
     scenarios: Annotated[list[GoalScenario] | None, Field(max_length=6, description="What-if cases; defaults to -200 kcal/day and +3000 steps/day when losing")] = None,
@@ -356,7 +361,7 @@ async def project_goal_timeline(
 
 # ── Goals, day note, weight ─────────────────────────────────────────────────────
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_goals() -> dict[str, Any]:
     """Read the goals: weight goal (start/target weight and date, current weight, kg to go, days left, required kg/week),
     the daily targets (kcal, protein, carbs, fat, sugar and salt limits) and the free-text nutrition rules."""
@@ -436,7 +441,7 @@ async def log_weight(
 
 # ── Training plans, split and exercise library ──────────────────────────────────
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def list_plans() -> dict[str, Any]:
     """List all training plans (routines) with IDs, ordered exercises and their set structure.
 
@@ -497,7 +502,7 @@ async def delete_plan(
     return await _call_sync(forge_plan_tools.delete_plan, plan_id=plan_id, confirm=confirm)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_training_program() -> dict[str, Any]:
     """Read the training split (rhythm): mode, ordered routine slots, weekdays and the next routine."""
     return await _call_sync(forge_plan_tools.get_training_program)
@@ -521,7 +526,7 @@ async def update_training_program(
     )
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def list_exercises() -> dict[str, Any]:
     """List all exercises with IDs, equipment, muscle groups and machine profiles, plus the allowed option values."""
     return await _call_sync(forge_plan_tools.list_exercises)
@@ -564,7 +569,7 @@ async def update_exercise(
 
 # ── Feuerprobe (read only) ──────────────────────────────────────────────────────
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def feuerprobe_regeln(
     thema: Annotated[str | None, Field(description="Chapter id from the table of contents, or 'alles'. Omit for the table of contents.")] = None,
 ) -> dict[str, Any]:
@@ -574,7 +579,7 @@ async def feuerprobe_regeln(
     return await _call_sync(feuerprobe.regeln, thema=thema)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def feuerprobe_stand() -> dict[str, Any]:
     """Current Feuerprobe standing and why: both temperatures, the front share and who leads, lead days, rank, Funken today,
     where the heat comes from per rule for both players, how many Funken are missing to a lead day, this week's orders,
@@ -582,7 +587,7 @@ async def feuerprobe_stand() -> dict[str, Any]:
     return await _call_sync(feuerprobe.stand)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def feuerprobe_zunftbuch(
     wer: Literal["alle", "ich", "gegner"] = "alle",
     regel: Annotated[str | None, Field(description="Rule id, e.g. R-KCAL, R-SATZ, R-BAHN, G-ZWISCHEN")] = None,
@@ -597,7 +602,7 @@ async def feuerprobe_zunftbuch(
                             bis=_parse_day(bis, "bis"), nr=nr, limit=limit)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def feuerprobe_gerichte(
     gericht_id: Annotated[str | None, Field(description="Court id from the list; omit for the list")] = None,
 ) -> dict[str, Any]:
