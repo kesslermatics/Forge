@@ -119,16 +119,16 @@ export default function AppLayout() {
     };
 
     useEffect(() => {
-        if (!isAuthenticated()) {
-            // An invite link opened while logged out leads back to the invite after login.
+        // An invite link opened while logged out (or with an expired session) leads back to the invite after login.
+        const rememberInvite = () => {
             if (window.location.pathname.startsWith('/feuerprobe/einladung/')) { try { sessionStorage.setItem('forge-after-login', window.location.pathname); } catch { /* private mode */ } }
-            navigate('/login'); return;
-        }
+        };
+        if (!isAuthenticated()) { rememberInvite(); navigate('/login'); return; }
         refreshUser()
             .then(u => { setUser(u); setLoadFailed(false); })
             .catch((error: unknown) => {
                 // Nur bei ungültigem/abgelaufenem Token ausloggen, nicht bei Netzwerk-/Serverfehlern.
-                if (error instanceof ApiError && error.status === 401) { logoutUser(); navigate('/login'); }
+                if (error instanceof ApiError && error.status === 401) { rememberInvite(); logoutUser(); navigate('/login'); }
                 else setLoadFailed(true);
             })
             .finally(() => setLoading(false));
