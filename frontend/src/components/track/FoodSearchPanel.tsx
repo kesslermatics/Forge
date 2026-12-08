@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Clock3, History, Leaf, ListPlus, Loader2, Plus, Search, Sparkles, X } from 'lucide-react';
 import { getRecentFoods, searchFoods, type FoodSummary, type RecentFoods, type TrackContext } from '../../api/api';
 import { haptic } from '../navigation';
+import { notifyFeuerprobe } from '../feuerprobe/live';
 import { ATTRIBUTION, BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, cacheSearch, cachedSearch, fmt, fmtAmount, foodKey, scaled } from './trackUtils';
 
 interface Props {
@@ -201,7 +202,7 @@ export default function FoodSearchPanel({ query, onQueryChange, onQuickAdd, onOp
     setAdded((state) => ({ ...state, [key]: { status: 'done', count: state[key]?.status === 'done' ? state[key].count + 1 : 1 } }));
     window.clearTimeout(timers.current[key]);
     timers.current[key] = window.setTimeout(() => setAdded((state) => { const next = { ...state }; delete next[key]; return next; }), CONFIRM_MS);
-    onQuickAdd(item).catch(() => {
+    onQuickAdd(item).then(() => notifyFeuerprobe()).catch(() => {
       haptic('warning');
       window.clearTimeout(timers.current[key]);
       setAdded((state) => ({ ...state, [key]: { status: 'error', count: 0 } }));

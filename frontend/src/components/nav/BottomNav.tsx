@@ -4,7 +4,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { haptic } from '../navigation';
 import { hasLeaveGuard, requestLeave } from '../forge/leaveGuard';
-import { AnvilIcon, ApertureIcon, CoachIcon, FuelIcon, HearthIcon } from './navIcons';
+import { AnvilIcon, CoachIcon, FuelIcon, HearthIcon } from './navIcons';
+import { totalOf, useBannerState } from '../feuerprobe/live';
+import { de } from '../feuerprobe/theme';
 import QuickMenu from './QuickMenu';
 import { TABS, markTabSwitch, rememberPath, rememberedPath, tabOf } from './tabs';
 import type { TabDef, TabId } from './tabs';
@@ -16,7 +18,7 @@ const IDLE = 'rgba(255,247,235,0.38)';
 const LIVE = '#ffb35c';
 
 const ICONS: Record<TabId, (props: { active: boolean }) => React.ReactNode> = {
-  home: HearthIcon, plan: AnvilIcon, coach: CoachIcon, fuel: FuelIcon, progress: ApertureIcon,
+  home: HearthIcon, plan: AnvilIcon, coach: CoachIcon, fuel: FuelIcon,
 };
 
 function elapsed(startedAt: string, now: number) {
@@ -46,6 +48,8 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   const reduce = useReducedMotion();
   const [menu, setMenu] = useState<{ tab: TabDef; x: number } | null>(null);
   const current = tabOf(pathname);
+  const plus = useHomePlus(pathname);
+  const { state: fp } = useBannerState();
 
   useEffect(() => { rememberPath(pathname); }, [pathname]);
 
@@ -76,13 +80,13 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   return <>
     <nav className="fixed bottom-0 left-0 right-0 z-40" aria-label="Hauptnavigation" aria-hidden={hidden || undefined}
       style={{ background: 'rgba(16,14,11,0.94)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(255,255,255,0.06)', transform: hidden ? 'translateY(110%)' : 'none', transition: 'transform 0.2s ease' }}>
-      <div className="mx-auto grid h-16 max-w-2xl grid-cols-5">
+      <div className="mx-auto grid h-16 max-w-2xl grid-cols-4">
         {TABS.map((tab) => {
           const live = tab.id === 'plan' && status.session !== null;
           const active = current?.id === tab.id;
           const color = live ? LIVE : tab.color;
-          const dot = !active && ((tab.id === 'home' && status.recapNew) || (tab.id === 'progress' && status.photoDue));
-          return <TabButton key={tab.id} tab={tab} active={active} live={live} color={color} dot={dot} reduce={Boolean(reduce)}
+          const dot = !active && tab.id === 'home' && (status.recapNew || status.photoDue || (fp?.courts_unseen ?? 0) > 0);
+          return <TabButton key={tab.id} tab={tab} active={active} live={live} color={color} dot={dot} reduce={Boolean(reduce)} plus={tab.id === 'home' ? plus : null}
             label={live && status.session ? <LiveClock startedAt={status.session.startedAt} /> : tab.label}
             ariaLabel={`${live ? 'Training läuft, zurück zum Training' : tab.label}${dot ? ', neu' : ''}`}
             onPress={() => press(tab)} onLongPress={(x) => { haptic('basket'); setMenu({ tab, x }); }} />;
@@ -94,8 +98,31 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   </>;
 }
 
-function TabButton({ tab, active, live, color, dot, reduce, label, ariaLabel, onPress, onLongPress }: {
-  tab: TabDef; active: boolean; live: boolean; color: string; dot: boolean; reduce: boolean;
+/**
+ * Funken earned away from Home (food, a finished session) make the Home icon glow and show "+N" for a
+ * moment. Home itself has the banner for that.
+ */
+function useHomePlus(pathname: string) {
+  const { state } = useBannerState();
+  const total = state?.me.standing ? totalOf(state) : null;
+  const [seen, setSeen] = useState<number | null>(total);
+  const [plus, setPlus] = useState<{ value: number; at: number } | null>(null);
+  if (total !== seen) {
+    // Adjusting state while rendering (not in an effect): React's pattern for reacting to new props.
+    setSeen(total);
+    const onHome = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
+    if (seen !== null && total !== null && total - seen >= 0.5 && !onHome) setPlus({ value: total - seen, at: (plus?.at ?? 0) + 1 });
+  }
+  useEffect(() => {
+    if (!plus) return;
+    const timer = window.setTimeout(() => setPlus(null), 2300);
+    return () => window.clearTimeout(timer);
+  }, [plus]);
+  return plus;
+}
+
+function TabButton({ tab, active, live, color, dot, reduce, plus, label, ariaLabel, onPress, onLongPress }: {
+  tab: TabDef; active: boolean; live: boolean; color: string; dot: boolean; reduce: boolean; plus: { value: number; at: number } | null;
   label: React.ReactNode; ariaLabel: string; onPress: () => void; onLongPress: (x: number) => void;
 }) {
   const timer = useRef<number | undefined>(undefined);
@@ -128,8 +155,9 @@ function TabButton({ tab, active, live, color, dot, reduce, label, ariaLabel, on
       <span className="absolute left-1/2 top-0 h-[3px] w-8 -translate-x-1/2 rounded-b-full" style={{ background: color, boxShadow: `0 0 12px ${color}, 0 0 4px ${color}` }} />
       <span className="absolute inset-0" style={{ background: `radial-gradient(60% 70% at 50% 0%, ${color}24, transparent 75%)` }} />
     </motion.span>}
-    <span className={`relative ${live ? 'nav-live' : ''}`} style={{ color: lit ? color : IDLE, transition: 'color 0.25s', filter: active ? `drop-shadow(0 0 6px ${color}66)` : undefined }}>
-      <Icon active={lit} />
+    <span key={plus?.at} className={`relative ${live ? 'nav-live' : ''} ${plus ? 'fp-icon-glow' : ''}`} style={{ color: lit || plus ? color : IDLE, transition: 'color 0.25s', filter: active ? `drop-shadow(0 0 6px ${color}66)` : undefined }}>
+      <Icon active={lit || Boolean(plus)} />
+      {plus && <span aria-live="polite" className="fp-plus forge-number pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-bold" style={{ color: '#ffd38f', textShadow: '0 0 8px rgba(255,154,60,0.8)' }}>+{de(plus.value)}</span>}
       {dot && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full" style={{ background: tab.color, boxShadow: `0 0 6px ${tab.color}`, border: '1.5px solid #100e0b' }} />}
     </span>
     <span className={`relative text-[10px] font-medium tracking-wide ${live ? 'forge-number' : ''}`} style={{ color: lit ? color : 'rgba(255,247,235,0.32)', transition: 'color 0.25s' }}>{label}</span>

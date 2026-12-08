@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     openai_reasoning_effort: str = Field(default=os.getenv("OPENROUTER_REASONING_EFFORT", "medium"), validation_alias="OPENROUTER_REASONING_EFFORT")
     # The weekly recap runs once a week, so it may use a stronger model; empty = OPENROUTER_MODEL.
     recap_model: str = os.getenv("RECAP_MODEL", "")
+    # Feuerprobe judge (courts, lane classification): fixed per court for fairness; empty = RECAP_MODEL, then OPENROUTER_MODEL.
+    feuerprobe_model: str = os.getenv("FEUERPROBE_MODEL", "")
 
     # Google Health API OAuth (optional until the integration is enabled in Google Cloud)
     google_health_client_id: str = os.getenv("GOOGLE_HEALTH_CLIENT_ID", "")

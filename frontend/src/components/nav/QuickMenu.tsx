@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, Camera, ChevronRight, Dumbbell, History, Images, ListTree, Loader2, MessageSquare, Settings, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Camera, ChevronRight, Dumbbell, Flame, History, Images, ListTree, Loader2, MessageSquare, Swords, UtensilsCrossed } from 'lucide-react';
 import { getForgeToday, getMealSlots, startForgeSession } from '../../api/api';
 import type { ForgeToday, MealSlot } from '../../api/api';
 import { haptic, useBackDismiss } from '../navigation';
 import type { TabId } from './tabs';
+import { useBannerState } from '../feuerprobe/live';
 
 const TEXT = '#f2efe9';
 const DIM = 'rgba(242,239,233,0.55)';
@@ -32,6 +33,7 @@ export default function QuickMenu({ tab, color, anchorX, session, onClose }: {
   const [slots, setSlots] = useState<MealSlot[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { state: fp } = useBannerState();
   useBackDismiss(onClose);
 
   useEffect(() => {
@@ -44,8 +46,15 @@ export default function QuickMenu({ tab, color, anchorX, session, onClose }: {
 
   const rows: Row[] = [];
   if (tab === 'home') {
-    rows.push({ key: 'history', label: 'Trainingsverlauf', icon: <History size={17} />, run: () => go('/forge/history') });
-    rows.push({ key: 'settings', label: 'Einstellungen', icon: <Settings size={17} />, run: () => go('/settings') });
+    // Progress lives on Home now: the photo rows, then the Feuerprobe.
+    rows.push({ key: 'camera', label: 'Foto machen', icon: <Camera size={17} />, strong: true, run: () => go('/forge/progress?camera=1') });
+    rows.push({ key: 'photos', label: 'Alle Fotos', icon: <Images size={17} />, run: () => go('/forge/progress') });
+    rows.push({ key: 'feuerprobe', label: 'Feuerprobe', icon: <Flame size={17} />, run: () => go('/feuerprobe') });
+    const duel = fp?.duel;
+    if (duel?.running) rows.push({
+      key: 'zunder', label: 'Zunder geben', detail: duel.zunder.sent_today ? 'Heute schon gegeben' : `an ${duel.rival.name}`, icon: <Swords size={17} />,
+      run: () => go('/feuerprobe?zunder=1'),
+    });
   }
   if (tab === 'plan') {
     if (session) rows.push({ key: 'continue', label: 'Training fortsetzen', detail: session.name, icon: <Dumbbell size={17} />, strong: true, run: () => go(`/forge/session/${session.id}`) });
@@ -73,10 +82,6 @@ export default function QuickMenu({ tab, color, anchorX, session, onClose }: {
   if (tab === 'fuel') {
     (slots ?? []).forEach((slot) => rows.push({ key: slot.id, label: slot.name, detail: 'eintragen', icon: <UtensilsCrossed size={17} />, run: () => go(`/nutrition/track/${slot.id}`) }));
     rows.push({ key: 'stats', label: 'Statistik', icon: <BarChart3 size={17} />, run: () => go('/nutrition') });
-  }
-  if (tab === 'progress') {
-    rows.push({ key: 'camera', label: 'Foto machen', icon: <Camera size={17} />, strong: true, run: () => go('/forge/progress?camera=1') });
-    rows.push({ key: 'all', label: 'Alle Fotos', icon: <Images size={17} />, run: () => go('/forge/progress') });
   }
   const loading = (tab === 'plan' && !session && !today) || (tab === 'fuel' && !slots);
 

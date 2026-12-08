@@ -119,7 +119,11 @@ export default function AppLayout() {
     };
 
     useEffect(() => {
-        if (!isAuthenticated()) { navigate('/login'); return; }
+        if (!isAuthenticated()) {
+            // An invite link opened while logged out leads back to the invite after login.
+            if (window.location.pathname.startsWith('/feuerprobe/einladung/')) { try { sessionStorage.setItem('forge-after-login', window.location.pathname); } catch { /* private mode */ } }
+            navigate('/login'); return;
+        }
         refreshUser()
             .then(u => { setUser(u); setLoadFailed(false); })
             .catch((error: unknown) => {

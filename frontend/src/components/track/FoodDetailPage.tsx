@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, Leaf, Loader2, Pencil, Plus, X } from 'lucide-react';
 import { createTrackEntry, getFoodDetail, getMealSlots, getTrackDay, updateFoodNames, type FoodDetail, type FoodNutrient, type FoodSource, type MealSlot, type NutritionGoals } from '../../api/api';
 import { canGoBack, haptic, useGoBack } from '../navigation';
+import { notifyFeuerprobe } from '../feuerprobe/live';
 import { BORDER, CARBS, DIM, FAINT, FAT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, TEXT, afterAdding, berlinToday, clearSearchCache, fmt, fmtAmount, isValidIsoDate, parseAmount, scaled, setTrackFlash, toAmountInput } from './trackUtils';
 import { OVER } from '../nutrition/overviewUtils';
 
@@ -134,6 +135,7 @@ export default function FoodDetailPage() {
     try {
       const entry = await createTrackEntry({ date, slot_id: slotId, source: food.source, source_id: food.source_id, amount: qty });
       haptic('add');
+      notifyFeuerprobe();
       setTrackFlash(entry);
       if (canGoBack()) navigate(-1);
       else navigate(slotUrl, { replace: true });

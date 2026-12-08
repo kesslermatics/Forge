@@ -1373,3 +1373,79 @@ export const decideRecapProposal = (id: string, proposalId: string, accepted: bo
     method: 'POST',
     body: JSON.stringify({ accepted }),
   });
+
+/* ── Feuerprobe (duel mode) ─────────────────────────────── */
+
+export interface FpRank { name: string; glut: number; next_name: string | null; next_at: number | null; to_next: number | null }
+export interface FpStanding { heat: number; temperature: number; glow: string | null; glut: number; glimmend: number; today: number; rank: FpRank }
+export interface FpPerson { id: string; name: string; started_on?: string | null; standing: FpStanding | null }
+export interface FpLine {
+  nr: number; at: string | null; day: string; user_id: string; name: string; own: boolean;
+  rule: string; version: number; label: string; kind: 'regel' | 'korrektur' | 'storno' | 'info' | 'gericht';
+  funken: number; status: 'glimmend' | 'glut' | 'ausgesetzt' | 'storniert'; title: string;
+  source_type: string | null; source_id: string | null; inputs: Record<string, unknown>; calc: string; reason: string;
+  flags: string[]; corrects: number | null; llm: { model?: string; prompt_version?: string; appeal?: boolean } | null;
+}
+export interface FpOrder {
+  area: 'training' | 'ernaehrung' | 'waage'; area_label: string; template: string; text: string; done: boolean; decided: boolean;
+  decided_on: string | null; funken: number | null; potential: number; progress: string | null; rate?: number | null;
+}
+export interface FpOrders { week: string | null; items: FpOrder[]; first_week: string | null }
+export interface FpLane {
+  id: string; title: string; live: boolean; leader: 'me' | 'rival' | null; mine: number | null; theirs: number | null;
+  my_exercise: string; their_exercise: string; needed: { e1rm: number; examples: string[] } | null; reasoning: string;
+}
+export interface FpLanes { month: string; lanes: FpLane[]; waiting: { mine: string; theirs: string }[]; excluded: { title: string; reasoning: string }[] }
+export interface FpCourtCard { id: string; name: string; stack: string; what: string; with_d: boolean }
+export interface FpVerdictCard { card: string; level: number; evidence: string[]; reason: string; note: string | null; d: number; funken: number }
+export interface FpVerdict { name: string; cards: FpVerdictCard[]; line: string | null; beiname: string | null; total: number; appealed: boolean; model: string | null }
+export interface FpCourt {
+  id: string; kind: 'zwischen' | 'monat'; title: string; period_start: string; period_end: string; verdict_on: string;
+  status: 'versiegelt' | 'in_arbeit' | 'geurteilt' | 'fehlgeschlagen'; seal: string | null; seen: boolean;
+  cards: FpCourtCard[] | null; nonce: string | null; mine: FpVerdict | null; theirs: FpVerdict | null;
+  can_appeal: boolean; appeal: { status: string; target_label?: string; before?: number; after?: number } | null;
+}
+export interface FpDuel {
+  id: string; started_on: string; stake: string | null; running: boolean; rival: FpPerson; share: number;
+  leader: 'me' | 'rival' | null; lead_days: { me: number; rival: number }; history: { day: string; share: number }[];
+  open_cards: { mine: boolean; theirs: boolean };
+  zunder: { received: { message: string; day: string; seen: boolean } | null; sent_today: boolean; options: string[] };
+  lanes?: FpLanes; courts?: FpCourt[]; next_court?: { zwischen: string; monat: string }; rival_orders?: FpOrders;
+}
+export interface FpState {
+  member: boolean; today: string; settled_until: string; first_scoring_day: string; me: FpPerson; duel: FpDuel | null;
+  invite: { token: string; stake: string | null; expires_at: string } | null; courts_unseen: number;
+  orders?: FpOrders; chronicle?: FpLine[];
+}
+export interface FpInvitePreview { from: string; stake: string | null; expires_at: string; state: 'offen' | 'zurueckgezogen' | 'angenommen' | 'abgelaufen' | 'eigene' | 'schon_im_duell' }
+export interface FpLineDetail { line: FpLine; history: FpLine[]; net: number }
+
+export const getFeuerprobe = () => apiRequest<FpState>('/api/feuerprobe/state', { cache: 'no-store' });
+export const getFeuerprobeBanner = () => apiRequest<FpState>('/api/feuerprobe/banner', { cache: 'no-store' });
+export const startFeuerprobe = () => apiRequest<FpState>('/api/feuerprobe/start', { method: 'POST' });
+export const createFeuerprobeInvite = (stake: string | null) =>
+  apiRequest<{ token: string; stake: string | null; expires_at: string }>('/api/feuerprobe/invites', { method: 'POST', body: JSON.stringify({ stake }) });
+export const revokeFeuerprobeInvite = () => apiRequest<{ ok: boolean }>('/api/feuerprobe/invites', { method: 'DELETE' });
+export const previewFeuerprobeInvite = (token: string) => apiRequest<FpInvitePreview>(`/api/feuerprobe/invites/${encodeURIComponent(token)}`);
+export const acceptFeuerprobeInvite = (token: string) => apiRequest<FpState>(`/api/feuerprobe/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' });
+export const endFeuerprobeDuel = () => apiRequest<FpState>('/api/feuerprobe/duel/end', { method: 'POST' });
+export const setFeuerprobeOpenCards = (value: boolean) => apiRequest<FpState>('/api/feuerprobe/duel/open-cards', { method: 'POST', body: JSON.stringify({ value }) });
+export const sendFeuerprobeZunder = (message: string) => apiRequest<FpState>('/api/feuerprobe/zunder', { method: 'POST', body: JSON.stringify({ message }) });
+export const markFeuerprobeZunderSeen = () => apiRequest<{ ok: boolean }>('/api/feuerprobe/zunder/seen', { method: 'POST' });
+export const markFeuerprobeCourtSeen = (id: string) => apiRequest<{ ok: boolean }>(`/api/feuerprobe/courts/${encodeURIComponent(id)}/seen`, { method: 'POST' });
+export const appealFeuerprobeCourt = (id: string, target: 'mine' | 'theirs') =>
+  apiRequest<FpState>(`/api/feuerprobe/courts/${encodeURIComponent(id)}/appeal`, { method: 'POST', body: JSON.stringify({ target }) });
+export const getFeuerprobeLedger = (params: { who?: 'alle' | 'ich' | 'gegner'; rule?: string; day?: string; source?: string; before?: number; limit?: number } = {}) => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') query.set(key, String(value)); });
+  const qs = query.toString();
+  return apiRequest<FpLine[]>(`/api/feuerprobe/ledger${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
+};
+export const getFeuerprobeLine = (nr: number) => apiRequest<FpLineDetail>(`/api/feuerprobe/ledger/${nr}`);
+
+/* ── Home preferences (ordering only, never scoring) ───── */
+
+export interface UiPreferences { photo_card_due_first: boolean; weigh_in_first_morning: boolean }
+export const getUiPreferences = () => apiRequest<UiPreferences>('/api/preferences', { cache: 'no-store' });
+export const updateUiPreferences = (data: Partial<UiPreferences>) =>
+  apiRequest<UiPreferences>('/api/preferences', { method: 'PATCH', body: JSON.stringify(data) });

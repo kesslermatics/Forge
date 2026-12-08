@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Ruler, ScrollText, Target, TrendingUp, UserRound } from 'lucide-react';
-import { getGoals, getGoogleHealthStatus, listPersonalApiKeys, logoutUser, updateLanguage, updateUserProfile } from '../api/api';
-import type { GoalsData, GoogleHealthStatus, PersonalApiKey, UserInfo } from '../api/api';
+import { ArrowLeft, Camera, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Ruler, Scale, ScrollText, Target, TrendingUp, UserRound } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { getGoals, getGoogleHealthStatus, getUiPreferences, listPersonalApiKeys, logoutUser, updateLanguage, updateUiPreferences, updateUserProfile } from '../api/api';
+import type { GoalsData, GoogleHealthStatus, PersonalApiKey, UiPreferences, UserInfo } from '../api/api';
 import { useLanguage } from '../i18n';
 import type { Lang } from '../i18n';
 import { useGoBack } from './navigation';
@@ -45,11 +46,13 @@ export default function SettingsPage() {
     });
     const [copied, setCopied] = useState(false);
     const [leaving, setLeaving] = useState(false);
+    const [preferences, setPreferences] = useState<UiPreferences | null>(null);
 
     useEffect(() => {
         getGoals().then(setGoals).catch(() => undefined);
         getGoogleHealthStatus().then(setHealth).catch(() => undefined);
         listPersonalApiKeys().then((result) => setKeys(result.items)).catch(() => setKeys([]));
+        getUiPreferences().then(setPreferences).catch(() => undefined);
         if (location.search.includes('google_health')) window.history.replaceState(window.history.state, '', window.location.pathname);
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -57,6 +60,14 @@ export default function SettingsPage() {
     useEffect(() => {
         if (location.hash === '#ziele' && goals) document.getElementById('ziele')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }, [location.hash, goals]);
+
+    // Only the order on Home changes, never any scoring. Shown at once, put back if saving fails.
+    const changePreference = async (patch: Partial<UiPreferences>) => {
+        const before = preferences;
+        if (before) setPreferences({ ...before, ...patch });
+        try { setPreferences(await updateUiPreferences(patch)); }
+        catch { setPreferences(before); setNotice('Die Einstellung konnte nicht gespeichert werden.'); }
+    };
 
     const changeLanguage = async (next: Lang) => {
         if (next === lang) return;
@@ -149,6 +160,15 @@ export default function SettingsPage() {
             <Row icon={<KeyRound size={18} />} label="API-Schlüssel" value={keys ? (liveKeys ? `${liveKeys} aktiv` : 'keine') : '…'} detail="Für MCP und andere Agenten" onClick={keys ? () => setSheet('keys') : undefined} />
         </Section>
 
+        <Section title="Home">
+            <SwitchRow divider={false} icon={<Camera size={18} />} label="Fotokarte nach oben, wenn ein Foto fällig ist"
+                detail="Ist das letzte Foto älter als 7 Tage, rückt die Karte nach oben und bekommt einen Punkt."
+                value={preferences?.photo_card_due_first} onChange={(value) => void changePreference({ photo_card_due_first: value })} />
+            <SwitchRow icon={<Scale size={18} />} label="Morgens zuerst wiegen"
+                detail="Vor 12 Uhr steht die Waage oben, solange heute noch nicht gewogen wurde."
+                value={preferences?.weigh_in_first_morning} onChange={(value) => void changePreference({ weigh_in_first_morning: value })} />
+        </Section>
+
         <Section title="App">
             <Row divider={false} icon={<Globe size={18} />} label="Sprache" trailing={
                 <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-xl p-0.5" role="radiogroup" aria-label="Sprache" style={{ background: 'rgba(255,247,235,0.06)' }}>
@@ -174,4 +194,22 @@ export default function SettingsPage() {
         <ConfirmDialog open={leaving} title="Abmelden?" description="Du kannst dich jederzeit wieder anmelden." confirmLabel="Abmelden"
             onCancel={() => setLeaving(false)} onConfirm={() => { logoutUser(); navigate('/login'); }} />
     </div>;
+}
+
+/** A setting that is on or off: the whole row switches. */
+function SwitchRow({ icon, label, detail, value, onChange, divider = true }: {
+    icon: ReactNode; label: string; detail: string; value: boolean | undefined; onChange: (value: boolean) => void; divider?: boolean;
+}) {
+    const on = value === true;
+    return <button type="button" role="switch" aria-checked={on} disabled={value === undefined} onClick={() => onChange(!on)}
+        className="tap flex w-full items-center gap-3 px-4 py-3.5 text-left disabled:opacity-50" style={{ borderTop: divider ? '1px solid rgba(255,247,235,0.06)' : 'none' }}>
+        <span className="shrink-0" style={{ color: EMBER }}>{icon}</span>
+        <span className="min-w-0 flex-1">
+            <span className="block text-[14.5px] leading-snug" style={{ color: TEXT }}>{label}</span>
+            <span className="mt-0.5 block text-[12px] leading-snug" style={{ color: FAINT }}>{detail}</span>
+        </span>
+        <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full transition-colors" style={{ background: on ? EMBER : 'rgba(255,247,235,0.12)' }}>
+            <span className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all" style={{ left: on ? 18 : 2 }} />
+        </span>
+    </button>;
 }

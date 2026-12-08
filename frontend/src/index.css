@@ -570,3 +570,41 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 @keyframes coach-ember { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,150,50,0.3)); opacity: 0.75; } 50% { filter: drop-shadow(0 0 10px rgba(255,150,50,0.9)); opacity: 1; } }
 .coach-ember { animation: coach-ember 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .coach-ember { animation: none; } }
+
+/* ── Feuerprobe ───────────────────────────────────────────────────────────────
+   Every animation is short and never blocks; with reduced motion everything stands still. */
+@keyframes fp-breathe { 0%, 100% { opacity: 0.55; transform: scaleY(1); } 50% { opacity: 1; transform: scaleY(1.18); } }
+@keyframes fp-glimmer { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes fp-seam-flash { 0% { box-shadow: 0 0 0 0 rgba(255,246,220,0); } 30% { box-shadow: 0 0 22px 8px rgba(255,246,220,0.95); } 100% { box-shadow: 0 0 10px 2px rgba(255,246,220,0.5); } }
+@keyframes fp-term-in { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fp-stamp { 0% { opacity: 0; transform: scale(2.2) rotate(-14deg); } 60% { opacity: 1; transform: scale(0.92) rotate(-8deg); } 100% { opacity: 1; transform: scale(1) rotate(-8deg); } }
+@keyframes fp-flip { from { transform: rotateY(180deg); } to { transform: rotateY(0deg); } }
+@keyframes fp-hammer { 0% { opacity: 0; transform: translateY(-14px) rotate(-30deg); } 70% { opacity: 1; transform: translateY(1px) rotate(4deg); } 100% { opacity: 1; transform: none; } }
+@keyframes fp-seal-left { to { transform: translateX(-26px) rotate(-24deg); opacity: 0; } }
+@keyframes fp-seal-right { to { transform: translateX(26px) rotate(24deg); opacity: 0; } }
+@keyframes fp-icon-glow { 0% { filter: drop-shadow(0 0 0 rgba(255,154,60,0)); } 40% { filter: drop-shadow(0 0 10px rgba(255,154,60,0.95)); } 100% { filter: drop-shadow(0 0 0 rgba(255,154,60,0)); } }
+@keyframes fp-plus { 0% { opacity: 0; transform: translateY(4px); } 20% { opacity: 1; transform: translateY(-6px); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+@keyframes fp-glow-in { from { box-shadow: 0 0 0 0 rgba(255,154,60,0); } 50% { box-shadow: 0 0 28px 2px rgba(255,154,60,0.55); } to { box-shadow: 0 0 0 0 rgba(255,154,60,0); } }
+
+.fp-breathe { animation: fp-breathe 4s ease-in-out infinite; transform-origin: center; }
+.fp-breathe-fast { animation: fp-breathe 1.6s ease-in-out infinite; transform-origin: center; }
+.fp-glimmer { animation: fp-glimmer 1.4s ease-in-out infinite; }
+.fp-seam-flash { animation: fp-seam-flash 1.2s ease-out both; }
+.fp-term { animation: fp-term-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fp-stamp { animation: fp-stamp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fp-flip { animation: fp-flip 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; backface-visibility: hidden; }
+.fp-hammer { animation: fp-hammer 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.fp-seal-left { animation: fp-seal-left 0.6s ease-in 0.2s both; }
+.fp-seal-right { animation: fp-seal-right 0.6s ease-in 0.2s both; }
+.fp-icon-glow { animation: fp-icon-glow 1.6s ease-out both; }
+.fp-plus { animation: fp-plus 2.2s ease-out both; }
+.fp-glow-in { animation: fp-glow-in 1.4s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-breathe, .fp-breathe-fast, .fp-glimmer, .fp-seam-flash, .fp-term, .fp-stamp, .fp-flip, .fp-hammer,
+  .fp-icon-glow, .fp-plus, .fp-glow-in { animation: none !important; }
+  .fp-seal-left, .fp-seal-right { animation: none !important; opacity: 0; }
+}
+@keyframes fp-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.fp-curve { stroke-dashoffset: 0; animation: fp-draw 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) { .fp-curve { animation: none !important; } }

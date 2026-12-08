@@ -3,10 +3,11 @@ import { useOutletContext, useNavigate } from 'react-router-dom';
 import {
     getWeightHistory, getForgeHome, getForgeSessionStory, getConsistency,
     getTrackDay, getActiveForgeSession, getForgeToday, startForgeSession, completeForgeCourse, deleteForgeSession,
+    getUiPreferences, listForgeProgressPhotos,
 } from '../api/api';
 import type {
     UserInfo, ForgeHome, ConsistencyData,
-    WeightHistoryData, WeightHistoryEntry, WeightMeasurement, TrackDay, ForgeSession, ForgeToday,
+    WeightHistoryData, WeightHistoryEntry, WeightMeasurement, TrackDay, ForgeSession, ForgeToday, UiPreferences,
 } from '../api/api';
 import { UserRound } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
@@ -21,11 +22,17 @@ import WeightGoalCard from './home/WeightGoalCard';
 import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
 import { refreshNavStatus } from './nav/useNavStatus';
+import PhotoCard from './home/PhotoCard';
+import FeuerBanner from './feuerprobe/FeuerBanner';
+import { notifyFeuerprobe } from './feuerprobe/live';
 
 const ACCENT = '#ff9a3c';
 const TEXT_DIM = 'rgba(242,236,226,0.45)';
-/** Before noon an un-weighed morning puts the scale first. */
+/** Before noon an un-weighed morning puts the scale first (switch "Morgens zuerst wiegen"). */
 const WEIGH_IN_UNTIL_HOUR = 12;
+/** A progress photo older than this is due. */
+const PHOTO_DUE_DAYS = 7;
+const DEFAULT_PREFERENCES: UiPreferences = { photo_card_due_first: true, weigh_in_first_morning: true };
 
 const berlinNow = () => {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
@@ -66,21 +73,32 @@ export default function Dashboard() {
         getActiveForgeSession().then(setActiveForgeSession).catch(() => { });
     }, []);
 
+    // The two Home switches from the settings: they only change the order here, never any scoring.
+    const [preferencesLoad] = useState(() => getUiPreferences().catch(() => DEFAULT_PREFERENCES));
+    const [preferences, setPreferences] = useState<UiPreferences>(DEFAULT_PREFERENCES);
+    const [latestPhoto, setLatestPhoto] = useState<string | null | undefined>(undefined);
+    useEffect(() => {
+        preferencesLoad.then(setPreferences);
+        listForgeProgressPhotos(1).then((result) => setLatestPhoto(result.items[0]?.taken_on ?? null)).catch(() => setLatestPhoto(null));
+    }, [preferencesLoad]);
+
     const weightRequest = useRef(0);
     const loadWeights = useCallback(() => {
         const request = ++weightRequest.current;
-        getWeightHistory().then(d => {
+        Promise.all([getWeightHistory(), preferencesLoad]).then(([d, prefs]) => {
             if (request !== weightRequest.current) return; // a newer reload is already on its way
             setWeightHistory(d.entries); setWeightLatest(d.latest); setWeightToday(d.today); setWeightGoal(d.goal);
             // Decided once: saving the morning weight must not make the card jump away under the finger.
-            setWeighInFirst((current) => current ?? (d.today.length === 0 && berlinNow().hour < WEIGH_IN_UNTIL_HOUR));
+            setWeighInFirst((current) => current ?? (prefs.weigh_in_first_morning && d.today.length === 0 && berlinNow().hour < WEIGH_IN_UNTIL_HOUR));
         }).catch(() => { });
-    }, []);
+    }, [preferencesLoad]);
 
     useEffect(() => { loadWeights(); }, [loadWeights]);
 
     // A weighing saved by the entry card shows up right away; the chart and the day's list are reloaded.
     const handleWeightSaved = useCallback((entry: WeightMeasurement) => {
+        // Sparks fly from the card that was just used into the Feuerprobe banner.
+        notifyFeuerprobe(document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
         setWeightLatest(previous => (!previous || entry.date >= previous.date ? entry : previous));
         loadWeights();
     }, [loadWeights]);
@@ -185,6 +203,10 @@ export default function Dashboard() {
         : !trackFailed && <div className="forge-skeleton h-[212px] rounded-3xl" aria-hidden="true" />;
     // Once today's training is done, the day's food comes first again.
     const trainedToday = !activeForgeSession && Boolean(forgeHome?.done_today.length);
+    const photoAge = latestPhoto ? Math.round((Date.parse(`${now.day}T12:00:00`) - Date.parse(`${latestPhoto}T12:00:00`)) / 86_400_000) : null;
+    const photoDue = photoAge !== null && photoAge > PHOTO_DUE_DAYS && preferences.photo_card_due_first;
+    const photos = latestPhoto !== undefined && <PhotoCard latest={latestPhoto} today={now.day} due={photoDue}
+        onCamera={() => navigate('/forge/progress?camera=1')} onOpen={() => navigate('/forge/progress')} />;
 
     return (
         <div className="space-y-4">
@@ -201,8 +223,12 @@ export default function Dashboard() {
                 <button type="button" onClick={() => navigate('/settings')} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: ACCENT, background: 'rgba(255,154,60,0.10)', border: '1px solid rgba(255,154,60,0.18)' }} aria-label="Profil und Einstellungen öffnen"><UserRound size={19} /></button>
             </header>
 
+            <FeuerBanner />
+
             {recap.card}
             {recap.overlays}
+
+            {photoDue && photos}
 
             {/* What is due now comes first: a running session, then the morning weigh-in, then the day. */}
             {activeForgeSession && training}
@@ -214,6 +240,7 @@ export default function Dashboard() {
 
             {weighInFirst === false && weighIn}
             {weightHistory.length > 0 && <WeightGoalCard entries={weightHistory} goal={weightGoal} today={now.day} onEditGoal={() => navigate('/settings#gewichtsziel')} />}
+            {!photoDue && photos}
 
             <DayNoteCard />
 

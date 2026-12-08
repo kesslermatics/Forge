@@ -34,6 +34,7 @@ import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
 import './recap/recap.css';
 import { refreshNavStatus } from './nav/useNavStatus';
+import { notifyFeuerprobe } from './feuerprobe/live';
 import { CoachIcon } from './nav/navIcons';
 import IncreasePrompt from './forgeSession/IncreasePrompt';
 import {
@@ -748,6 +749,8 @@ export default function ForgeSessionPage() {
       commitSession(server);
       setCompletionChanges(null);
       refreshNavStatus();
+      // The session's Funken flow into the Feuerprobe (Home icon glows, the banner counts up).
+      notifyFeuerprobe();
       haptic([20, 60, 20, 60, 40]);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setStoryOpen(true);

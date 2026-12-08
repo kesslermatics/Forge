@@ -780,3 +780,184 @@ class GoogleHealthOAuthState(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User", back_populates="google_health_oauth_states")
+
+
+# ── Feuerprobe (duel mode, docs/feuerprobe-konzept.md) ──────────────────────────────
+
+class UserUiPreference(Base):
+    """Small per-user switches for the app surface (e.g. Home ordering). Never used for scoring."""
+
+    __tablename__ = "user_ui_preferences"
+
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    data = Column(JSON, nullable=False, default=dict)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class FeuerprobeMember(Base):
+    """A user who takes part in the Feuerprobe; Funken are earned from ``started_on`` on."""
+
+    __tablename__ = "feuerprobe_members"
+
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    started_on = Column(Date, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeuerprobeDuel(Base):
+    """Two members in one continuous duel. ``ended_at`` closes it; a user has at most one open duel."""
+
+    __tablename__ = "feuerprobe_duels"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_a_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_b_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    started_on = Column(Date, nullable=False)
+    stake = Column(String(300), nullable=True)
+    open_cards_a = Column(Boolean, nullable=False, server_default="false", default=False)
+    open_cards_b = Column(Boolean, nullable=False, server_default="false", default=False)
+    ended_at = Column(DateTime(timezone=True), nullable=True)
+    ended_by = Column(UUID(as_uuid=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeuerprobeInvite(Base):
+    """The Fehdehandschuh: a single-use link, valid for 48 hours."""
+
+    __tablename__ = "feuerprobe_invites"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    token = Column(String(64), nullable=False, unique=True, index=True)
+    from_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    stake = Column(String(300), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    accepted_at = Column(DateTime(timezone=True), nullable=True)
+    accepted_by = Column(UUID(as_uuid=True), nullable=True)
+    duel_id = Column(UUID(as_uuid=True), nullable=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeuerprobeBooking(Base):
+    """One line of the Zunftbuch. Append-only: corrections are new lines that point to the one they correct.
+
+    ``key`` identifies what a line is about (rule + source + period); the sum of all lines with the
+    same key is what that source is currently worth. ``provisional`` lines glimmer until the
+    Abstich of their ``day``.
+    """
+
+    __tablename__ = "feuerprobe_bookings"
+    __table_args__ = (
+        Index("ix_feuerprobe_bookings_user_key", "user_id", "key"),
+        Index("ix_feuerprobe_bookings_user_day", "user_id", "day"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    key = Column(String(240), nullable=False)
+    rule = Column(String(16), nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    day = Column(Date, nullable=False)
+    funken = Column(Float, nullable=False, default=0.0)
+    kind = Column(String(16), nullable=False, default="regel")     # regel | korrektur | storno | info | gericht
+    source_type = Column(String(24), nullable=True)
+    source_id = Column(String(120), nullable=True)
+    title = Column(String(200), nullable=False, default="")
+    inputs = Column(JSON, nullable=False, default=dict)
+    calc = Column(Text, nullable=False, default="")
+    reason = Column(Text, nullable=False, default="")
+    flags = Column(JSON, nullable=False, default=list)
+    provisional = Column(Boolean, nullable=False, default=False)
+    corrects_id = Column(Integer, nullable=True)
+    llm = Column(JSON, nullable=True)                               # run id, model, prompt version for court lines
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class FeuerprobeLeadDay(Base):
+    """Who led a duel after the Abstich of ``day`` (frozen once written)."""
+
+    __tablename__ = "feuerprobe_lead_days"
+    __table_args__ = (UniqueConstraint("duel_id", "day", name="uq_feuerprobe_lead_day"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    duel_id = Column(UUID(as_uuid=True), ForeignKey("feuerprobe_duels.id", ondelete="CASCADE"), nullable=False, index=True)
+    day = Column(Date, nullable=False)
+    share_a = Column(Float, nullable=False)
+    leader = Column(String(1), nullable=True)                       # "a", "b" or NULL for a tie
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeuerprobeZunder(Base):
+    """A tease, once per day and person."""
+
+    __tablename__ = "feuerprobe_zunder"
+    __table_args__ = (UniqueConstraint("duel_id", "from_user_id", "day", name="uq_feuerprobe_zunder_day"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    duel_id = Column(UUID(as_uuid=True), ForeignKey("feuerprobe_duels.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    day = Column(Date, nullable=False)
+    message = Column(String(300), nullable=False)
+    seen_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeuerprobeOrder(Base):
+    """An Auftrag: one weekly task per area (training, nutrition, scale), generated from the user's own data."""
+
+    __tablename__ = "feuerprobe_orders"
+    __table_args__ = (UniqueConstraint("user_id", "week_start", "area", name="uq_feuerprobe_order_week_area"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    week_start = Column(Date, nullable=False)
+    area = Column(String(16), nullable=False)                       # training | ernaehrung | waage
+    template = Column(String(40), nullable=False)
+    params = Column(JSON, nullable=False, default=dict)
+    text = Column(String(300), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeuerprobeLane(Base):
+    """A classified exercise pair of a duel (Zweikampf). Classification is remembered across months."""
+
+    __tablename__ = "feuerprobe_lanes"
+    __table_args__ = (UniqueConstraint("duel_id", "identity_a", "identity_b", name="uq_feuerprobe_lane_pair"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    duel_id = Column(UUID(as_uuid=True), ForeignKey("feuerprobe_duels.id", ondelete="CASCADE"), nullable=False, index=True)
+    identity_a = Column(String(120), nullable=False)
+    identity_b = Column(String(120), nullable=False)
+    name_a = Column(String(255), nullable=False)
+    name_b = Column(String(255), nullable=False)
+    title = Column(String(120), nullable=False, default="")
+    convention_a = Column(String(16), nullable=False, default="unklar")   # pro_hand | summe | stange | unklar
+    convention_b = Column(String(16), nullable=False, default="unklar")
+    comparable = Column(Boolean, nullable=False, default=False)
+    reasoning = Column(Text, nullable=False, default="")
+    run = Column(JSON, nullable=True)
+    classified_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeuerprobeCourt(Base):
+    """A court (Zwischengericht or Monatsgericht) of a duel: the sealed draw and, once judged, the verdicts."""
+
+    __tablename__ = "feuerprobe_courts"
+    __table_args__ = (UniqueConstraint("duel_id", "kind", "period_start", name="uq_feuerprobe_court_period"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    duel_id = Column(UUID(as_uuid=True), ForeignKey("feuerprobe_duels.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(16), nullable=False)                       # zwischen | monat
+    period_start = Column(Date, nullable=False)
+    period_end = Column(Date, nullable=False)
+    cards = Column(JSON, nullable=False, default=list)
+    seal = Column(String(64), nullable=False, default="")
+    seal_nonce = Column(String(64), nullable=False, default="")
+    status = Column(String(16), nullable=False, default="versiegelt")   # versiegelt | geurteilt | fehlgeschlagen
+    verdicts = Column(JSON, nullable=False, default=dict)
+    model = Column(String(120), nullable=True)
+    prompt_version = Column(String(16), nullable=True)
+    seen = Column(JSON, nullable=False, default=dict)
+    appeals = Column(JSON, nullable=False, default=dict)
+    judged_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

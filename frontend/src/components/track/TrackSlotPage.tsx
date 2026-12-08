@@ -6,6 +6,7 @@ import {
   type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type TrackEntry, type TrackMacros,
 } from '../../api/api';
 import { haptic, useGoBack } from '../navigation';
+import { notifyFeuerprobe } from '../feuerprobe/live';
 import FoodSearchPanel from './FoodSearchPanel';
 import BarcodeScannerSheet from './BarcodeScannerSheet';
 import SmartTrackSheet from './SmartTrackSheet';
@@ -202,6 +203,7 @@ export default function TrackSlotPage() {
         markFresh(entry.id);
       }
       haptic('add');
+      notifyFeuerprobe();
       setBasketOpen(false);
     } catch (caught: unknown) {
       haptic('warning');

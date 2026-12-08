@@ -23,6 +23,9 @@ import PlanPreview from './preview/PlanPreview';
 import TrackDayPage from './components/track/TrackDayPage';
 import TrackSlotPage from './components/track/TrackSlotPage';
 import FoodDetailPage from './components/track/FoodDetailPage';
+import FeuerprobePage from './components/feuerprobe/FeuerprobePage';
+import ZunftbuchPage from './components/feuerprobe/ZunftbuchPage';
+import InvitePage from './components/feuerprobe/InvitePage';
 import { isAuthenticated } from './api/api';
 
 // The installed app opens at "/": with a stored token that goes straight to the app, not to the login.
@@ -57,6 +60,9 @@ function App() {
       <Route path="/forge/session/:sessionId" element={<ForgeSessionPage />} />
       <Route path="/forge/exercises/:exerciseId/history" element={<ForgeExerciseHistoryPage />} />
       <Route path="/settings" element={<SettingsPage />} />
+      <Route path="/feuerprobe" element={<FeuerprobePage />} />
+      <Route path="/feuerprobe/zunftbuch" element={<ZunftbuchPage />} />
+      <Route path="/feuerprobe/einladung/:token" element={<InvitePage />} />
     </Route>
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
   </Routes></BrowserRouter>;
