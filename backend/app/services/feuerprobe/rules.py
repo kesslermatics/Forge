@@ -280,7 +280,7 @@ HALF_LIFE_DAYS = 7.0
 TEMP_SCALE = 0.8
 TEMP_START = 20.0
 TEMP_MAX = 1538.0
-LEAD_SHARE = 0.505
+LEAD_SHARE = 0.52             # a lead day needs a real lead: the training rhythm alone moves the front by ±2 %
 RANKS = ((0, "Lehrling"), (5000, "Geselle"), (15000, "Meister"), (40000, "Altmeister"))
 GLOW = ((550, "Dunkelrot"), (750, "Kirschrot"), (850, "Hellrot"), (950, "Orange"), (1050, "Gelb"),
         (1200, "Hellgelb"), (1300, "Weißglut"), (1538, "Schmelzpunkt"))

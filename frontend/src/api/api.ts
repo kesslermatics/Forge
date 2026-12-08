@@ -1393,6 +1393,8 @@ export interface FpOrder {
 export interface FpOrders { week: string | null; items: FpOrder[]; first_week: string | null }
 export interface FpLane {
   id: string; title: string; live: boolean; leader: 'me' | 'rival' | null; mine: number | null; theirs: number | null;
+  /** Who closed last month ahead, and both values then (only on live lanes). */
+  holder: 'me' | 'rival' | null; prev_mine: number | null; prev_theirs: number | null;
   my_exercise: string; their_exercise: string; needed: { e1rm: number; examples: string[] } | null; reasoning: string;
 }
 export interface FpLanes { month: string; lanes: FpLane[]; waiting: { mine: string; theirs: string }[]; excluded: { title: string; reasoning: string }[] }
@@ -1411,6 +1413,20 @@ export interface FpDuel {
   open_cards: { mine: boolean; theirs: boolean };
   zunder: { received: { message: string; day: string; seen: boolean } | null; sent_today: boolean; options: string[] };
   lanes?: FpLanes; courts?: FpCourt[]; next_court?: { zwischen: string; monat: string }; rival_orders?: FpOrders;
+  /** The stake of the current month and what the app should ask. */
+  month?: FpMonth;
+  /** Monatsbilanzen, newest first (the banner gets only the latest). */
+  months?: FpMonthSummary[];
+}
+export interface FpMonth {
+  month: string; label: string; stake: string | null; status: 'offen' | 'vorgeschlagen' | 'steht' | 'ohne';
+  mine: boolean; skipped: boolean; open: boolean; until: string; starts: string; prompt: 'festlegen' | 'antworten' | null;
+  declined: { text: string | null; by_me: boolean; own: boolean } | null;
+}
+export interface FpMonthSummary {
+  id: string; month: string; label: string; days: number | null; mine: number | null; theirs: number | null;
+  lead_days: { me: number | null; rival: number | null }; court: { mine: number | null; theirs: number | null };
+  beiname: { mine: string | null; theirs: string | null }; winner: 'me' | 'rival' | null; stake: string | null; seen: boolean;
 }
 export interface FpState {
   member: boolean; today: string; settled_until: string; first_scoring_day: string; me: FpPerson; duel: FpDuel | null;
@@ -1441,6 +1457,11 @@ export const getFeuerprobeLedger = (params: { who?: 'alle' | 'ich' | 'gegner'; r
   const qs = query.toString();
   return apiRequest<FpLine[]>(`/api/feuerprobe/ledger${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
 };
+export const proposeFeuerprobeStake = (text: string) => apiRequest<FpState>('/api/feuerprobe/month/stake', { method: 'POST', body: JSON.stringify({ text }) });
+export const acceptFeuerprobeStake = () => apiRequest<FpState>('/api/feuerprobe/month/stake/accept', { method: 'POST' });
+export const declineFeuerprobeStake = () => apiRequest<FpState>('/api/feuerprobe/month/stake/decline', { method: 'POST' });
+export const skipFeuerprobeStake = () => apiRequest<FpState>('/api/feuerprobe/month/stake/skip', { method: 'POST' });
+export const markFeuerprobeMonthSeen = (id: string) => apiRequest<{ ok: boolean }>(`/api/feuerprobe/month/${encodeURIComponent(id)}/seen`, { method: 'POST' });
 export const getFeuerprobeLine = (nr: number) => apiRequest<FpLineDetail>(`/api/feuerprobe/ledger/${nr}`);
 
 /* ── Home preferences (ordering only, never scoring) ───── */

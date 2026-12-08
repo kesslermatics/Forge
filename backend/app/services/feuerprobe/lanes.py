@@ -356,11 +356,25 @@ def view(duel: FeuerprobeDuel, lanes: list[FeuerprobeLane], snap_a: Snapshot, sn
         eb = _best(efforts(snap_b, body_b, lane.identity_b, lane.convention_b, start, today))
         mine, theirs = (ea, eb) if me_is_a else (eb, ea)
         live = month_from_key(lane.run["month"]) < current if lane.run else False
+        # Who closed last month ahead: the holder, and the mark a live conquest is measured against
+        # until the rival lifts this month (the same fallback lane_bookings uses).
+        prev_mine = prev_theirs = holder = None
+        if live:
+            prev_end = current - timedelta(days=1)
+            prev_start = max(month_start(prev_end), duel.started_on)
+            pa = _best(efforts(snap_a, body_a, lane.identity_a, lane.convention_a, prev_start, prev_end))
+            pb = _best(efforts(snap_b, body_b, lane.identity_b, lane.convention_b, prev_start, prev_end))
+            prev_mine, prev_theirs = (pa, pb) if me_is_a else (pb, pa)
+            if prev_mine and (not prev_theirs or prev_mine.rel > prev_theirs.rel):
+                holder = "me"
+            elif prev_theirs and (not prev_mine or prev_theirs.rel > prev_mine.rel):
+                holder = "rival"
+        target = theirs or prev_theirs
         my_kind = "langhantel" if (lane.convention_a if me_is_a else lane.convention_b) == "stange" else "kurzhantel"
         my_kg = (body_a if me_is_a else body_b).body_kg(today)
         needed = None
-        if theirs and my_kg:
-            needed_e1rm = rules.e1rm_needed(theirs.rel, my_kg)
+        if target and my_kg:
+            needed_e1rm = rules.e1rm_needed(target.rel, my_kg)
             if (lane.convention_a if me_is_a else lane.convention_b) == "summe":
                 needed_e1rm *= 2
             needed = {"e1rm": round(needed_e1rm, 1), "examples": _example_sets(needed_e1rm, my_kind)}
@@ -371,9 +385,11 @@ def view(duel: FeuerprobeDuel, lanes: list[FeuerprobeLane], snap_a: Snapshot, sn
             leader = "rival"
         items.append({"id": str(lane.id), "title": lane.title, "live": live, "leader": leader,
                       "mine": round(mine.rel, 2) if mine else None, "theirs": round(theirs.rel, 2) if theirs else None,
+                      "holder": holder, "prev_mine": round(prev_mine.rel, 2) if prev_mine else None,
+                      "prev_theirs": round(prev_theirs.rel, 2) if prev_theirs else None,
                       "my_exercise": lane.name_a if me_is_a else lane.name_b,
                       "their_exercise": lane.name_b if me_is_a else lane.name_a,
-                      "needed": needed if leader != "me" else None, "reasoning": lane.reasoning})
+                      "needed": needed if leader == "rival" or (leader is None and holder != "me") else None, "reasoning": lane.reasoning})
     pending = candidates(snap_a, snap_b, start, min(end, today), known)
     waiting = [{"mine": (a.name if me_is_a else b.name), "theirs": (b.name if me_is_a else a.name)} for a, b in pending]
     excluded = [{"title": lane.title, "reasoning": lane.reasoning} for lane in lanes if not lane.comparable]

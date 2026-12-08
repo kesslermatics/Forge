@@ -13,7 +13,7 @@ from app.models import (
     FeuerprobeBooking, FeuerprobeCourt, FeuerprobeDuel, FeuerprobeInvite, FeuerprobeLane, FeuerprobeLeadDay, FeuerprobeMember,
     FeuerprobeZunder, User,
 )
-from app.services.feuerprobe import courts, data, engine, lanes, ledger, orders, rules
+from app.services.feuerprobe import courts, data, engine, lanes, ledger, months, orders, rules
 from app.services.feuerprobe.format import de, pct
 
 log = logging.getLogger(__name__)
@@ -152,6 +152,7 @@ def accept_invite(db: Session, invite: FeuerprobeInvite, user: User, start: date
     invite.accepted_at = datetime.now(timezone.utc)
     invite.accepted_by = user.id
     invite.duel_id = duel.id
+    months.start_with_invite(db, duel, invite.stake)
     return duel
 
 
@@ -383,6 +384,7 @@ def sync_duel(db: Session, duel: FeuerprobeDuel, *, moment: datetime | None = No
             ledger.reconcile(db, user_id, verdicts, rules_scope=("G-ZWISCHEN", "G-MONAT"), key_prefix=courts.court_prefix(duel.id))
         courts.ensure_courts(db, duel, today, settled)
         update_lead_days(db, duel, settled)
+        months.close_months(db, duel, settled)
     return snap_a, snap_b
 
 
@@ -516,6 +518,8 @@ def state(db: Session, user: User, *, full: bool = True, moment: datetime | None
             },
         }
         result["courts_unseen"] = courts.unseen(db, duel, user.id)
+        result["duel"]["month"] = months.view(db, duel, user.id, today)
+        result["duel"]["months"] = months.summaries(db, duel, mine_is_a, user.id, limit=12 if full else 1)
         if full:
             names = {"a" if mine_is_a else "b": display_name(user), "b" if mine_is_a else "a": display_name(rival)}
             lane_rows = db.query(FeuerprobeLane).filter(FeuerprobeLane.duel_id == duel.id).all()
@@ -536,5 +540,6 @@ def _next_court(duel: FeuerprobeDuel, today: date) -> dict[str, str]:
     verdict = courts.first_verdict_monday(duel.started_on)
     while verdict <= today:
         verdict += timedelta(days=14)
-    month_close = lanes.month_end(today) + timedelta(days=1)
+    # The next Monatsgericht: the first month with enough duel days (a short start month has none).
+    month_close = lanes.month_end(months.current_month(duel, today)) + timedelta(days=1)
     return {"zwischen": verdict.isoformat(), "monat": month_close.isoformat()}

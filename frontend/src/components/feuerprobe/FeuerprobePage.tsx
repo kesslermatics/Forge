@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Check, Copy, Flame, Gavel, Info, Loader2, Share2, Swords, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ChevronRight, Coins, Copy, Flame, Gavel, Info, Loader2, Share2, Swords, X } from 'lucide-react';
 import {
   createFeuerprobeInvite, endFeuerprobeDuel, getFeuerprobe, markFeuerprobeZunderSeen, revokeFeuerprobeInvite,
   sendFeuerprobeZunder, setFeuerprobeOpenCards, startFeuerprobe,
 } from '../../api/api';
-import type { FpCourt, FpDuel, FpLanes, FpLine, FpOrder, FpOrders, FpPerson, FpState } from '../../api/api';
+import type { FpCourt, FpDuel, FpLane, FpLanes, FpLine, FpMonthSummary, FpOrder, FpOrders, FpPerson, FpState } from '../../api/api';
 import { useGoBack } from '../navigation';
 import ConfirmDialog from '../ConfirmDialog';
 import { FORGE_BUTTON } from '../forgeSession/shared';
@@ -14,6 +14,8 @@ import Glutfront from './Glutfront';
 import LineRow from './LineRow';
 import LineSheet from './LineSheet';
 import CourtSheet from './CourtSheet';
+import StakeCard from './StakeCard';
+import MonthSheet from './MonthSheet';
 import InfoSheet from './info/InfoSheet';
 import { CHAPTER_FOR_RULE } from './info/chapters';
 import { fpHaptic, loadBanner } from './live';
@@ -35,6 +37,7 @@ export default function FeuerprobePage() {
   const [info, setInfo] = useState<{ chapter: string | null; line: FpLine | null } | null>(null);
   const [line, setLine] = useState<FpLine | null>(null);
   const [courtId, setCourtId] = useState<string | null>(null);
+  const [monthId, setMonthId] = useState<string | null>(null);
   const [seenNr] = useState(readNr);
   const felt = useRef(false);
   const [params, setParams] = useSearchParams();
@@ -66,6 +69,8 @@ export default function FeuerprobePage() {
 
   const explain = (chapter: string) => setInfo({ chapter, line: null });
   const court = state?.duel?.courts?.find((item) => item.id === courtId) ?? null;
+  const bilanz = state?.duel?.months?.find((item) => item.id === monthId) ?? null;
+  const latest = state?.duel?.months?.[0];
 
   if (!state && !error) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: ME }} /></div>;
 
@@ -82,6 +87,8 @@ export default function FeuerprobePage() {
 
     {error && <p role="alert" className="rounded-2xl px-4 py-3 text-[13px]" style={{ color: '#fca5a5', background: 'rgba(239,68,68,0.08)' }}>{error}</p>}
 
+    {state?.duel?.month && <StakeCard month={state.duel.month} rival={state.duel.rival.name} onState={apply} />}
+    {state?.duel && latest && !latest.seen && <BilanzReady summary={latest} onOpen={() => setMonthId(latest.id)} />}
     {state && !state.duel && <Lobby state={state} onState={apply} onError={setError} onExplain={explain} />}
     {state?.duel && !state.duel.running && <Pending duel={state.duel} />}
     {state?.duel && state.duel.running && <>
@@ -93,9 +100,10 @@ export default function FeuerprobePage() {
     </>}
     {state?.member && !!state.chronicle?.length && <Chronicle lines={state.chronicle} seenNr={seenNr} onOpen={setLine} onAll={() => navigate('/feuerprobe/zunftbuch')} onExplain={explain} />}
     {state?.duel?.running && state.duel.zunder.options.length > 0 && <ZunderSend duel={state.duel} onState={apply} onError={setError} />}
-    {state?.duel && <Pakt duel={state.duel} onState={apply} onError={setError} />}
+    {state?.duel && <Pakt duel={state.duel} onState={apply} onError={setError} onMonth={setMonthId} onExplain={explain} />}
 
     {line && <LineSheet line={line} onClose={() => setLine(null)} onExplain={(item) => { setLine(null); setInfo({ chapter: CHAPTER_FOR_RULE[item.rule] ?? null, line: item }); }} />}
+    {bilanz && state?.duel && <MonthSheet summary={bilanz} rival={state.duel.rival.name} onClose={() => { setMonthId(null); void load(); loadBanner().catch(() => undefined); }} />}
     {court && <CourtSheet court={court} onClose={() => { setCourtId(null); void load(); loadBanner().catch(() => undefined); }} onState={apply} />}
     {info && <InfoSheet state={state} chapter={info.chapter} line={info.line} onClose={() => setInfo(null)} />}
   </div>;
@@ -182,9 +190,9 @@ function Gauntlet({ state, onState, onError }: { state: FpState; onState: (s: Fp
         <button type="button" onClick={() => setRevoking(true)} aria-label="Zurückziehen" className="tap flex h-11 w-12 items-center justify-center rounded-2xl" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={17} /></button>
       </div>
     </> : <>
-      <p className="mt-2 text-[13px] leading-relaxed" style={{ color: DIM }}>Fordere jemanden heraus. Das Duell beginnt mit dem Abstich nach der Annahme. Ein Einsatz ist freiwillig, die App hält ihn nur fest.</p>
+      <p className="mt-2 text-[13px] leading-relaxed" style={{ color: DIM }}>Fordere jemanden heraus. Das Duell beginnt mit dem Abstich nach der Annahme. Einen Einsatz legt ihr jeden Monat neu fest, wer im Monat mehr Funken sammelt, gewinnt ihn.</p>
       <label className="mt-3 block">
-        <span className="text-[11.5px] font-semibold" style={{ color: FAINT }}>Einsatz (optional)</span>
+        <span className="text-[11.5px] font-semibold" style={{ color: FAINT }}>Einsatz für den ersten Monat (optional)</span>
         <input value={stake} maxLength={300} onChange={(event) => setStake(event.target.value)} placeholder="z. B. Verlierer zahlt das Steak"
           className="mt-1 h-11 w-full rounded-xl px-3 text-[14px] outline-none" style={{ color: TEXT, background: 'rgba(255,247,235,0.04)', border: `1px solid ${LINE}` }} />
       </label>
@@ -340,6 +348,14 @@ function OrderRow({ order }: { order: FpOrder }) {
 
 /* ── Bahnen ─────────────────────────────────────────────────────── */
 
+/** "live · Halter: Matti · du liegst vorn": last month's holder, then who is ahead this month. */
+function laneStatus(lane: FpLane, rival: string): string {
+  const parts = [lane.live ? 'live' : 'ab nächstem Monat live'];
+  if (lane.holder) parts.push(`Halter: ${lane.holder === 'me' ? 'du' : rival}`);
+  if (lane.leader) parts.push(lane.leader === 'me' ? 'du liegst vorn' : `${rival} liegt vorn`);
+  return parts.join(' · ');
+}
+
 function Lanes({ lanes, rival, onExplain }: { lanes: FpLanes; rival: string; onExplain: (c: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!lanes.lanes.length && !lanes.waiting.length && !lanes.excluded.length) return null;
@@ -350,7 +366,7 @@ function Lanes({ lanes, rival, onExplain }: { lanes: FpLanes; rival: string; onE
         <button type="button" onClick={() => setOpen(expanded ? null : lane.id)} aria-expanded={expanded} className="tap flex w-full items-center gap-2 px-3 py-2.5 text-left">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13.5px]" style={{ color: TEXT }}>{lane.title}</span>
-            <span className="block text-[11.5px]" style={{ color: DIM }}>{lane.live ? 'live' : 'ab nächstem Monat live'}{lane.leader === 'me' ? ' · deine Bahn' : lane.leader === 'rival' ? ` · ${rival} hält sie` : ''}</span>
+            <span className="block truncate text-[11.5px]" style={{ color: DIM }}>{laneStatus(lane, rival)}</span>
           </span>
           <span className="shrink-0 text-right text-[13px]">
             <span className="forge-number" style={{ color: lane.leader === 'me' ? ME : DIM }}>{de(lane.mine, 2)}</span>
@@ -360,6 +376,7 @@ function Lanes({ lanes, rival, onExplain }: { lanes: FpLanes; rival: string; onE
         </button>
         {expanded && <div className="forge-expand space-y-1.5 px-3 pb-3 text-[12px] leading-relaxed" style={{ color: DIM }}>
           <p><span style={{ color: ME }}>Du:</span> {lane.my_exercise} · <span style={{ color: RIVAL }}>{rival}:</span> {lane.their_exercise}</p>
+          {lane.holder && <p>Halter seit dem Monatsschluss: <span style={{ color: lane.holder === 'me' ? ME : RIVAL }}>{lane.holder === 'me' ? 'du' : rival}</span> (<span className="forge-number">{de(lane.prev_mine, 2)}</span> : <span className="forge-number">{de(lane.prev_theirs, 2)}</span>).{lane.mine === null && lane.theirs === null ? ' Diesen Monat hat noch keiner gehoben.' : ''}</p>}
           {lane.needed && <p>Zum Übernehmen brauchst du ein e1RM von <span className="forge-number" style={{ color: TEXT }}>{de(lane.needed.e1rm, 1)} kg</span>{lane.needed.examples.length ? `, etwa ${lane.needed.examples.join(' oder ')}` : ''}.</p>}
           {lane.reasoning && <p style={{ color: FAINT }}>{lane.reasoning}</p>}
         </div>}
@@ -421,7 +438,21 @@ function ZunderSend({ duel, onState, onError }: { duel: FpDuel; onState: (s: FpS
   </Section>;
 }
 
-function Pakt({ duel, onState, onError }: { duel: FpDuel; onState: (s: FpState) => void; onError: (e: string | null) => void }) {
+const STAKE_STATUS: Record<string, string> = { steht: 'steht', vorgeschlagen: 'vorgeschlagen', offen: 'noch offen', ohne: 'ohne Einsatz' };
+
+function BilanzReady({ summary, onOpen }: { summary: FpMonthSummary; onOpen: () => void }) {
+  return <button type="button" onClick={onOpen} className="tap fp-glow-in flex w-full items-center gap-3 rounded-3xl px-4 py-3.5 text-left"
+    style={{ background: 'linear-gradient(160deg, rgba(239,192,98,0.14), rgba(255,247,235,0.03))', border: '1px solid rgba(239,192,98,0.35)' }}>
+    <Coins size={20} style={{ color: GOLD }} />
+    <span className="min-w-0 flex-1">
+      <span className="forge-display block text-[19px]" style={{ color: TEXT }}>Monatsbilanz {summary.label}</span>
+      <span className="block text-[12px]" style={{ color: DIM }}>liegt bereit{summary.stake ? ' · mit Einsatz' : ''}</span>
+    </span>
+    <ChevronRight size={17} style={{ color: GOLD }} />
+  </button>;
+}
+
+function Pakt({ duel, onState, onError, onMonth, onExplain }: { duel: FpDuel; onState: (s: FpState) => void; onError: (e: string | null) => void; onMonth: (id: string) => void; onExplain: (c: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [ending, setEnding] = useState(false);
   const toggle = async () => {
@@ -432,12 +463,32 @@ function Pakt({ duel, onState, onError }: { duel: FpDuel; onState: (s: FpState) 
     setBusy(true); onError(null);
     try { onState(await endFeuerprobeDuel()); setEnding(false); } catch (caught) { onError(message(caught, 'Beenden ging nicht.')); } finally { setBusy(false); }
   };
-  return <Section title="Pakt">
-    {duel.stake && <p className="text-[13px]" style={{ color: DIM }}>Einsatz: <span style={{ color: GOLD }}>{duel.stake}</span></p>}
-    <button type="button" role="switch" aria-checked={duel.open_cards.mine} disabled={busy} onClick={() => void toggle()} className="tap mt-2 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left disabled:opacity-60" style={{ background: 'rgba(255,247,235,0.03)' }}>
+  const month = duel.month;
+  return <Section title="Pakt" chapter="einsatz" onExplain={onExplain}>
+    {month && <div className="rounded-2xl px-3 py-2.5" style={{ background: 'rgba(255,247,235,0.03)' }}>
+      <p className="text-[11.5px] font-semibold" style={{ color: FAINT }}>Einsatz {month.label}</p>
+      <p className="mt-0.5 text-[14px]" style={{ color: month.status === 'steht' ? GOLD : DIM }}>
+        {month.status === 'steht' || month.status === 'vorgeschlagen' ? `„${month.stake}“ · ${STAKE_STATUS[month.status]}` : STAKE_STATUS[month.status]}
+      </p>
+      {!month.open && month.status !== 'steht' && <p className="mt-0.5 text-[11.5px]" style={{ color: FAINT }}>Der nächste Einsatz wird am Monatsanfang festgelegt.</p>}
+    </div>}
+    {!!duel.months?.length && <ul className="mt-2 space-y-1">
+      {duel.months.map((item) => <li key={item.id}>
+        <button type="button" onClick={() => onMonth(item.id)} className="tap block w-full rounded-xl px-3 py-2 text-left text-[12.5px]" style={{ background: 'rgba(255,247,235,0.02)' }}>
+          <span className="flex items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate" style={{ color: TEXT }}>{item.label}</span>
+            <span className="shrink-0"><span className="forge-number" style={{ color: ME }}>{de(item.mine ?? 0)}</span><span style={{ color: FAINT }}> : </span><span className="forge-number" style={{ color: RIVAL }}>{de(item.theirs ?? 0)}</span></span>
+          </span>
+          <span className="mt-0.5 block truncate text-[11.5px]" style={{ color: item.winner === 'me' ? ME_HOT : item.winner === 'rival' ? RIVAL : FAINT }}>
+            {item.winner === 'me' ? 'gewonnen' : item.winner === 'rival' ? 'verloren' : 'Gleichstand'}{item.stake ? ` · „${item.stake}“` : ' · ohne Einsatz'}
+          </span>
+        </button>
+      </li>)}
+    </ul>}
+    <button type="button" role="switch" aria-checked={duel.open_cards.mine} disabled={busy} onClick={() => void toggle()} className="tap mt-3 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left disabled:opacity-60" style={{ background: 'rgba(255,247,235,0.03)' }}>
       <span className="min-w-0 flex-1">
         <span className="block text-[13.5px]" style={{ color: TEXT }}>Offene Karten</span>
-        <span className="block text-[11.5px] leading-snug" style={{ color: DIM }}>{duel.rival.name} sieht deine Kraftwerte in den Bahnen. {duel.open_cards.theirs ? `Umgekehrt sind die Karten offen.` : `Umgekehrt noch nicht.`}</span>
+        <span className="block text-[11.5px] leading-snug" style={{ color: DIM }}>{duel.rival.name} sieht deine Kraftwerte in den Bahnen. {duel.open_cards.theirs ? 'Umgekehrt sind die Karten offen.' : 'Umgekehrt noch nicht.'}</span>
       </span>
       <span className="relative h-6 w-10 shrink-0 rounded-full transition-colors" style={{ background: duel.open_cards.mine ? ME : 'rgba(255,247,235,0.12)' }}>
         <span className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all" style={{ left: duel.open_cards.mine ? 18 : 2 }} />

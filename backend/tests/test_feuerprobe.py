@@ -168,7 +168,7 @@ def test_sick_week_recovers():
         return sum(f * rules.decay(day - d) for d, f in bookings if d <= day)
     shares = [round(100 * rules.front_share(heat(True, t), heat(False, t))) for t in (6, 13, 20, 27)]
     assert shares == [33, 43, 47, 48]
-    assert rules.leader(0.504) is None and rules.leader(0.505) == "a" and rules.leader(0.495) == "b"
+    assert rules.leader(0.519) is None and rules.leader(0.52) == "a" and rules.leader(0.48) == "b" and rules.leader(0.49) is None
 
 
 def test_lane_examples():
@@ -302,7 +302,7 @@ def test_ledger_reconcile_is_append_only_and_idempotent():
 def test_court_periods_match_the_concept():
     from app.services.feuerprobe import courts
     periods = courts.zwischen_periods(date(2026, 12, 8), date(2027, 1, 10))
-    assert periods[0] == (date(2026, 12, 7), date(2026, 12, 20))          # "Zwischengericht 07.–20.12."
+    assert periods[0] == (date(2026, 12, 8), date(2026, 12, 20))          # the first period starts with the duel
     assert periods[1] == (date(2026, 12, 21), date(2027, 1, 3))
     assert courts.first_verdict_monday(date(2026, 12, 7)) == date(2026, 12, 21)   # a Monday start: "after" is strict
 

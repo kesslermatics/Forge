@@ -88,10 +88,11 @@ def first_verdict_monday(start: date) -> date:
 
 
 def zwischen_periods(start: date, today: date) -> list[tuple[date, date]]:
+    """14-day periods ending the Sunday before each verdict. The first starts with the duel, never before it."""
     out = []
     verdict = first_verdict_monday(start)
     while verdict - timedelta(days=14) <= today:
-        out.append((verdict - timedelta(days=14), verdict - timedelta(days=1)))
+        out.append((max(start, verdict - timedelta(days=14)), verdict - timedelta(days=1)))
         verdict += timedelta(days=14)
     return out
 

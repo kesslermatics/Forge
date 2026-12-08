@@ -27,7 +27,8 @@ from app.models import (  # noqa: E402
     FeuerprobeBooking, FeuerprobeCourt, FeuerprobeDuel, FeuerprobeLane, FeuerprobeMember, FeuerprobeOrder, ForgeExercise,
     ForgeSessionExercise, ForgeSessionSet, ForgeWorkoutSession, NutritionEntry, NutritionGoal, ProfileGoal, User, WeightEntry,
 )
-from app.services.feuerprobe import courts, data, jobs, llm, service  # noqa: E402
+from app.services.feuerprobe import courts, data, jobs, llm, months, service  # noqa: E402
+from app.services.feuerprobe.lanes import month_end, month_start  # noqa: E402
 
 BERLIN = data.BERLIN
 
@@ -280,6 +281,77 @@ def test_invite_flow_through_the_api():
     prefs = client.patch("/api/preferences", json={"photo_card_due_first": False}).json()
     check(prefs == {"photo_card_due_first": False, "weigh_in_first_morning": True}, prefs)
     check(client.get("/api/feuerprobe/ledger?who=gegner").status_code == 200, "ledger")
+    check(body["duel"]["month"]["stake"] == "Döner" and body["duel"]["month"]["status"] == "steht", "invite stake → first month")
+    db.close()
+
+
+def test_month_stake_and_bilanz():
+    Session = setup_db()
+    jobs.SessionLocal = Session
+    llm.ask_json = fake_judge(cheat=False)
+    db = Session()
+    robert = seed_user(db, "Robert", kg=64.0, slope=-0.03, kcal=1600, bench=55.0, offset=0)
+    matti = seed_user(db, "Matti", kg=76.0, slope=0.02, kcal=2850, bench=62.5, offset=1)
+    today = data.now_berlin().date()
+    this_month = month_start(today)
+    start = month_start(this_month - timedelta(days=1)) + timedelta(days=2)     # the 3rd of last month
+    for user in (robert, matti):
+        db.add(FeuerprobeMember(user_id=user.id, started_on=start))
+    duel = FeuerprobeDuel(user_a_id=robert.id, user_b_id=matti.id, started_on=start)
+    db.add(duel)
+    db.flush()
+    months.start_with_invite(db, duel, "Döner")
+    db.commit()
+    check(months.first_month(duel) == month_start(start), "a start on the 3rd keeps the month")
+    late = FeuerprobeDuel(user_a_id=robert.id, user_b_id=matti.id, started_on=month_end(start) - timedelta(days=5))
+    check(months.first_month(late) == this_month, "a start late in the month moves the stake to the next one")
+
+    # 1. last month closes after its Monatsgericht: more Funken in the month wins the stake
+    service.state(db, robert)
+    asyncio.run(jobs.run_duel(duel.id))
+    db.expire_all()
+    service.state(db, robert)
+    view = service.state(db, matti)["duel"]["months"]
+    check(view and view[0]["month"] == month_start(start).isoformat(), f"last month has a Bilanz: {view}")
+    bilanz = view[0]
+    check(bilanz["stake"] == "Döner" and bilanz["court"]["mine"] is not None, bilanz)
+    expected = "me" if bilanz["mine"] > bilanz["theirs"] else "rival"
+    check(bilanz["winner"] == expected, f"winner follows the month's Funken: {bilanz}")
+    check(bilanz["seen"] is False, "unseen at first")
+    months.mark_seen(db, duel, uuid.UUID(bilanz["id"]), matti.id)
+    db.commit()
+    check(service.state(db, matti)["duel"]["months"][0]["seen"] is True, "seen after opening")
+
+    # 2. this month: propose, answer, accept, only in the first three days
+    day2 = this_month + timedelta(days=1)
+    check(months.view(db, duel, robert.id, day2)["prompt"] == "festlegen", "asked at the start of the month")
+    months.propose(db, duel, robert.id, "  Pizza  ", day2)
+    check(months.view(db, duel, matti.id, day2)["prompt"] == "antworten", "the other is asked to answer")
+    check(months.view(db, duel, robert.id, day2)["prompt"] is None, "the proposer waits")
+    try:
+        months.accept(db, duel, robert.id, day2)
+        raise AssertionError("own proposal cannot be accepted")
+    except months.MonthError:
+        pass
+    months.decline(db, duel, matti.id, day2)
+    check(months.view(db, duel, robert.id, day2)["declined"]["text"] == "Pizza", "declined proposal is shown")
+    months.propose(db, duel, matti.id, "Kino", day2)
+    months.accept(db, duel, robert.id, day2)
+    check(months.view(db, duel, robert.id, day2)["stake"] == "Kino" and months.view(db, duel, robert.id, day2)["status"] == "steht", "agreed")
+    try:
+        months.propose(db, duel, robert.id, "Anders", this_month + timedelta(days=5))
+        raise AssertionError("after day 3 the stake is fixed")
+    except months.MonthError:
+        pass
+    check(months.view(db, duel, robert.id, this_month + timedelta(days=5))["prompt"] is None, "no asking after the window")
+
+    # 3. both say "ohne Einsatz"
+    item = months.row(db, duel, this_month)
+    item.status, item.stake = "offen", None
+    months.skip(db, duel, robert.id, day2)
+    check(months.view(db, duel, robert.id, day2)["prompt"] is None and months.view(db, duel, matti.id, day2)["prompt"] == "festlegen", "skip is personal")
+    months.skip(db, duel, matti.id, day2)
+    check(months.row(db, duel, this_month).status == "ohne", "both skipped → ohne")
     db.close()
 
 

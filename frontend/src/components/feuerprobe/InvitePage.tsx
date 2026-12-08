@@ -51,7 +51,7 @@ export default function InvitePage() {
       {preview && <>
         <p className="mt-4 text-[13px]" style={{ color: DIM }}>Fehdehandschuh von</p>
         <h1 className="forge-display text-[32px] leading-tight" style={{ color: TEXT }}>{preview.from}</h1>
-        {preview.stake && <p className="mt-3 text-[14px]" style={{ color: DIM }}>Einsatz: <span style={{ color: GOLD }}>{preview.stake}</span></p>}
+        {preview.stake && <p className="mt-3 text-[14px]" style={{ color: DIM }}>Einsatz für den ersten Monat: <span style={{ color: GOLD }}>{preview.stake}</span></p>}
         {preview.state === 'offen' ? <>
           <p className="mt-4 text-[13px] leading-relaxed" style={{ color: DIM }}>
             Jeder sammelt Funken gegen die eigenen Ziele. Wer heißer brennt, schiebt die Glutfront. Das Duell beginnt mit dem nächsten Abstich um 4 Uhr.

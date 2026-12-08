@@ -961,3 +961,28 @@ class FeuerprobeCourt(Base):
     appeals = Column(JSON, nullable=False, default=dict)
     judged_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeuerprobeMonth(Base):
+    """One calendar month of a duel: the stake agreed for it and, after the month close, the Monatsbilanz.
+
+    The stake is proposed by one and accepted by the other in the first days of the month; the one with
+    more Funken in the month wins it. ``result`` is written once, after the Monatsgericht.
+    """
+
+    __tablename__ = "feuerprobe_months"
+    __table_args__ = (UniqueConstraint("duel_id", "month", name="uq_feuerprobe_month"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    duel_id = Column(UUID(as_uuid=True), ForeignKey("feuerprobe_duels.id", ondelete="CASCADE"), nullable=False, index=True)
+    month = Column(Date, nullable=False)                            # first day of the month
+    stake = Column(String(300), nullable=True)
+    status = Column(String(16), nullable=False, default="offen")    # offen | vorgeschlagen | steht | ohne
+    proposed_by = Column(UUID(as_uuid=True), nullable=True)
+    declined = Column(JSON, nullable=True)                          # {"text", "by"}: the last proposal turned down
+    skipped = Column(JSON, nullable=False, default=list)            # user ids who chose "ohne Einsatz"
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    result = Column(JSON, nullable=True)
+    closed_at = Column(DateTime(timezone=True), nullable=True)
+    seen = Column(JSON, nullable=False, default=dict)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

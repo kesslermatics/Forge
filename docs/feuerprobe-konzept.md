@@ -90,14 +90,14 @@ Von oben nach unten:
 5. **Gerichte:** das letzte Urteil, der nächste Termin und das Siegel des laufenden Loses.
 6. **Chronik:** die wichtigsten Zeilen aus dem Zunftbuch, mit Link zum vollständigen Zunftbuch.
 7. **Zunder geben:** vorgefertigte Sprüche mit echten Zahlen, einmal pro Tag.
-8. **Pakt:** Einsatz, Sichtbarkeit, Duell beenden.
+8. **Pakt:** Einsatz des laufenden Monats, die vergangenen Monatsbilanzen, Sichtbarkeit, Duell beenden.
 
 ---
 
 ## 4. Antreten
 
 1. **Fehdehandschuh werfen** erzeugt einen Link, 48 h gültig. Den Partner wählt man nie aus einer Nutzerliste, nur per Einladung.
-2. **Der andere hebt den Handschuh auf** und sieht dabei den Pakt: Einsatz als freier Text (z. B. „Verlierer zahlt Döner“) und die Sichtbarkeit (Abschnitt 11).
+2. **Der andere hebt den Handschuh auf** und sieht dabei den Pakt: den Einsatz für den ersten Monat als freien Text (z. B. „Verlierer zahlt Döner“) und die Sichtbarkeit (Abschnitt 11). Danach wird der Einsatz jeden Monat neu festgelegt (Abschnitt 5.5).
 3. **Start ist mit dem nächsten Abstich.** Das Duell läuft danach fortlaufend, ohne Runden und ohne Ende, bis einer es beendet.
 4. **Alle Daten vor dem Start sind nur Basis:** Bestwerte, Einbrennen, Serien. Funken gibt es erst ab dem Start. Mattis Einrichtungseinheiten vom 27.08. und 01.12. sind damit erledigt.
 5. **Voraussetzungen, damit alle Bereiche zählen:** ein Kalorien- und Proteinziel, ein Gewichtsziel mit Datum und die richtige Körpergröße. Fehlt etwas, bringt der Bereich 0 Funken. D ist 1, bis es eine Verbrauchsschätzung gibt, also nach etwa 2–3 Wochen Tracken und Wiegen.
@@ -141,7 +141,7 @@ Es gibt keine Runden und keinen Reset. Das Abkühlen sorgt allein dafür, dass n
 
 ### 5.3 Führungstage
 
-Bei jedem Abstich bekommt einen Führungstag, wer mindestens 50,5 % der Glutfront hat. Liegt es dazwischen, bekommt keiner einen. Die Führungstage gehören zum **Paar** und bleiben für immer. Kommt ein dritter Freund dazu, hat jedes Paar seine eigene Glutfront und seine eigenen Führungstage.
+Bei jedem Abstich bekommt einen Führungstag, wer mindestens 52 % der Glutfront hat. Liegt es dazwischen (48 bis 52 %), bekommt keiner einen. So zählt nur ein klarer Vorsprung, und ein Ruhetag, an dem der andere trainiert, kippt den Strich nicht sofort. Über den Einsatz entscheiden die Führungstage nicht (Abschnitt 5.5). Die Führungstage gehören zum **Paar** und bleiben für immer. Kommt ein dritter Freund dazu, hat jedes Paar seine eigene Glutfront und seine eigenen Führungstage.
 
 ### 5.4 Rang
 
@@ -150,6 +150,15 @@ Der Rang ist die Summe aller Glut, persönlich und über alle Duelle hinweg. Er 
 | Rang | Lehrling | Geselle | Meister | Altmeister |
 |---|---|---|---|---|
 | ab Glut | 0 | 5.000 | 15.000 | 40.000 |
+
+### 5.5 Monatseinsatz und Monatsbilanz
+
+- **Einmal im Monat** könnt ihr einen Einsatz festlegen, in den ersten drei Tagen des Monats. Home und die Feuerprobe-Seite fragen beide: „Einsatz für Januar?“
+- **Ablauf:** Einer schlägt vor, der andere nimmt an oder lehnt ab. Wer ablehnt, kann selbst vorschlagen. Den eigenen Vorschlag kann man zurückziehen. „Ohne Einsatz“ blendet die Frage für einen selbst aus. Wählen beide das, läuft der Monat ohne Einsatz. Ohne Einigung bis zum 3. gilt der Monat ebenfalls ohne Einsatz.
+- **Erster Monat:** Der Einsatz aus dem Fehdehandschuh gilt für den ersten Monat. Hat der Startmonat weniger als 14 Duelltage, ist der erste Monat der nächste. Die Frist läuft dann bis zwei Tage nach dem Start.
+- **Wer gewinnt:** Wer im Kalendermonat mehr Funken sammelt, mit Gerichten und Bahnen. Unter 0,5 Funken Abstand ist es ein Gleichstand. Führungstage entscheiden den Einsatz nicht, weil sie mit dem Trainingsrhythmus schwanken.
+- **Monatsbilanz:** Sie wird in der Nacht nach dem letzten Tag geschrieben, nach dem Monatsgericht. Hängt das Gericht, wartet sie höchstens 3 Tage. Wird das Gericht später gesprochen oder ein Einspruch entschieden, rechnet die Bilanz neu. Sie zeigt beide Summen, den Gewinner, „X löst ein: …“, die Führungstage des Monats, das Monatsgericht und die Beinamen. Home zeigt „Monatsbilanz Dezember liegt bereit“, bis man sie geöffnet hat.
+- **Die Glutfront läuft einfach weiter.** Der Monat ist keine Runde, nichts wird zurückgesetzt.
 
 ---
 
@@ -766,7 +775,7 @@ Die Beispiele zeigen Roberts Zahlen. In der App stehen dort immer die aktuellen 
 #### Führungstage
 
 - **In einem Satz:** An wie vielen Morgen du vorne lagst.
-- **Regel:** Ist dein Anteil um 04:00 mindestens 50,5 %, gibt es einen Strich. Bei einem Patt dazwischen bekommt keiner einen.
+- **Regel:** Ist dein Anteil um 04:00 mindestens 52 %, gibt es einen Strich. Bei einem Patt dazwischen bekommt keiner einen.
 - **Animation:** Eine Strichliste wie auf dem Bierdeckel, jeder fünfte Strich quer.
 
 #### Rang
@@ -964,7 +973,7 @@ Die Beispiele zeigen Roberts Zahlen. In der App stehen dort immer die aktuellen 
 
 ## 17. Umsetzung (Stand 08.12.2026)
 
-Gebaut auf dem Branch `feuerprobe`, noch nicht committet. Was im Code festgelegt wurde oder vom Konzept abweicht:
+Gebaut auf dem Branch `feuerprobe`, als 280daef in `main` übernommen. Monatseinsatz, Bahnen-Halter und die Korrekturen aus der Simulation (17.4) liegen danach noch uncommittet auf `main`. Was im Code festgelegt wurde oder vom Konzept abweicht:
 
 ### 17.1 Entscheidungen im Code
 
@@ -974,8 +983,11 @@ Gebaut auf dem Branch `feuerprobe`, noch nicht committet. Was im Code festgelegt
 | Fehdehandschuh | Wer ihn wirft, wird dadurch noch nicht Mitglied. Mitglied wird man mit „Allein anfeuern“ oder beim Annehmen. Ein Link, der ohne Anmeldung geöffnet wird, führt nach dem Login zurück zur Einladung. |
 | Aufträge | Werden nur für die laufende Woche erzeugt, wenn die App geöffnet wird. Ein Nachholen vergangener Wochen gibt es nicht. Die ersten kommen mit der ersten vollen Woche. Die Montagsdelle wird am Montag darauf entschieden und gebucht. |
 | Bahnen | Neue Paare stuft das LLM zum Monatsschluss ein. Live-Übernahmen gibt es erst ab dem Monat nach der Einstufung. |
-| Monatsgericht | Nur für Monate mit mindestens 14 Duelltagen. |
-| Zwischengericht | Das erste Urteil fällt am zweiten Montag nach dem Start, ein Zeitraum hat 14 Tage. |
+| Monatsgericht | Nur für Monate mit mindestens 14 Duelltagen. Der angezeigte Termin des nächsten Monatsgerichts berücksichtigt das. |
+| Monatseinsatz | Tabelle `feuerprobe_months`, eine Zeile pro Duell und Monat (Abschnitt 5.5). Endpunkte `POST /month/stake`, `/stake/accept`, `/stake/decline`, `/stake/skip`, `/month/{id}/seen`. |
+| Führungstage | Schwelle 52 % (`rules.LEAD_SHARE`). |
+| Zwischengericht | Das erste Urteil fällt am zweiten Montag nach dem Start, ein Zeitraum hat 14 Tage. Der erste Zeitraum beginnt nie vor dem Duellstart. |
+| Bahnen-Anzeige | Zeigt den Halter vom letzten Monatsschluss mit beiden Werten. Solange der andere im neuen Monat noch nicht gehoben hat, rechnet „Zum Übernehmen brauchst du …“ mit seinem Vormonatswert, wie die Live-Eroberung auch. |
 | Modell | Umgebungsvariable `FEUERPROBE_MODEL`, sonst das Standardmodell über OpenRouter. Fehlgeschlagene Läufe werden nach 30 Minuten wiederholt. |
 | Nachtlauf | `python -m app.services.feuerprobe.jobs` (Gerichte, Einstufung, Einsprüche). Er läuft zusätzlich im Hintergrund an, wenn jemand die Seite oder den Banner lädt. |
 | Gegnerfarbe | Anlassblau `#6f9fe8`, Naht Weißglut `#fff6dc`, wie vorgeschlagen. Noch nicht entschieden (Abschnitt 14.3). |
@@ -994,4 +1006,16 @@ Gebaut auf dem Branch `feuerprobe`, noch nicht committet. Was im Code festgelegt
 - Die echten Prompts mit einem echten Modell. Getestet ist alles mit einem Stub-Richter.
 - Postgres-spezifische Pfade. Die Tests laufen auf SQLite.
 - Die Oberfläche auf einem echten Gerät. Geprüft wurde sie nur im Headless-Chrome bei 400 px Breite.
+
+### 17.4 Simulation (08.12.2026)
+
+Eine Testinstanz mit SQLite, verstellbarer Uhr und Stub-Richter hat fünf Duellwochen durchgespielt, vom 27.11.2026 bis 04.01.2027, mit Headless-Chrome in Handygröße. Gefunden und behoben:
+
+1. Der Termin des nächsten Monatsgerichts ignorierte kurze Startmonate.
+2. Der erste Zwischengerichts-Zeitraum begann vor dem Duellstart.
+3. Das Kapitel „Aufträge“ war ohne laufende Aufträge leer. Es zeigt jetzt Beispiele.
+4. Rechenzeilen wie „→ 81,6 = 81,6“ wiederholten das Ergebnis.
+5. Die Bilanz schloss, bevor ein verspätetes Monatsgericht gesprochen war.
+6. Zu Monatsbeginn zeigte die Bahnen-Karte nur „– : –“, ohne Halter und ohne das Ziel zum Übernehmen.
+7. Im Pakt wurde der Verlauf der Monatsbilanzen abgeschnitten.
 

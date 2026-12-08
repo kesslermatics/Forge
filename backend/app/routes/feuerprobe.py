@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User, UserUiPreference
-from app.services.feuerprobe import data, jobs, service
+from app.services.feuerprobe import data, jobs, months, service
 from app.services.feuerprobe.service import FeuerprobeError
 
 router = APIRouter(prefix="/api/feuerprobe", tags=["Feuerprobe"])
@@ -41,6 +41,10 @@ class OpenCards(BaseModel):
 
 class Appeal(BaseModel):
     target: str = Field(pattern="^(mine|theirs)$")
+
+
+class StakePropose(BaseModel):
+    text: str = Field(min_length=1, max_length=months.MAX_STAKE)
 
 
 def _schedule_jobs(db: Session, user: User, background: BackgroundTasks) -> None:
@@ -208,6 +212,58 @@ def get_ledger_line(nr: int, current_user: User = Depends(get_current_user), db:
     if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Zeile nicht gefunden.")
     return result
+
+
+# ── Monatseinsatz and Monatsbilanz ─────────────────────────────────────────────────
+
+def _month_action(db: Session, user: User, action) -> dict:
+    duel = service.open_duel(db, user.id)
+    if duel is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Es läuft kein Duell.")
+    try:
+        action(duel)
+    except months.MonthError as error:
+        db.rollback()
+        raise _fail(error) from error
+    db.commit()
+    return service.state(db, user)
+
+
+@router.post("/month/stake")
+def stake_propose(body: StakePropose, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Propose the stake of the current month (the other accepts or declines)."""
+    return _month_action(db, current_user, lambda duel: months.propose(db, duel, current_user.id, body.text, _today()))
+
+
+@router.post("/month/stake/accept")
+def stake_accept(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _month_action(db, current_user, lambda duel: months.accept(db, duel, current_user.id, _today()))
+
+
+@router.post("/month/stake/decline")
+def stake_decline(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Turn the other's proposal down, or withdraw your own."""
+    return _month_action(db, current_user, lambda duel: months.decline(db, duel, current_user.id, _today()))
+
+
+@router.post("/month/stake/skip")
+def stake_skip(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """"Ohne Einsatz" for this month: the app stops asking."""
+    return _month_action(db, current_user, lambda duel: months.skip(db, duel, current_user.id, _today()))
+
+
+@router.post("/month/{month_id}/seen")
+def month_seen(month_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    duel = service.open_duel(db, current_user.id)
+    if duel is None:
+        return {"ok": True}
+    try:
+        months.mark_seen(db, duel, month_id, current_user.id)
+    except months.MonthError as error:
+        db.rollback()
+        raise _fail(error) from error
+    db.commit()
+    return {"ok": True}
 
 
 # ── UI preferences (Home ordering switches) ─────────────────────────────────────

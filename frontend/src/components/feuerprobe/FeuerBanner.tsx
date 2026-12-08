@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
-import { ChevronRight, Flame, Gavel } from 'lucide-react';
+import { ChevronRight, Coins, Flame, Gavel } from 'lucide-react';
 import Glutfront from './Glutfront';
 import { fpHaptic, readSeen, totalOf, useBannerState, useCountUp, writeSeen } from './live';
 import type { FpOrigin } from './live';
-import { DIM, FAINT, ME, ME_HOT, RIVAL, TEXT, de, glowHex, shortDay } from './theme';
+import { DIM, FAINT, GOLD, ME, ME_HOT, RIVAL, TEXT, de, glowHex, shortDay } from './theme';
 
 /**
  * The slim Feuerprobe strip on Home: both temperatures, the front and "+N heute". A tap opens the
@@ -58,6 +58,11 @@ export default function FeuerBanner() {
   const me = state.me.standing;
   const open = () => { fpHaptic.tap(); navigate('/feuerprobe'); };
   const courtReady = state.courts_unseen > 0;
+  // What is waiting for you, most important first: the Monatsbilanz, a stake to agree on, a verdict.
+  const bilanzReady = Boolean(duel?.months?.[0] && !duel.months[0].seen);
+  const stakeAsk = duel?.month?.prompt === 'antworten' ? `${duel.rival.name} schlägt einen Einsatz vor`
+    : duel?.month?.prompt === 'festlegen' ? `Einsatz für ${duel.month.label.split(' ')[0]}?` : null;
+  const notice = bilanzReady ? `Monatsbilanz ${duel?.months?.[0]?.label.split(' ')[0]} liegt bereit` : stakeAsk ?? (courtReady ? 'Urteil liegt bereit' : null);
 
   let body: React.ReactNode;
   if (!state.member && !duel) {
@@ -91,8 +96,8 @@ export default function FeuerBanner() {
           {!duel.running ? <>Start mit dem Abstich · {shortDay(duel.started_on)}</>
             : <><span className="forge-number" style={{ color: shownToday > 0 ? ME_HOT : DIM }}>+{de(shownToday)}</span> heute</>}
         </span>
-        {courtReady
-          ? <span className="inline-flex items-center gap-1 font-semibold" style={{ color: ME_HOT }}><Gavel size={12} />Urteil liegt bereit</span>
+        {notice
+          ? <span className="inline-flex min-w-0 items-center gap-1 truncate font-semibold" style={{ color: bilanzReady || stakeAsk ? GOLD : ME_HOT }}>{bilanzReady || stakeAsk ? <Coins size={12} className="shrink-0" /> : <Gavel size={12} className="shrink-0" />}<span className="truncate">{notice}</span></span>
           : <span className="truncate" style={{ color: FAINT }}>{duel.rival.name}</span>}
       </span>
     </span>;

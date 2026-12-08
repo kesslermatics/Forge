@@ -42,8 +42,10 @@ function calcLines(line: FpLine): ReactNode[] {
     else if (depth === 0 && text.startsWith(' → ', i)) cut = i;
   }
   const head = (cut >= 0 ? text.slice(0, cut) : text).split(' · ').map((part, index) => <span key={index}>{part}</span>);
-  const outcome = cut >= 0 ? text.slice(cut + 3) : null;
-  return [...head, <span key="end">{outcome ? <>→ {outcome} </> : null}= <K>{de(line.funken, 1)}</K> Funken</span>];
+  const outcome = cut >= 0 ? text.slice(cut + 3).trim() : null;
+  // "→ 81,6" followed by "= 81,6 Funken" would say the same twice.
+  const repeats = outcome !== null && outcome.replace(/\s*Funken$/, '') === de(line.funken, 1);
+  return [...head, <span key="end">{outcome && !repeats ? <>→ {outcome} </> : null}= <K>{de(line.funken, 1)}</K> Funken</span>];
 }
 
 // ── tool box ─────────────────────────────────────────────────────────────────
@@ -282,11 +284,26 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     id: 'fuehrungstage', title: 'Führungstage', group: 'Spielstand',
-    sentence: 'An wie vielen Morgen du vorne lagst. Ist dein Anteil um 04:00 mindestens 50,5 %, gibt es einen Strich. Bei einem Patt dazwischen bekommt keiner einen.',
+    sentence: 'An wie vielen Morgen du klar vorne lagst. Ist dein Anteil um 04:00 mindestens 52 %, gibt es einen Strich. Dazwischen bekommt keiner einen, denn so viel schwankt die Front schon durch den Trainingsrhythmus.',
     visual: ({ state }) => state?.duel ? <div className="space-y-2">
       <p className="text-[13px]" style={{ color: DIM }}>Du</p><Tally count={state.duel.lead_days.me} color={ME} />
       <p className="text-[13px]" style={{ color: DIM }}>{state.duel.rival.name}</p><Tally count={state.duel.lead_days.rival} color={RIVAL} />
     </div> : <Tally count={12} color={ME} />,
+  },
+  {
+    id: 'einsatz', title: 'Monatseinsatz', group: 'Spielstand',
+    sentence: 'Einmal im Monat könnt ihr einen Einsatz festlegen, in den ersten drei Tagen. Wer im Kalendermonat mehr Funken sammelt, gewinnt ihn.',
+    formula: () => <Formula label="Gewinner ist, wer im Monat mehr Funken hat" legend={[{ key: 'du', symbol: 'Σ du', text: 'alle deine Funken vom 1. bis zum Letzten, mit Gerichten und Bahnen' }, { key: 'er', symbol: 'Σ er', text: 'dasselbe für deinen Gegner' }]}>
+      <><Sym k="du">Σ du</Sym><Op>&gt;</Op><Sym k="er">Σ er</Sym><Op>→</Op>du gewinnst</>
+    </Formula>,
+    mine: ({ state }) => {
+      const last = state?.duel?.months?.[0];
+      if (!last || last.mine == null || last.theirs == null) return null;
+      return [<>{last.label}: du {de(last.mine, 1)} · {state?.duel?.rival.name} {de(last.theirs, 1)}</>,
+        <>{last.winner === 'me' ? 'gewonnen' : last.winner === 'rival' ? 'verloren' : 'unentschieden'}{last.stake ? <> · Einsatz: <K>{last.stake}</K></> : null}</>];
+    },
+    example: [<>Dezember: Robert 3.912 · Matti 3.640</>, <>3.912 &gt; 3.640 → Matti zahlt den Döner</>],
+    why: 'Ruhetage und der Trainingsplan spielen keine Rolle: Es zählt nur, was der ganze Monat zusammenbringt. Die Führungstage schwanken mit dem Rhythmus, deshalb entscheiden sie nicht über den Einsatz.',
   },
   {
     id: 'rang', title: 'Rang', group: 'Spielstand',
@@ -455,9 +472,14 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'auftraege', title: 'Aufträge', group: 'Duell',
     sentence: '3 Wochenaufgaben aus deinen eigenen Daten: Training, Ernährung, Waage. Jede bringt 75 Funken, bei Ernährung und Waage mal D. Gewählt wird so, dass sie etwa jede zweite Woche klappen.',
-    visual: ({ state }) => <div className="grid grid-cols-3 gap-2">{(state?.orders?.items ?? []).map((order) => <div key={order.area} className="relative rounded-xl p-2.5 text-[11.5px]" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${LINE}`, color: DIM }}>
-      {order.area_label}{order.done && <span className="fp-stamp absolute right-1.5 top-1.5 rounded px-1 text-[10px] font-bold" style={{ color: ME, border: `1.5px solid ${ME}` }}>erfüllt</span>}
-    </div>)}</div>,
+    visual: ({ state }) => {
+      // Your orders of this week, or (without them, e.g. from the Zunftbuch) the three areas as an example.
+      const items = state?.orders?.items?.length ? state.orders.items.map((order) => ({ key: order.area, label: order.area_label, done: order.done }))
+        : [{ key: 'training', label: 'Training', done: true }, { key: 'ernaehrung', label: 'Ernährung', done: false }, { key: 'waage', label: 'Waage', done: true }];
+      return <div className="grid grid-cols-3 gap-2">{items.map((order) => <div key={order.key} className="relative h-14 rounded-xl p-2.5 text-[11.5px]" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${LINE}`, color: DIM }}>
+        {order.label}{order.done && <span className="fp-stamp absolute bottom-1.5 right-1.5 rounded px-1 text-[10px] font-bold" style={{ color: ME, border: `1.5px solid ${ME}` }}>erfüllt</span>}
+      </div>)}</div>;
+    },
     mine: (ctx) => { const line = lineFor(ctx, ['R-AUFTRAG']); return line ? calcLines(line) : null; },
     why: 'Ein Auftrag misst nur, was keine Standardregel misst. Der Plateau-Brecher zahlt statt der Rekord-Funken dieser Übung, nie zusätzlich.',
   },

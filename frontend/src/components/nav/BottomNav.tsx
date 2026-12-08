@@ -85,7 +85,7 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
           const live = tab.id === 'plan' && status.session !== null;
           const active = current?.id === tab.id;
           const color = live ? LIVE : tab.color;
-          const dot = !active && tab.id === 'home' && (status.recapNew || status.photoDue || (fp?.courts_unseen ?? 0) > 0);
+          const dot = !active && tab.id === 'home' && (status.recapNew || status.photoDue || (fp?.courts_unseen ?? 0) > 0 || Boolean(fp?.duel?.month?.prompt) || Boolean(fp?.duel?.months?.[0] && !fp.duel.months[0].seen));
           return <TabButton key={tab.id} tab={tab} active={active} live={live} color={color} dot={dot} reduce={Boolean(reduce)} plus={tab.id === 'home' ? plus : null}
             label={live && status.session ? <LiveClock startedAt={status.session.startedAt} /> : tab.label}
             ariaLabel={`${live ? 'Training läuft, zurück zum Training' : tab.label}${dot ? ', neu' : ''}`}
