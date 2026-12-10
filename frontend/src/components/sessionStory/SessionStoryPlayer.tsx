@@ -4,7 +4,7 @@ import type { StorySlide } from '../recap/StoryPlayer';
 import { RecordsSlide } from '../recap/TrainingSlides';
 import { ExercisesSlide, SessionCoverSlide, SessionFinishSlide, SessionVolumeSlide, WeekMusclesSlide } from './SessionStorySlides';
 import type { StoryCover } from './SessionStorySlides';
-import type { SessionStory } from './types';
+import type { SessionStory, SessionStoryTexts } from './types';
 
 const COVER_MS = 7000;
 
@@ -28,36 +28,51 @@ function buildSlides(cover: StoryCover, story: SessionStory | null, state: 'load
 }
 
 /**
- * The story after a workout. The cover is drawn from the session at once; the rest follows as soon as
- * the story is loaded. Without it (offline, server error) the cover leads straight to the closing slide.
+ * The story after a workout. The cover is drawn from the session at once; the other slides follow as soon
+ * as the numbers are loaded. The coach's texts (headline, comparison, closing line) need the LLM and are
+ * fetched while the story already plays. Without numbers (offline, server error) the cover leads straight
+ * to the closing slide; without texts the story plays with the plain ones.
  */
-export default function SessionStoryPlayer({ cover, load, onClose }: {
+export default function SessionStoryPlayer({ cover, load, loadTexts, onClose }: {
   cover: StoryCover;
   load: () => Promise<SessionStory>;
+  loadTexts?: () => Promise<SessionStoryTexts>;
   onClose: () => void;
 }) {
   const [story, setStory] = useState<SessionStory | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
 
   const [arrivedAfter, setArrivedAfter] = useState(0);
+  const [textsAfter, setTextsAfter] = useState<number | undefined>(undefined);
   const openedAt = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
     openedAt.current = performance.now();
-    const arrived = () => setArrivedAfter((performance.now() - openedAt.current) / 1000);
-    load().then((loaded) => { if (!cancelled) { arrived(); setStory(loaded); setState('ready'); } })
-      .catch(() => { if (!cancelled) { arrived(); setState('failed'); } });
+    const since = () => (performance.now() - openedAt.current) / 1000;
+    load().then((loaded) => {
+      if (cancelled) return;
+      setArrivedAfter(since()); setStory(loaded); setState('ready');
+      if (!loaded.texts_pending || !loadTexts) return;
+      loadTexts().then((texts) => {
+        if (cancelled) return;
+        setTextsAfter(since());
+        setStory((current) => (current ? { ...current, ...texts, texts_pending: false } : current));
+      }).catch(() => { /* the story plays with the plain texts */ });
+    }).catch(() => { if (!cancelled) { setArrivedAfter(since()); setState('failed'); } });
     return () => { cancelled = true; };
-  }, [load]);
+  }, [load, loadTexts]);
 
-  // The cover keeps the numbers it struck first; only the records and the headline arrive with the story.
+  // The cover keeps the numbers it struck first; only the records and the headline arrive later.
   const [shownCover] = useState(cover);
   const slides = useMemo(() => buildSlides(
-    story ? { ...shownCover, reps: story.session.reps, records: story.records.length, headline: story.headline || shownCover.headline, arrivedAfter }
+    story ? {
+      ...shownCover, reps: story.session.reps, records: story.records.length, headline: story.headline || shownCover.headline,
+      arrivedAfter, headlineAfter: textsAfter ?? arrivedAfter,
+    }
       : state === 'failed' ? { ...shownCover, records: 0, arrivedAfter } : shownCover,
     story, state, onClose,
-  ), [shownCover, story, state, onClose, arrivedAfter]);
+  ), [shownCover, story, state, onClose, arrivedAfter, textsAfter]);
 
   return <StoryPlayer slides={slides} title={`Trainings-Story ${cover.name}`} onClose={onClose} />;
 }

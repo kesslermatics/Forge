@@ -8,7 +8,7 @@ import {
 import {
   addForgeSessionExercise, addForgeSessionSet, applyForgeSessionAction, completeForgeSession,
   deleteForgeSession, deleteForgeSessionExercise, deleteForgeSessionSet, dismissForgeSessionAction,
-  decideForgeWeightIncrease, generateForgeSessionExerciseAdditionCoaching, generateForgeSessionStartCoaching, getForgeSessionStory,
+  decideForgeWeightIncrease, generateForgeSessionExerciseAdditionCoaching, generateForgeSessionStartCoaching, getForgeSessionStory, getForgeSessionStoryTexts,
   getForgeExercises, getForgeExerciseHistory, getForgeMachineProfiles, getForgeSession, getForgeSessionPlanChanges, reorderForgeSessionExercises,
   replaceForgeSessionExercise, sendForgeSessionChat, streamForgeSessionStartCoaching, updateForgeSession, updateForgeSessionExercise, updateForgeSessionSet,
 } from '../api/api';
@@ -367,6 +367,7 @@ export default function ForgeSessionPage() {
     );
   }, [briefKey]);
   const loadStory = useCallback(() => getForgeSessionStory(sessionId ?? ''), [sessionId]);
+  const loadStoryTexts = useCallback(() => getForgeSessionStoryTexts(sessionId ?? ''), [sessionId]);
   const closeStory = useCallback(() => setStoryOpen(false), []);
 
   // Live clock.
@@ -1009,7 +1010,7 @@ export default function ForgeSessionPage() {
 
     {record && <RecordStrike key={record.id} record={record} />}
 
-    {storyOpen && session.status === 'completed' && <SessionStoryPlayer cover={storyCover(session)} load={loadStory} onClose={closeStory} />}
+    {storyOpen && session.status === 'completed' && <SessionStoryPlayer cover={storyCover(session)} load={loadStory} loadTexts={loadStoryTexts} onClose={closeStory} />}
 
     {menuOpen && activeExercise && <ForgeSheet label="Übungsoptionen" onClose={() => setMenuOpen(false)}>
       <p className="px-1 pb-3 text-[15px] font-semibold" style={{ color: TEXT }}>{activeExercise.name}</p>

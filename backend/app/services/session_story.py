@@ -4,6 +4,9 @@ Python computes every number from the session and the history before it (volume,
 each exercise against the last time, weekly sets per muscle). The LLM only writes the headline,
 one coach sentence and an everyday object as weight comparison; without it the story still works.
 
+The numbers come at once (``build``) so the story can play; the texts follow in a second request
+(``texts``) that waits for the LLM. Once written they are cached and arrive with the numbers.
+
 The payload matches ``frontend/src/components/sessionStory/types.ts``.
 """
 
@@ -17,6 +20,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -28,8 +32,11 @@ from app.services.weekly_recap import MUSCLE_LABELS, _comparison, _text
 
 log = logging.getLogger(__name__)
 
-# The story cover waits for this call, so it stays short; a miss is retried on the next open.
+# The texts load while the story already plays; a miss is retried on the next open.
 LLM_TIMEOUT_S = 12
+# Headline, one sentence and a comparison need no long thinking: "low" answers in about 2 s
+# instead of about 7 s with the model's default thinking.
+REASONING_EFFORT = "low"
 # Best set within ±1 % of last time counts as the same level.
 SAME_BAND = 0.01
 MAX_RECORDS = 3
@@ -261,6 +268,7 @@ async def _write(context: dict) -> dict | None:
                 {"role": "user", "content": json.dumps(context, ensure_ascii=False, default=str)},
             ],
             response_format={"type": "json_object"},
+            extra_body={"reasoning": {"effort": REASONING_EFFORT}},
         ), timeout=LLM_TIMEOUT_S)
         written = json.loads(_clean_json(response.choices[0].message.content or ""))
         return written if isinstance(written, dict) else None
@@ -275,35 +283,58 @@ def _used_objects(db: Session, user_id, session_id) -> list[str]:
     return [row.texts["comparison"]["singular"] for row in rows if isinstance((row.texts or {}).get("comparison"), dict) and row.texts["comparison"].get("singular")]
 
 
-async def build(db: Session, user: User, session: ForgeWorkoutSession) -> dict:
-    story, context = compute(db, user, session)
-    signature = _signature(session)
-    stored = db.query(ForgeSessionStory).filter(ForgeSessionStory.session_id == session.id).first()
-    if stored is not None and stored.signature == signature:
-        texts = stored.texts or {}
-    else:
-        used = _used_objects(db, user.id, session.id)
-        written = await _write({**context, "used_objects": used}) or {}
-        texts = {
-            "headline": _text(written.get("headline"), 70),
-            "coach": _text(written.get("coach"), 240),
-            "comparison": _comparison(written.get("comparison"), story["volume_kg"], {name.casefold() for name in used}),
-        }
-        # Only what the LLM wrote is kept; without it the plain story is shown and the next open tries again.
-        if written:
-            if stored is None:
-                stored = ForgeSessionStory(session_id=session.id, user_id=user.id)
-                db.add(stored)
-            stored.signature, stored.texts = signature, texts
-            stored.model = settings.recap_model or settings.openai_model
-            stored.created_at = datetime.now(timezone.utc)
-            db.commit()
+def _shown(texts: dict, volume_kg: float) -> dict:
+    """The stored texts as the story shows them; the comparison counts the current volume."""
     comparison = texts.get("comparison")
     if isinstance(comparison, dict) and comparison.get("unit_kg"):
         # Keep the count exact for the current volume.
-        comparison = {**comparison, "count": round(story["volume_kg"] / comparison["unit_kg"])} if story["volume_kg"] else None
+        comparison = {**comparison, "count": round(volume_kg / comparison["unit_kg"])} if volume_kg else None
         if comparison and comparison["count"] < 1:
             comparison = None
-    story.update({"headline": texts.get("headline") or "", "coach": texts.get("coach") or "", "comparison": comparison})
+    else:
+        comparison = None
+    return {"headline": texts.get("headline") or "", "coach": texts.get("coach") or "", "comparison": comparison}
+
+
+def _stored(db: Session, session: ForgeWorkoutSession) -> ForgeSessionStory | None:
+    return db.query(ForgeSessionStory).filter(ForgeSessionStory.session_id == session.id).first()
+
+
+def build(db: Session, user: User, session: ForgeWorkoutSession) -> dict:
+    """The numbers of the story, at once. Texts come along when they are already written for these sets;
+    otherwise ``texts_pending`` tells the app to fetch them with ``texts``."""
+    story, _context = compute(db, user, session)
+    stored = _stored(db, session)
+    cached = stored is not None and stored.signature == _signature(session)
+    story.update(_shown((stored.texts or {}) if cached else {}, story["volume_kg"]))
+    story["texts_pending"] = not cached
     return story
 
+
+async def texts(db: Session, user: User, session: ForgeWorkoutSession) -> dict:
+    """Headline, coach sentence and comparison: from the cache, or written now (waits for the LLM)."""
+    story, context = compute(db, user, session)
+    signature = _signature(session)
+    stored = _stored(db, session)
+    if stored is not None and stored.signature == signature:
+        return _shown(stored.texts or {}, story["volume_kg"])
+    used = _used_objects(db, user.id, session.id)
+    written = await _write({**context, "used_objects": used}) or {}
+    fresh = {
+        "headline": _text(written.get("headline"), 70),
+        "coach": _text(written.get("coach"), 240),
+        "comparison": _comparison(written.get("comparison"), story["volume_kg"], {name.casefold() for name in used}),
+    }
+    # Only what the LLM wrote is kept; without it the plain story is shown and the next open tries again.
+    if written:
+        if stored is None:
+            stored = ForgeSessionStory(session_id=session.id, user_id=user.id)
+            db.add(stored)
+        stored.signature, stored.texts = signature, fresh
+        stored.model = settings.recap_model or settings.openai_model
+        stored.created_at = datetime.now(timezone.utc)
+        try:
+            db.commit()
+        except IntegrityError:  # a parallel open stored its texts first; these are shown all the same
+            db.rollback()
+    return _shown(fresh, story["volume_kg"])

@@ -42,4 +42,9 @@ export interface SessionStory {
   /** Written by the LLM; empty when it was not available. */
   headline: string;
   coach: string;
+  /** The texts are not written yet: fetch them with `GET …/story/texts` while the story plays. */
+  texts_pending?: boolean;
 }
+
+/** The LLM's part of the story, as `GET /api/forge/sessions/{id}/story/texts` delivers it. */
+export type SessionStoryTexts = Pick<SessionStory, 'headline' | 'coach' | 'comparison'>;

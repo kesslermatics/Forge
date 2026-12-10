@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Hammer, History, Loader2, MoreHorizontal, Trash2, Trophy, X } from 'lucide-react';
-import { deleteForgeSession, getForgeHistoryOverview, getForgeSessionStory } from '../api/api';
+import { deleteForgeSession, getForgeHistoryOverview, getForgeSessionStory, getForgeSessionStoryTexts } from '../api/api';
 import type { ForgeHistoryOverview } from '../api/api';
 import { useGoBack } from './navigation';
 import ConfirmDialog from './ConfirmDialog';
@@ -100,6 +100,7 @@ export default function ForgeHistoryPage() {
 
   const changeMonth = (by: number) => { setMonth((current) => shiftMonth(current, by)); setDay(null); };
   const loadStory = useCallback(() => getForgeSessionStory(story?.id ?? ''), [story?.id]);
+  const loadStoryTexts = useCallback(() => getForgeSessionStoryTexts(story?.id ?? ''), [story?.id]);
   const remove = async () => {
     if (!pendingDelete) return;
     setBusy(true);
@@ -222,6 +223,6 @@ export default function ForgeHistoryPage() {
     </ForgeSheet>}
 
     <ConfirmDialog open={Boolean(pendingDelete)} busy={busy} destructive title="Training löschen?" description={pendingDelete ? `„${pendingDelete.name}“ vom ${dayLabel(pendingDelete.date)} wird dauerhaft aus dem Verlauf entfernt.` : ''} confirmLabel="Löschen" onCancel={() => setPendingDelete(null)} onConfirm={() => void remove()} />
-    {story && <SessionStoryPlayer cover={story.cover} load={loadStory} onClose={() => setStory(null)} />}
+    {story && <SessionStoryPlayer cover={story.cover} load={loadStory} loadTexts={loadStoryTexts} onClose={() => setStory(null)} />}
   </div>;
 }

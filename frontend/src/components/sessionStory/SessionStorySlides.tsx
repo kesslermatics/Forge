@@ -19,6 +19,8 @@ export interface StoryCover {
   headline: string;
   /** Seconds after the cover appeared that the story arrived; late facts keep the cover's timeline. */
   arrivedAfter?: number;
+  /** Seconds after the cover appeared that the headline arrived (the LLM's texts follow the numbers). */
+  headlineAfter?: number;
 }
 
 const sparksFor = (count: number) => Array.from({ length: count }, (_, index) => {
@@ -146,7 +148,7 @@ export function SessionCoverSlide({ cover }: { cover: StoryCover }) {
           className="mr-[0.26em] inline-block"
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: late(3.2) + index * 0.13, duration: 0.35 }}
+          transition={{ delay: Math.max(0.1, 3.2 - (cover.headlineAfter ?? cover.arrivedAfter ?? 0)) + index * 0.13, duration: 0.35 }}
         >{word}</motion.span>)}
       </h2>
     </motion.div>

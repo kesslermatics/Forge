@@ -1,5 +1,5 @@
 import type { MonthlyRecap, WeeklyRecap } from '../components/recap/types';
-import type { SessionStory } from '../components/sessionStory/types';
+import type { SessionStory, SessionStoryTexts } from '../components/sessionStory/types';
 
 /**
  * API utility for communicating with the FastAPI backend.
@@ -1226,9 +1226,12 @@ export const completeForgeSession = (sessionId: string, apply_plan_changes: bool
   apiRequest<ForgeSession>(`/api/forge/sessions/${sessionId}/complete`, {
     method: 'POST', body: JSON.stringify({ apply_plan_changes }),
   });
-/** The story after a workout: numbers from the session and its history, texts by the coach (cached). */
+/** The story after a workout: numbers from the session and its history, at once (texts only when already written). */
 export const getForgeSessionStory = (sessionId: string) =>
   apiRequest<SessionStory>(`/api/forge/sessions/${sessionId}/story`, { cache: 'no-store' });
+/** The coach's texts of the story; waits for the LLM the first time, cached afterwards. */
+export const getForgeSessionStoryTexts = (sessionId: string) =>
+  apiRequest<SessionStoryTexts>(`/api/forge/sessions/${sessionId}/story/texts`, { cache: 'no-store' });
 export const sendForgeSessionChat = (sessionId: string, message: string) =>
   apiRequest<ForgeSession>(`/api/forge/sessions/${sessionId}/chat`, { method: 'POST', body: JSON.stringify({ message }) });
 export const applyForgeSessionAction = (sessionId: string, message_id: string) =>

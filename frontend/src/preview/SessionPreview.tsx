@@ -51,7 +51,9 @@ export default function SessionPreview() {
   const [record, setRecord] = useState<RecordHit | null>(null);
   const [recordNext, setRecordNext] = useState(false);
 
-  const loadStory = useCallback(() => wait(1500).then(() => MOCK_STORY), []);
+  // Like the server: the numbers come quickly without texts, the coach's texts about 2 s later.
+  const loadStory = useCallback(() => wait(300).then(() => ({ ...MOCK_STORY, headline: '', coach: '', comparison: null, texts_pending: true })), []);
+  const loadStoryTexts = useCallback(() => wait(2000).then(() => ({ headline: MOCK_STORY.headline, coach: MOCK_STORY.coach, comparison: MOCK_STORY.comparison })), []);
   const failStory = useCallback(() => wait(800).then(() => Promise.reject(new Error('offline'))), []);
   const close = useCallback(() => setMode(null), []);
   const toIntro = useCallback(() => setMode('intro'), []);
@@ -82,7 +84,7 @@ export default function SessionPreview() {
   if (mode === 'loader') return <LoaderDemo onDone={toIntro} />;
   if (mode === 'intro') return <SessionIntro {...MOCK_INTRO} onStart={close} />;
   if (mode === 'story' || mode === 'story-offline') {
-    return <SessionStoryPlayer cover={MOCK_COVER} load={mode === 'story' ? loadStory : failStory} onClose={close} />;
+    return <SessionStoryPlayer cover={MOCK_COVER} load={mode === 'story' ? loadStory : failStory} loadTexts={loadStoryTexts} onClose={close} />;
   }
 
   return <main className="min-h-dvh px-5 py-8" style={{ background: '#16130f', color: '#f2ece0' }}>

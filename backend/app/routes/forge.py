@@ -3266,15 +3266,30 @@ def get_forge_home(current_user: User = Depends(get_current_user), db: Session =
 
 
 @router.get("/sessions/{session_id}/story")
-async def get_session_story(
+def get_session_story(
     session_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """The story played after a workout: numbers from the session and its history, texts by the LLM (cached)."""
+    """The story played after a workout: numbers from the session and its history, at once.
+    Texts come along once written; ``texts_pending`` says they still have to be fetched from ``/story/texts``."""
     session = _owned_session(db, current_user.id, session_id)
     try:
-        return await session_story.build(db, current_user, session)
+        return session_story.build(db, current_user, session)
+    except session_story.StoryError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+@router.get("/sessions/{session_id}/story/texts")
+async def get_session_story_texts(
+    session_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Headline, coach sentence and comparison of the story, written by the LLM (cached per logged sets)."""
+    session = _owned_session(db, current_user.id, session_id)
+    try:
+        return await session_story.texts(db, current_user, session)
     except session_story.StoryError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 

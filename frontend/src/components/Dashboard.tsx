@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import {
-    getWeightHistory, getForgeHome, getForgeSessionStory, getConsistency,
+    getWeightHistory, getForgeHome, getForgeSessionStory, getForgeSessionStoryTexts, getConsistency,
     getTrackDay, getActiveForgeSession, getForgeToday, startForgeSession, completeForgeCourse, deleteForgeSession,
     getUiPreferences, listForgeProgressPhotos,
 } from '../api/api';
@@ -141,6 +141,7 @@ export default function Dashboard() {
     const greeting = now.hour < 11 ? 'Guten Morgen' : now.hour < 17 ? 'Servus' : 'Guten Abend';
     const morningWeighIn = weighInFirst === true;
     const loadStory = useMemo(() => (story ? () => getForgeSessionStory(story.id) : null), [story]);
+    const loadStoryTexts = useMemo(() => (story ? () => getForgeSessionStoryTexts(story.id) : undefined), [story]);
     const closeStory = useCallback(() => setStory(null), []);
     const openStory = (sessionId: string) => {
         const done = forgeHome?.done_today.find((item) => item.id === sessionId);
@@ -246,7 +247,7 @@ export default function Dashboard() {
 
             {alternativePickerOpen && <ForgeAlternativeStartSheet plans={availableTrainingPlans} suggestedPlanId={homeRoutine?.id ?? null} startingPlan={startingSession} onStartPlan={(plan) => void handleStartRoutine(plan)} onSessionCreated={(session) => { setActiveForgeSession(session); setAlternativePickerOpen(false); navigate(`/forge/session/${session.id}?prepare=1`); }} onClose={() => setAlternativePickerOpen(false)} />}
             <ConfirmDialog open={discardDialogOpen} busy={startingSession} destructive title="Aktive Session verwerfen?" description="Bereits eingetragene Sätze gehen verloren und können nicht wiederhergestellt werden." confirmLabel="Session verwerfen" onCancel={() => setDiscardDialogOpen(false)} onConfirm={() => { setDiscardDialogOpen(false); void handleDiscardForgeSession(); }} />
-            {story && loadStory && <SessionStoryPlayer cover={story.cover} load={loadStory} onClose={closeStory} />}
+            {story && loadStory && <SessionStoryPlayer cover={story.cover} load={loadStory} loadTexts={loadStoryTexts} onClose={closeStory} />}
         </div>
     );
 }
