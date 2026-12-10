@@ -379,3 +379,84 @@ def gerichte(db: Session, user: User, *, gericht_id: str | None = None) -> dict[
 
 
 __all__ = ["FeuerprobeToolError", "regeln", "stand", "zunftbuch", "gerichte"]
+
+
+# ── the in-app Coach (OpenAI-style tool calls) ───────────────────────────────────
+
+COACH_DECLARATIONS: list[dict[str, Any]] = [
+    {"type": "function", "function": {
+        "name": "feuerprobe_stand",
+        "description": ("Current Feuerprobe duel standing and why: both temperatures, the front share and who leads, lead days, rank, "
+                        "Funken today, where the heat comes from per rule for both players (hitze = Funken decayed with a 7-day half-life, "
+                        "funken_7_tage = last 7 days), how many Funken are missing to a lead day, this week's orders, the lanes, "
+                        "the month's stake, the last monthly balance and the next court. Use for 'wie steht es', 'warum führt er'."),
+        "parameters": {"type": "object", "properties": {}, "required": []},
+    }},
+    {"type": "function", "function": {
+        "name": "feuerprobe_regeln",
+        "description": ("How the Feuerprobe computes everything, with the exact numbers from the code. Without thema: table of contents. "
+                        "Topics: grundlagen, temperatur, glutfront, fuehrungstage, rang, einsatz, saetze, rekorde, schwierigkeit, kalorien, "
+                        "protein, tracken, wiegen, trend, meilensteine, auftraege, bahnen, gerichte, plausibilitaet, sichtbarkeit, zeitplan, alles."),
+        "parameters": {"type": "object", "properties": {"thema": {"type": "string"}}, "required": []},
+    }},
+    {"type": "function", "function": {
+        "name": "feuerprobe_zunftbuch",
+        "description": ("The Feuerprobe ledger: individual bookings with rule, inputs, calculation, reason and status, newest first, "
+                        "with the sum per player. Filter by player (alle, ich, gegner), rule id (e.g. R-KCAL, R-SATZ, R-PR, R-BAHN, "
+                        "R-AUFTRAG, G-ZWISCHEN, G-MONAT) and date range; nr returns one line with its corrections."),
+        "parameters": {"type": "object", "properties": {
+            "wer": {"type": "string", "enum": ["alle", "ich", "gegner"]},
+            "regel": {"type": "string"},
+            "von": {"type": "string", "description": "YYYY-MM-DD"},
+            "bis": {"type": "string", "description": "YYYY-MM-DD"},
+            "nr": {"type": "integer", "minimum": 1},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+        }, "required": []},
+    }},
+    {"type": "function", "function": {
+        "name": "feuerprobe_gerichte",
+        "description": ("Verdicts of the Feuerprobe judge (Zwischengericht every two weeks, Monatsgericht at month end). Without id: list "
+                        "with totals and nicknames; with gericht_id: cards, levels 0-3, reasons and evidence of both players. "
+                        "Courts not yet judged only show their seal."),
+        "parameters": {"type": "object", "properties": {"gericht_id": {"type": "string"}}, "required": []},
+    }},
+]
+COACH_STATUS_TEXT = {
+    "feuerprobe_stand": "Ich schaue mir den Stand der Feuerprobe an.",
+    "feuerprobe_regeln": "Ich lese nach, wie die Feuerprobe rechnet.",
+    "feuerprobe_zunftbuch": "Ich lese im Zunftbuch nach.",
+    "feuerprobe_gerichte": "Ich lese die Urteile des Zunftmeisters.",
+}
+
+
+def _day_arg(value: object) -> date | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError as error:
+        raise FeuerprobeToolError(f"Datum {value!r} bitte als YYYY-MM-DD angeben.") from error
+
+
+def run_coach_tool(db: Session, user: User, name: str, args: dict) -> dict[str, Any]:
+    """One Feuerprobe tool for the Coach chat; errors come back as data the model can read."""
+    try:
+        if name == "feuerprobe_stand":
+            return stand(db, user)
+        if name == "feuerprobe_regeln":
+            thema = args.get("thema")
+            return regeln(db, user, thema=thema if isinstance(thema, str) else None)
+        if name == "feuerprobe_zunftbuch":
+            wer = args.get("wer") if args.get("wer") in ("alle", "ich", "gegner") else "alle"
+            regel = args.get("regel") if isinstance(args.get("regel"), str) and args.get("regel") else None
+            nr = args.get("nr") if isinstance(args.get("nr"), int) and not isinstance(args.get("nr"), bool) else None
+            limit = args.get("limit") if isinstance(args.get("limit"), int) and not isinstance(args.get("limit"), bool) else 40
+            return zunftbuch(db, user, wer=wer, regel=regel, von=_day_arg(args.get("von")), bis=_day_arg(args.get("bis")),
+                             nr=nr, limit=max(1, min(limit, 100)))
+        if name == "feuerprobe_gerichte":
+            gericht_id = args.get("gericht_id")
+            return gerichte(db, user, gericht_id=gericht_id if isinstance(gericht_id, str) and gericht_id else None)
+    except FeuerprobeToolError as error:
+        db.rollback()
+        return {"error": str(error)}
+    return {"error": f"Unbekanntes Tool: {name}"}

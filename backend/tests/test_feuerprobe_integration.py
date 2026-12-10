@@ -430,6 +430,18 @@ def test_mcp_tools():
     full = mcp_tools.gerichte(db, robert, gericht_id=judged[0]["id"])
     check(full["mine"]["cards"] and full["theirs"]["cards"], "both verdicts in detail")
     check(json.dumps(mcp_tools.stand(db, matti), default=str), "standing serialises")
+
+    # the in-app Coach gets the same tools, through its own dispatcher
+    from app.services import chat_agent
+    declared = {d["function"]["name"] for d in chat_agent.TOOL_DECLARATIONS}
+    check({"feuerprobe_stand", "feuerprobe_regeln", "feuerprobe_zunftbuch", "feuerprobe_gerichte"} <= declared, "coach declares the tools")
+    coach_stand = asyncio.run(chat_agent.execute_coach_tool("feuerprobe_stand", {}, matti, db))
+    check(coach_stand["duell"]["gegner"]["name"] == "Robert", "coach reads the standing")
+    coach_lines = asyncio.run(chat_agent.execute_coach_tool("feuerprobe_zunftbuch", {"wer": "gegner", "regel": "R-KCAL", "limit": 5}, matti, db))
+    check(coach_lines["zeilen"] and all("kcal" not in line["inputs"] for line in coach_lines["zeilen"]), "coach sees the rival masked")
+    bad = asyncio.run(chat_agent.execute_coach_tool("feuerprobe_zunftbuch", {"von": "gestern"}, matti, db))
+    check("error" in bad, "a bad date comes back as an error the model can read")
+    check("Feuerprobe" in chat_agent._system_prompt("de"), "coach is told about the Feuerprobe")
     db.close()
 
 
