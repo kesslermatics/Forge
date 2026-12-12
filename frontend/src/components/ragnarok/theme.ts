@@ -21,7 +21,11 @@ export const NIGHT = {
   danger: '#f2a08a',
 } as const;
 
+import { apiUrl } from '../../api/api';
+
 export const asset = (name: string) => `/ragnarok/${name}.webp`;
+/** A picture made while playing: the backend sends a signed path under /api, the preview a plain one. */
+export const picture = (path: string) => (path.startsWith('/api/') ? apiUrl(path) : path);
 
 /** German day and number formats. */
 export const fmt = (value: number, digits = 0) =>

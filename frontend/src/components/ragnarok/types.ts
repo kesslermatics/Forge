@@ -73,20 +73,75 @@ export interface RagnarokTrial {
 
 export interface RagnarokHeid { pose: HeidPose; text: string; pending: boolean; trial_id: number | null }
 
-export interface RagnarokStone {
-  id: string;
+export type Care = { state: 'aktiv' | 'ruhend' | 'staubig'; days: number | null; last?: string };
+
+export interface RagnarokHeart {
+  id: number;
+  key: string;
   name: string;
-  machine: string | null;
-  /** On how many machines the exercise was trained; the best is that of the most used one. */
-  machines: number;
-  sessions: number;
-  last: string;
+  area: string;
+  area_label: string;
+  /** Training days with a new best since the city was founded. */
+  level: number;
+  last_record: string | null;
+  care: Care;
   best: string | null;
-  e1rm: number | null;
-  group: string;
+  machine: string | null;
+  image: string | null;
+  image_status: 'none' | 'pending' | 'ready' | 'failed';
 }
 
-export interface RagnarokDistrict { key: string; name: string; groups: string[]; stones: RagnarokStone[] }
+export type GymProfile = 'eisenkeller' | 'formen' | 'zirkel' | 'freiluft' | 'allround';
+
+export interface RagnarokGym {
+  id: number;
+  district: string;
+  district_name: string;
+  plot: number;
+  name: string;
+  profile: GymProfile | null;
+  profile_label: string | null;
+  opened: boolean;
+  image: string | null;
+  image_status: 'none' | 'pending' | 'ready' | 'failed';
+  capacity: number;
+  hearts: RagnarokHeart[];
+  level: number;
+}
+
+export type ResidentType = 'arbeiter' | 'aeltere' | 'studenten' | 'haendler' | 'krieger';
+
+export interface RagnarokDistrict {
+  key: string;
+  name: string;
+  open: boolean;
+  opens_with: string | null;
+  residents: Partial<Record<ResidentType, number>>;
+  plots: { plot: number; gym: RagnarokGym | null }[];
+}
+
+export interface ReadyExercise {
+  key: string;
+  name: string;
+  sessions: number;
+  area: string;
+  area_label: string;
+  load: 'frei' | 'maschine' | 'koerper' | 'andere';
+  compound: boolean;
+  machine: string | null;
+  machines: number;
+  best: string | null;
+  placed_in: number | null;
+  level: number;
+}
+
+export interface RagnarokCity {
+  districts: RagnarokDistrict[];
+  gyms: RagnarokGym[];
+  places: { total: number; used: number; next_title: string | null };
+  hearts_per_gym: number;
+  ready: ReadyExercise[];
+}
 
 export interface RagnarokCeremony {
   from: number;
@@ -97,6 +152,7 @@ export interface RagnarokCeremony {
   from_image: string;
   to_image: string;
   task: string | null;
+  unlocks?: string[];
 }
 
 export interface RagnarokState {
@@ -112,7 +168,7 @@ export interface RagnarokState {
   trial: RagnarokTrial | null;
   last_trial: RagnarokTrial | null;
   heid: RagnarokHeid;
-  districts: RagnarokDistrict[];
+  city: RagnarokCity;
   chronicle: RagnarokLine[];
 }
 

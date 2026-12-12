@@ -7,6 +7,8 @@ import type { HeidPose, RagnarokLine, RagnarokResponse } from '../components/rag
  */
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://forge.kesslermatics.com/api';
+/** A path the backend returns (e.g. a signed picture link) as a full URL. */
+export const apiUrl = (path: string) => `${API_URL}${path}`;
 
 /* ── Token helpers ──────────────────────────────────────── */
 
@@ -1408,3 +1410,9 @@ export const getRagnarokChronicle = (beforeId?: number) =>
   apiRequest<{ lines: RagnarokLine[] }>(`/api/ragnarok/chronicle${beforeId ? `?before_id=${beforeId}` : ''}`);
 export const getRagnarokHeid = (trialId: number) =>
   apiRequest<{ text: string; pose: HeidPose; model: string | null }>(`/api/ragnarok/trials/${trialId}/heid`);
+export const foundRagnarokGym = (district: string, plot: number) =>
+  apiRequest<{ id: number }>('/api/ragnarok/gyms', { method: 'POST', body: JSON.stringify({ district, plot }) });
+export const placeRagnarokHeart = (gymId: number, exerciseKey: string) =>
+  apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/hearts`, { method: 'POST', body: JSON.stringify({ exercise_key: exerciseKey }) });
+export const takeDownRagnarokHeart = (heartId: number) =>
+  apiRequest<{ ok: boolean }>(`/api/ragnarok/hearts/${heartId}`, { method: 'DELETE' });

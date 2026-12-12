@@ -602,6 +602,14 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 .rg-quill { border-radius: 2px; background: linear-gradient(90deg, rgba(156,195,255,0.15), rgba(156,195,255,0.7), rgba(156,195,255,0.15)); background-size: 200% 100%; animation: rg-sheen 1.2s linear infinite; }
 .rg-emblem-idle { animation: rg-emblem 3.2s ease-in-out infinite; }
 @keyframes rg-emblem { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 8px rgba(255,154,60,0.35)); } }
+.rg-walk { animation: rg-step 0.52s ease-in-out infinite; }
+@keyframes rg-step { 0%, 100% { transform: translateY(0) rotate(-2.5deg); } 50% { transform: translateY(-4px) rotate(2.5deg); } }
+.rg-idle { animation: rg-idle 3.4s ease-in-out infinite; }
+@keyframes rg-idle { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.018); } }
+.rg-chat { animation: rg-chat 1.6s ease-in-out infinite; }
+@keyframes rg-chat { 0%, 100% { opacity: 0.55; transform: translate(-50%, 0); } 50% { opacity: 1; transform: translate(-50%, -3px); } }
+.rg-building-up { animation: rg-building-up 1.6s ease-in-out infinite; }
+@keyframes rg-building-up { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255,154,60,0)) brightness(1); } 50% { filter: drop-shadow(0 0 16px rgba(255,154,60,0.6)) brightness(1.12); } }
 @media (prefers-reduced-motion: reduce) {
-  .rg-stars, .rg-rune-glow, .rg-bob, .rg-sheen, .rg-breathe, .rg-quill, .rg-emblem-idle { animation: none; }
+  .rg-stars, .rg-rune-glow, .rg-bob, .rg-sheen, .rg-breathe, .rg-quill, .rg-emblem-idle, .rg-walk, .rg-idle, .rg-chat, .rg-building-up { animation: none; }
 }

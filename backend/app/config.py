@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     recap_model: str = os.getenv("RECAP_MODEL", "")
     # Ragnarök while it is being built: comma-separated usernames that see the game ("*" = everyone).
     ragnarok_users: str = os.getenv("RAGNAROK_USERS", "")
+    # Pictures made while playing (gym houses, Herzstück devices); about 3.5 US cents each.
+    ragnarok_image_model: str = os.getenv("RAGNAROK_IMAGE_MODEL", "google/gemini-3.1-flash-lite-image")
 
     # Google Health API OAuth (optional until the integration is enabled in Google Cloud)
     google_health_client_id: str = os.getenv("GOOGLE_HEALTH_CLIENT_ID", "")

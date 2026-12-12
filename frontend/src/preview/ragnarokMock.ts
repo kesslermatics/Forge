@@ -1,4 +1,4 @@
-import type { RagnarokDistrict, RagnarokLine, RagnarokState, RagnarokTrial } from '../components/ragnarok/types';
+import type { RagnarokCity, RagnarokDistrict, RagnarokGym, RagnarokHeart, RagnarokLine, RagnarokState, RagnarokTrial, ReadyExercise } from '../components/ragnarok/types';
 
 /** Invented data only; /preview/ragnarok never touches the API. */
 const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -9,28 +9,72 @@ export const day = (offset: number) => {
 };
 const weekday = (iso: string) => ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][new Date(`${iso}T12:00:00Z`).getUTCDay()];
 
-const stone = (name: string, sessions: number, best: string, e1rm: number | null, group: string, machine: string | null = null) =>
-  ({ id: name, name, machine, machines: 1, sessions, last: day(-(sessions % 6) - 1), best, e1rm, group });
+const B = '/ragnarok/beispiel';
+const OPEN_ORDER = ['markt', 'hafen', 'gelehrte', 'altstadt', 'krieger', 'bauern'];
+const META: Record<string, { name: string; residents: RagnarokDistrict['residents'] }> = {
+  markt: { name: 'Markt', residents: { haendler: 0.6, arbeiter: 0.2, aeltere: 0.2 } },
+  hafen: { name: 'Hafen', residents: { arbeiter: 0.6, haendler: 0.2, krieger: 0.2 } },
+  gelehrte: { name: 'Gelehrtenviertel', residents: { studenten: 0.7, aeltere: 0.15, haendler: 0.15 } },
+  altstadt: { name: 'Altstadt', residents: { aeltere: 0.6, haendler: 0.2, studenten: 0.2 } },
+  krieger: { name: 'Kriegerviertel', residents: { krieger: 0.7, arbeiter: 0.3 } },
+  bauern: { name: 'Bauernland', residents: { arbeiter: 0.5, aeltere: 0.5 } },
+};
+const TITLES = ['Knecht', 'Bonde', 'Drengr', 'Hersir', 'Jarl', 'König', 'Einherjer', 'Ase'];
+const PLACES = [1, 2, 3, 3, 4, 5, 6, 7];
 
-export const DISTRICTS: RagnarokDistrict[] = [
-  { key: 'brust', name: 'Brust', groups: ['Brust'], stones: [
-    stone('Bankdrücken', 14, '62,5 kg × 8', 79.2, 'Brust'), stone('Schrägbankdrücken mit Kurzhanteln', 11, '24,0 kg × 10', 32, 'Brust'),
-    stone('Butterfly', 6, '45,0 kg × 12', 63, 'Brust', 'Butterfly-Maschine')] },
-  { key: 'ruecken', name: 'Rücken', groups: ['Rücken'], stones: [
-    stone('Latzug', 13, '57,5 kg × 10', 76.7, 'Rücken'), stone('Rudern am Kabel', 12, '50,0 kg × 11', 68.3, 'Rücken'),
-    stone('Klimmzüge', 7, '9 Wiederholungen', null, 'Rücken')] },
-  { key: 'schultern', name: 'Schultern', groups: ['Schultern'], stones: [
-    stone('Seitheben am Kabel', 10, '7,5 kg × 14', 11, 'Schultern'), stone('Schulterdrücken an der Maschine', 9, '45,0 kg × 9', 58.5, 'Schultern')] },
-  { key: 'arme', name: 'Arme', groups: ['Bizeps', 'Trizeps'], stones: [
-    stone('Bizepscurls mit Kurzhanteln', 8, '14,0 kg × 10', 18.7, 'Bizeps'), stone('Trizepsdrücken am Kabel', 9, '27,5 kg × 12', 38.5, 'Trizeps'),
-    stone('Hammercurls', 7, '16,0 kg × 9', 20.8, 'Bizeps'), stone('Scottcurls an der Maschine', 6, '30,0 kg × 10', 40, 'Bizeps'),
-    stone('Überkopf-Trizepsstrecken', 6, '20,0 kg × 12', 28, 'Trizeps'), stone('Dips', 5, '14 Wiederholungen', null, 'Trizeps'),
-    stone('Bizepscurls am Kabel', 4, '25,0 kg × 11', 34.2, 'Bizeps')] },
-  { key: 'beine', name: 'Beine', groups: ['Quadrizeps', 'Beinbeuger', 'Gesäß & Hüfte', 'Waden'], stones: [
-    stone('Beinpresse', 12, '140 kg × 10', 186.7, 'Quadrizeps'), stone('Beinbeuger liegend', 10, '40,0 kg × 12', 56, 'Beinbeuger'),
-    stone('Wadenheben', 5, '80,0 kg × 15', 120, 'Waden')] },
-  { key: 'rumpf', name: 'Rumpf', groups: ['Bauch'], stones: [] },
+const ready = (key: string, name: string, sessions: number, area: string, area_label: string, load: ReadyExercise['load'], best: string, level = 0): ReadyExercise =>
+  ({ key, name, sessions, area, area_label, load, compound: true, machine: null, machines: 1, best, placed_in: null, level });
+
+const READY: ReadyExercise[] = [
+  ready('bank', 'Bankdrücken', 14, 'brust', 'Brust', 'frei', '62,5 kg × 8', 3),
+  ready('schraeg', 'Schrägbankdrücken mit Kurzhanteln', 11, 'brust', 'Brust', 'frei', '24,0 kg × 10', 2),
+  ready('latzug', 'Latzug', 13, 'ruecken', 'Rücken', 'maschine', '57,5 kg × 10', 4),
+  ready('klimmzug', 'Klimmzüge', 7, 'ruecken', 'Rücken', 'koerper', '9 Wiederholungen', 2),
+  ready('seitheben', 'Seitheben am Kabel', 10, 'schultern', 'Schultern', 'maschine', '7,5 kg × 14', 5),
+  ready('curls', 'Bizepscurls mit Kurzhanteln', 8, 'arme', 'Arme', 'frei', '14,0 kg × 10', 1),
+  ready('trizeps', 'Trizepsdrücken am Kabel', 9, 'arme', 'Arme', 'maschine', '27,5 kg × 12', 2),
+  ready('beinpresse', 'Beinpresse', 12, 'beine', 'Beine', 'maschine', '140 kg × 10', 1),
 ];
+
+const heart = (id: number, key: string, image: string | null, level: number, care: RagnarokHeart['care'], last_record: string | null = day(-2)): RagnarokHeart => {
+  const item = READY.find((r) => r.key === key)!;
+  return { id, key, name: item.name, area: item.area, area_label: item.area_label, level, last_record: level ? last_record : null, care, best: item.best, machine: null,
+    image, image_status: image ? 'ready' : 'pending' };
+};
+
+const gym = (id: number, district: string, plot: number, hearts: RagnarokHeart[], opened: { name: string; profile: RagnarokGym['profile']; label: string; image: string | null } | null): RagnarokGym => ({
+  id, district, district_name: META[district].name, plot, name: opened ? opened.name : `Rohbau ${district === 'markt' ? 'am Markt' : `im ${META[district].name}`}`,
+  profile: opened?.profile ?? null, profile_label: opened?.label ?? null, opened: Boolean(opened), image: opened?.image ?? null,
+  image_status: opened ? (opened.image ? 'ready' : 'pending') : 'none', capacity: 3, hearts, level: hearts.reduce((sum, h) => sum + h.level, 0),
+});
+
+const IRON = gym(1, 'hafen', 0, [
+  heart(11, 'bank', `${B}/geraet-bankdruecken.webp`, 3, { state: 'aktiv', days: 1 }),
+  heart(12, 'latzug', `${B}/geraet-latzug.webp`, 4, { state: 'aktiv', days: 3 }),
+  heart(13, 'klimmzug', `${B}/geraet-klimmzuege.webp`, 2, { state: 'ruhend', days: 14 }),
+], { name: 'Eisenkeller am Hafen', profile: 'eisenkeller', label: 'Eisenkeller', image: `${B}/gym-eisenkeller.webp` });
+const FORMS = gym(2, 'gelehrte', 1, [
+  heart(21, 'seitheben', `${B}/geraet-seitheben.webp`, 5, { state: 'aktiv', days: 2 }),
+  heart(22, 'curls', null, 1, { state: 'staubig', days: 26 }),
+  heart(23, 'trizeps', null, 0, { state: 'aktiv', days: 4 }),
+], { name: 'Halle der Formen im Gelehrtenviertel', profile: 'formen', label: 'Halle der Formen', image: `${B}/gym-formen.webp` });
+const SHELL = gym(3, 'markt', 0, [heart(31, 'schraeg', null, 2, { state: 'aktiv', days: 1 }), heart(32, 'beinpresse', `${B}/geraet-latzug.webp`, 1, { state: 'aktiv', days: 5 })], null);
+const BUILDING = gym(4, 'altstadt', 1, [], { name: 'Zirkelhaus in der Altstadt', profile: 'zirkel', label: 'Zirkelhaus', image: null });
+
+export function makeCity(stage: number, gyms: RagnarokGym[]): RagnarokCity {
+  const title = Math.floor((Math.min(Math.max(stage, 1), 24) - 1) / 3);
+  const open = OPEN_ORDER.slice(0, Math.min(6, 2 + title));
+  const placed = new Map(gyms.flatMap((g) => g.hearts.map((h) => [h.key, g.id] as const)));
+  const nextIndex = PLACES.findIndex((value, index) => index > title && value > PLACES[title]);
+  return {
+    districts: OPEN_ORDER.map((key, index) => ({
+      key, name: META[key].name, open: open.includes(key), opens_with: index < 2 ? null : TITLES[index - 1], residents: META[key].residents,
+      plots: [0, 1].map((plot) => ({ plot, gym: gyms.find((g) => g.district === key && g.plot === plot) ?? null })),
+    })),
+    gyms, places: { total: PLACES[title], used: gyms.length, next_title: nextIndex >= 0 ? TITLES[nextIndex] : null }, hearts_per_gym: 3,
+    ready: READY.map((item) => ({ ...item, placed_in: placed.get(item.key) ?? null })),
+  };
+}
 
 const line = (id: number, offset: number, rule: string, rule_name: string, title: string, xp: number, calc: string, reason: string, kind: RagnarokLine['kind'] = 'regel', flags: string[] = []): RagnarokLine =>
   ({ id, day: day(offset), rule, rule_name, title, xp, kind, calc, reason, flags });
@@ -67,12 +111,12 @@ const base = (overrides: Partial<RagnarokState>): RagnarokState => ({
   stage: STAGE(3, 'Knecht III', 1012, 868, 2119, 'Bonde I', { next_title: true }),
   arrived: { xp_before: 1012, xp: 0, last_id: 31, groups: [] }, week_xp: 432, ceremony: null, trial: null, last_trial: null,
   heid: { pose: 'wartet', text: 'Sammle Taten, Schmied. Wenn die Glut reicht, ritze ich dir die nächste Prüfung in den Stein.', pending: false, trial_id: null },
-  districts: DISTRICTS, chronicle: CHRONICLE, ...overrides,
+  city: makeCity((overrides.stage ?? { stage: 3 }).stage, [SHELL]), chronicle: CHRONICLE, ...overrides,
 });
 
 export const SCENARIOS: Record<string, { label: string; state: RagnarokState }> = {
   welcome: { label: 'Erster Besuch', state: base({
-    welcome: true, started_on: day(0), stage: STAGE(1, 'Knecht I', 0, 0, 189, 'Knecht II'), week_xp: 0, chronicle: [],
+    welcome: true, started_on: day(0), stage: STAGE(1, 'Knecht I', 0, 0, 189, 'Knecht II'), week_xp: 0, chronicle: [], city: makeCity(1, []),
     heid: { pose: 'gruesst', text: 'Willkommen in der Schmiedestadt. Ich bin Heid, ich lese die Runen. Jede Tat von heute an nährt die Glut deiner Schmiede: Sätze, Bestwerte, Essen, die Waage.', pending: false, trial_id: null },
   }) },
   arrive: { label: 'XP kommen an', state: base({
@@ -112,7 +156,8 @@ export const SCENARIOS: Record<string, { label: string; state: RagnarokState }> 
     ceremony: { from: 3, to: 4, name: 'Bonde I', title: 'Bonde', new_title: true, from_image: 'schmiede-03', to_image: 'schmiede-04', task: '7 Tage in Folge das Proteinziel' },
     heid: { pose: 'jubelt', text: 'Der Stein hat sich geneigt. Deine Schmiede wächst, und mit ihr dein Name.', pending: false, trial_id: null },
   }) },
-  late: { label: 'König I', state: base({ stage: STAGE(16, 'König I', 76800, 76220, 87102, 'König II'), week_xp: 811 }) },
-  divine: { label: 'Ase III', state: base({ stage: STAGE(24, 'Ase III', 190200, 187229, null, null), week_xp: 640,
+  gyms: { label: 'Gyms', state: base({ stage: STAGE(7, 'Drengr I', 9900, 9733, 13660, 'Drengr II'), week_xp: 590, city: makeCity(7, [IRON, FORMS, SHELL]) }) },
+  late: { label: 'König I', state: base({ stage: STAGE(16, 'König I', 76800, 76220, 87102, 'König II'), week_xp: 811, city: makeCity(16, [IRON, FORMS, SHELL, BUILDING]) }) },
+  divine: { label: 'Ase III', state: base({ stage: STAGE(24, 'Ase III', 190200, 187229, null, null), week_xp: 640, city: makeCity(24, [IRON, FORMS, SHELL, BUILDING]),
     heid: { pose: 'verneigt', text: 'Du hast die Schmiede der Götter errichtet. Ich verneige mich, Schmied.', pending: false, trial_id: null } }) },
 };

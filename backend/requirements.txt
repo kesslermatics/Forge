@@ -36,3 +36,5 @@ openai>=1.50.0
 
 # Development (optional)
 httpx>=0.26.0  # For testing
+# Ragnarök: cutting out the gym and device pictures (model downloaded once into /data/rembg)
+rembg[cpu]==2.0.67

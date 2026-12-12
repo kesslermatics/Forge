@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { getRagnarok, getRagnarokChronicle, getRagnarokHeid, markRagnarokSeen } from '../../api/api';
+import {
+  foundRagnarokGym, getRagnarok, getRagnarokChronicle, getRagnarokHeid, markRagnarokSeen, placeRagnarokHeart, takeDownRagnarokHeart,
+} from '../../api/api';
 import RagnarokScreen from './RagnarokScreen';
+import type { CityActions } from './RagnarokScreen';
 import type { RagnarokResponse } from './types';
 import UnderConstruction from './UnderConstruction';
 import { NIGHT } from './theme';
@@ -22,6 +25,21 @@ export default function RagnarokPage() {
   const onSeen = useCallback((body: { booking_id?: number; stage?: number; welcomed?: boolean }) => { void markRagnarokSeen(body).catch(() => undefined); }, []);
   const loadHeid = useCallback((trialId: number) => getRagnarokHeid(trialId), []);
   const loadMore = useCallback(async (beforeId: number) => (await getRagnarokChronicle(beforeId)).lines, []);
+  const reload = useCallback(async () => { setData(await getRagnarok()); }, []);
+  const actions = useMemo<CityActions>(() => ({
+    found: async (district, plot) => { const { id } = await foundRagnarokGym(district, plot); await reload(); return id; },
+    place: async (gymId, key) => { await placeRagnarokHeart(gymId, key); await reload(); },
+    takeDown: async (heartId) => { await takeDownRagnarokHeart(heartId); await reload(); },
+  }), [reload]);
+
+  // While a house or a device is being made, look again every few seconds until it stands.
+  useEffect(() => {
+    if (!data?.access) return;
+    const pending = data.city.gyms.some((gym) => (gym.opened && gym.image_status === 'pending') || gym.hearts.some((heart) => heart.image_status === 'pending'));
+    if (!pending) return;
+    const timer = window.setTimeout(() => { void reload().catch(() => undefined); }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [data, reload]);
 
   if (error) return <div className="fixed inset-x-0 top-0 flex flex-col items-center justify-center gap-4 px-8 text-center"
     style={{ bottom: 'var(--forge-nav-h, 64px)', background: NIGHT.deep, color: NIGHT.dim }}>
@@ -33,5 +51,5 @@ export default function RagnarokPage() {
     <Loader2 className="h-7 w-7 animate-spin" style={{ color: NIGHT.moon }} />
   </div>;
   if (!data.access) return <UnderConstruction />;
-  return <RagnarokScreen state={data} onSeen={onSeen} loadHeid={loadHeid} loadMore={loadMore} />;
+  return <RagnarokScreen state={data} onSeen={onSeen} loadHeid={loadHeid} loadMore={loadMore} actions={actions} />;
 }

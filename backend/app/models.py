@@ -871,3 +871,42 @@ class RagnarokTrial(Base):
     progress = Column(JSON, nullable=False, default=dict)           # the last evaluation
     decided_on = Column(Date, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokGym(Base):
+    """A gym (Phase 2): founded on a plot of a neighbourhood, opened with its third Herzstück. It has no level of its
+    own; its look comes from the neighbourhood and the profile of its Herzstücke."""
+
+    __tablename__ = "ragnarok_gyms"
+    __table_args__ = (UniqueConstraint("user_id", "district", "plot", name="uq_ragnarok_gym_plot"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    district = Column(String(16), nullable=False)
+    plot = Column(Integer, nullable=False)
+    opened_at = Column(DateTime(timezone=True), nullable=True)        # the third Herzstück was placed
+    profile = Column(String(16), nullable=True)                       # the profile the picture was made for
+    image_key = Column(String(200), nullable=True)
+    image_status = Column(String(12), nullable=False, default="none")  # none | pending | ready | failed
+    image_attempts = Column(Integer, nullable=False, default=0)
+    image_requested_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokHeart(Base):
+    """A Herzstück: a favourite exercise set up as a device in a gym. Its level is counted, never stored: the
+    training days with a new best since the city was founded."""
+
+    __tablename__ = "ragnarok_hearts"
+    __table_args__ = (UniqueConstraint("user_id", "exercise_key", name="uq_ragnarok_heart_exercise"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    gym_id = Column(Integer, ForeignKey("ragnarok_gyms.id", ondelete="CASCADE"), nullable=False, index=True)
+    exercise_key = Column(String(120), nullable=False)                 # records.identity()[0]: exercise id or "name:…"
+    name = Column(String(255), nullable=False)                         # the exercise name when it was set up
+    image_key = Column(String(200), nullable=True)
+    image_status = Column(String(12), nullable=False, default="none")
+    image_attempts = Column(Integer, nullable=False, default=0)
+    image_requested_at = Column(DateTime(timezone=True), nullable=True)
+    placed_at = Column(DateTime(timezone=True), server_default=func.now())

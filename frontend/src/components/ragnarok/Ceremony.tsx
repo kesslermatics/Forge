@@ -58,8 +58,41 @@ export default function Ceremony({ ceremony, onDone }: { ceremony: RagnarokCerem
       className="forge-display mt-4 text-[48px] leading-none" style={{ color: NIGHT.text, textShadow: `0 0 30px rgba(255,154,60,0.45)` }}>
       {ceremony.name}
     </motion.h1>
+    {ceremony.unlocks && ceremony.unlocks.length > 0 && <motion.div initial={{ opacity: 0, y: 6 }} animate={phase >= 3 ? { opacity: 1, y: 0 } : undefined}
+      className="mt-4 space-y-1 text-[15px] font-semibold" style={{ color: NIGHT.gold }}>
+      {ceremony.unlocks.map((line) => <p key={line}>{line}</p>)}
+    </motion.div>}
     <motion.p initial={{ opacity: 0 }} animate={{ opacity: phase >= 3 ? 1 : 0 }} className="mt-3 text-[14px]" style={{ color: NIGHT.dim }}>
       Deine Schmiede ist gewachsen. Antippen zum Weitermachen.
     </motion.p>
+  </div>, document.body);
+}
+
+/** A gym opens: its house rises out of the shell, sparks fly, the name is struck in. */
+export function GymOpening({ name, image, onDone }: { name: string; image: string; onDone: () => void }) {
+  const reduce = useReducedMotion();
+  useBackDismiss(onDone);
+  useEffect(() => { haptic('goal'); }, []);
+  const sparks = useMemo(() => Array.from({ length: 20 }, (_, index) => ({
+    x: Math.cos(index * 2.1) * (80 + (index % 4) * 30), y: -90 - (index % 6) * 30, delay: 0.5 + (index % 7) * 0.05, size: 3 + (index % 3) * 2,
+  })), []);
+  return createPortal(<div role="dialog" aria-modal="true" aria-label={`Eröffnung: ${name}`} onClick={onDone}
+    className="fixed inset-0 z-[70] flex flex-col items-center justify-center overflow-hidden px-6 text-center"
+    style={{ background: `radial-gradient(70% 55% at 50% 55%, #1c2a45 0%, ${NIGHT.deep} 75%)` }}>
+    <p className="text-[12px] font-semibold uppercase tracking-[0.26em]" style={{ color: NIGHT.gold }}>Eröffnung</p>
+    <div className="relative mt-6 h-[min(48dvh,360px)] w-full max-w-[400px]">
+      <motion.img src={asset('rohbau')} alt="" className="absolute inset-0 h-full w-full object-contain object-bottom"
+        initial={{ opacity: 1 }} animate={{ opacity: 0, scale: 0.94 }} transition={{ duration: reduce ? 0 : 0.6, delay: reduce ? 0 : 0.4 }} />
+      <motion.img src={image} alt="" className="absolute inset-0 h-full w-full object-contain object-bottom"
+        initial={reduce ? false : { opacity: 0, scale: 0.85, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 120, damping: 14, delay: reduce ? 0 : 0.5 }}
+        style={{ filter: 'drop-shadow(0 0 40px rgba(255,154,60,0.35)) drop-shadow(0 30px 40px rgba(0,0,0,0.6))' }} />
+      {!reduce && sparks.map((spark, index) => <motion.span key={index} aria-hidden="true" className="absolute left-1/2 top-[62%] rounded-full"
+        initial={{ x: 0, y: 0, opacity: 0 }} animate={{ x: spark.x, y: spark.y, opacity: [0, 1, 0] }} transition={{ duration: 1.3, delay: spark.delay, ease: 'easeOut' }}
+        style={{ width: spark.size, height: spark.size, background: index % 3 ? NIGHT.ember : NIGHT.gold, boxShadow: `0 0 8px ${NIGHT.ember}` }} />)}
+    </div>
+    <motion.h1 initial={reduce ? false : { opacity: 0, scale: 1.2 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduce ? 0 : 0.9 }}
+      className="forge-display mt-4 text-[40px] leading-none" style={{ color: NIGHT.text, textShadow: '0 0 30px rgba(255,154,60,0.45)' }}>{name}</motion.h1>
+    <p className="mt-3 text-[14px]" style={{ color: NIGHT.dim }}>Dein Gym hat geöffnet. Antippen zum Weitermachen.</p>
   </div>, document.body);
 }

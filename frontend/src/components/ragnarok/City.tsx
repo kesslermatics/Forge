@@ -1,46 +1,32 @@
 import { useCallback, useRef } from 'react';
 import type { CSSProperties } from 'react';
+import { Plus } from 'lucide-react';
 import { haptic } from '../navigation';
-import type { HeidPose, RagnarokDistrict, RagnarokStone } from './types';
-import { NIGHT, asset } from './theme';
+import Residents from './Residents';
 import Rune from './Rune';
+import type { HeidPose, RagnarokCity, RagnarokDistrict, RagnarokGym } from './types';
+import { NIGHT, asset, picture } from './theme';
 import { useCamera } from './useCamera';
 import type { Camera } from './useCamera';
 
 /**
- * The Schmiedestadt as a map you drag and pinch: the Schmiede in the middle, the Runenstein and Heid beside
- * it, six districts in a ring, mountains and stars behind. Everything is placed in world units; the camera
- * scales the whole world, so the pictures stay sharp up to the largest zoom.
+ * The Schmiedestadt as a map you drag and pinch: the Schmiede in the middle with the Runenstein and Heid, six
+ * neighbourhoods in a ring (the closed ones dark, with the title that opens them), two plots on every square,
+ * gyms and their shells on the plots, and the residents walking about. All in world units; the camera scales
+ * the whole world.
  */
-const WORLD = { w: 1980, h: 1620 };
-const CENTRE = { x: 990, y: 790 };
-const RING = { rx: 740, ry: 540 };
-const ANGLES: Record<string, number> = { brust: -150, ruecken: -90, schultern: -30, arme: 30, beine: 90, rumpf: 150 };
-const PLATE = { w: 500, h: 384 };
-const MAX_STONES = 16;
-
-/**
- * Where the stones stand on a plate: an even isometric grid, 2×2 up to 4×4 depending on how many there are,
- * spread wide while there is room and closer (and a little smaller) when the district fills up.
- */
-function stoneGrid(count: number): { slots: [number, number][]; size: number } {
-  const side = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(count))));
-  const ax = side === 1 ? 0 : Math.min(92, 196 / (side - 1));
-  const ay = ax * 0.58;
-  const slots: [number, number][] = [];
-  for (let i = 0; i < side; i += 1) {
-    for (let j = 0; j < side; j += 1) {
-      const ci = i - (side - 1) / 2;
-      const cj = j - (side - 1) / 2;
-      slots.push([(ci - cj) * ax, (ci + cj) * ay - 8]);
-    }
-  }
-  // Fill from the middle outwards, so a few stones stand together in the centre.
-  slots.sort((a, b) => Math.hypot(a[0], a[1] * 1.7) - Math.hypot(b[0], b[1] * 1.7));
-  return { slots: slots.slice(0, count), size: side >= 4 ? 104 : 122 };
-}
-const RUNESTONE = { x: CENTRE.x + 250, y: CENTRE.y + 150 };
-const HEID_SPOT = { x: CENTRE.x + 352, y: CENTRE.y + 150 };
+const WORLD = { w: 2160, h: 1760 };
+const CENTRE = { x: 1080, y: 930 };
+const RING = { rx: 760, ry: 600 };
+// The first neighbourhoods to open lie in front, near the Schmiede.
+const ANGLES: Record<string, number> = { markt: 120, hafen: 60, gelehrte: 180, altstadt: 0, krieger: -60, bauern: -120 };
+const PLATE = { w: 560, h: 470, square: 0.65 };      // the square's centre lies 65 % down the picture (houses at the back)
+const HALF = { w: 280, h: 162 };                       // half the square's diamond
+const PLOTS = [{ x: -118, y: 42 }, { x: 118, y: 42 }] as const;
+const PLOT_W = 200;
+const GYM_W = 290;
+const RUNESTONE = { x: CENTRE.x + 230, y: CENTRE.y + 170 };
+const HEID_SPOT = { x: CENTRE.x + 322, y: CENTRE.y + 170 };
 
 const districtPoint = (key: string) => {
   const angle = (ANGLES[key] ?? 0) * Math.PI / 180;
@@ -51,15 +37,16 @@ const place = (x: number, y: number, w: number, extra?: CSSProperties): CSSPrope
   position: 'absolute', left: x - w / 2, top: y, width: w, zIndex: Math.round(y), ...extra,
 });
 
-export default function City({ stageImage, stageName, districts, selectedStone, trialOpen, runeAlert, heidPose, onStone, onRunestone, onHeid, onSchmiede }: {
+export type PlotTap = { district: RagnarokDistrict; plot: number; gym: RagnarokGym | null };
+
+export default function City({ stageImage, stageName, city, trialOpen, runeAlert, heidPose, onPlot, onRunestone, onHeid, onSchmiede }: {
   stageImage: string;
   stageName: string;
-  districts: RagnarokDistrict[];
-  selectedStone: string | null;
+  city: RagnarokCity;
   trialOpen: boolean;
   runeAlert: boolean;
   heidPose: HeidPose;
-  onStone: (stone: RagnarokStone, district: RagnarokDistrict) => void;
+  onPlot: (tap: PlotTap) => void;
   onRunestone: () => void;
   onHeid: () => void;
   onSchmiede: () => void;
@@ -70,10 +57,11 @@ export default function City({ stageImage, stageName, districts, selectedStone, 
     // The mountains move a little with the map, far away.
     backdrop.current.style.transform = `translate3d(${(cam.x - 200) * 0.06}px, ${Math.min(40, cam.y * 0.05)}px, 0) scale(${1.05 + cam.s * 0.08})`;
   }, []);
-  const initialScale = typeof window !== 'undefined' && window.innerWidth >= 900 ? 0.62 : 0.5;
+  const initialScale = typeof window !== 'undefined' && window.innerWidth >= 900 ? 0.56 : 0.42;
   const { viewport, world } = useCamera({
-    worldWidth: WORLD.w, worldHeight: WORLD.h, focus: { x: CENTRE.x + 60, y: CENTRE.y + 40 }, initialScale, onChange: moveBackdrop,
+    worldWidth: WORLD.w, worldHeight: WORLD.h, focus: { x: CENTRE.x, y: CENTRE.y + 250 }, initialScale, onChange: moveBackdrop,
   });
+  const freePlace = city.places.used < city.places.total;
 
   return <div ref={viewport} className="absolute inset-0 select-none overflow-hidden"
     style={{ touchAction: 'none', cursor: 'grab', background: NIGHT.deep, WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>
@@ -97,16 +85,16 @@ export default function City({ stageImage, stageName, districts, selectedStone, 
             <stop offset="100%" stopColor="#ff9a3c" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <ellipse cx={CENTRE.x} cy={CENTRE.y + 70} rx={RING.rx + 330} ry={RING.ry + 230} fill="url(#rg-ground)" />
-        <ellipse cx={CENTRE.x} cy={CENTRE.y + 40} rx={330} ry={200} fill="url(#rg-hearth)" />
-        {Object.keys(ANGLES).map((key) => {
-          const point = districtPoint(key);
-          return <line key={key} x1={CENTRE.x} y1={CENTRE.y + 50} x2={point.x} y2={point.y} stroke="#c9a46a" strokeOpacity="0.16" strokeWidth="10"
-            strokeDasharray="2 22" strokeLinecap="round" />;
+        <ellipse cx={CENTRE.x} cy={CENTRE.y + 60} rx={RING.rx + 420} ry={RING.ry + 300} fill="url(#rg-ground)" />
+        <ellipse cx={CENTRE.x} cy={CENTRE.y + 40} rx={340} ry={210} fill="url(#rg-hearth)" />
+        {city.districts.map((district) => {
+          const point = districtPoint(district.key);
+          return <line key={district.key} x1={CENTRE.x} y1={CENTRE.y + 50} x2={point.x} y2={point.y} stroke="#c9a46a" strokeOpacity={district.open ? 0.18 : 0.07}
+            strokeWidth="10" strokeDasharray="2 22" strokeLinecap="round" />;
         })}
       </svg>
 
-      {districts.map((district) => <District key={district.key} district={district} selectedStone={selectedStone} onStone={onStone} />)}
+      {city.districts.map((district) => <District key={district.key} district={district} freePlace={freePlace} onPlot={onPlot} />)}
 
       <button type="button" aria-label={`Schmiede, ${stageName}`} onClick={() => { haptic('tap'); onSchmiede(); }}
         className="rg-building" style={place(CENTRE.x, CENTRE.y - 290, 540, { height: 480 })}>
@@ -131,37 +119,54 @@ export default function City({ stageImage, stageName, districts, selectedStone, 
   </div>;
 }
 
-function District({ district, selectedStone, onStone }: {
-  district: RagnarokDistrict;
-  selectedStone: string | null;
-  onStone: (stone: RagnarokStone, district: RagnarokDistrict) => void;
-}) {
+function District({ district, freePlace, onPlot }: { district: RagnarokDistrict; freePlace: boolean; onPlot: (tap: PlotTap) => void }) {
   const point = districtPoint(district.key);
-  const shown = district.stones.slice(0, MAX_STONES);
-  const more = district.stones.length - shown.length;
-  const grid = stoneGrid(shown.length);
-  const stoneSize = grid.size;
+  const top = point.y - PLATE.h * PLATE.square;
   return <>
-    <img src={asset('viertel')} alt="" draggable={false} aria-hidden="true" className="pointer-events-none"
-      style={{ position: 'absolute', left: point.x - PLATE.w / 2, top: point.y - PLATE.h / 2, width: PLATE.w, height: PLATE.h, zIndex: Math.round(point.y - PLATE.h),
-        opacity: district.stones.length ? 1 : 0.55, filter: district.stones.length ? undefined : 'saturate(0.4) brightness(0.8)' }} />
-    {shown.map((stone, index) => {
-      const [dx, dy] = grid.slots[index];
-      const selected = selectedStone === stone.id;
-      return <button key={stone.id} type="button" aria-label={`Grundstein ${stone.name}`} onClick={() => { haptic('tap'); onStone(stone, district); }}
-        className="rg-building" style={place(point.x + dx, point.y + dy - stoneSize * 0.7, stoneSize, { height: stoneSize })}>
-        <span aria-hidden="true" className="pointer-events-none absolute left-[8%] right-[8%] top-[45%] h-[55%] rounded-[50%]"
-          style={{ background: `radial-gradient(closest-side, rgba(255,170,80,${selected ? 0.5 : 0.28}), transparent)` }} />
-        <img src={asset('grundstein')} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-          style={{ filter: selected ? `drop-shadow(0 0 12px ${NIGHT.rune}) brightness(1.35)` : 'brightness(1.25) drop-shadow(0 8px 8px rgba(0,0,0,0.55))', transition: 'filter 0.2s' }} />
-      </button>;
+    <img src={asset(`viertel-${district.key}`)} alt="" draggable={false} aria-hidden="true" className="pointer-events-none"
+      style={{ position: 'absolute', left: point.x - PLATE.w / 2, top, width: PLATE.w, height: PLATE.h, zIndex: Math.round(top),
+        filter: district.open ? undefined : 'grayscale(0.7) brightness(0.38)', opacity: district.open ? 1 : 0.8 }} />
+    {district.open && district.plots.map(({ plot, gym }) => {
+      const at = { x: point.x + PLOTS[plot].x, y: point.y + PLOTS[plot].y };
+      return <Plot key={plot} at={at} gym={gym} inviting={!gym && freePlace} label={district.name}
+        onTap={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />;
     })}
-    <div className="pointer-events-none text-center" style={{ position: 'absolute', left: point.x - 220, top: point.y + PLATE.h / 2 - 10, width: 440, zIndex: 2000 }}>
-      <p className="forge-display uppercase" style={{ fontSize: 38, letterSpacing: '0.14em', color: district.stones.length ? NIGHT.text : NIGHT.faint,
-        textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>{district.name}</p>
-      <p style={{ fontSize: 19, color: NIGHT.faint, marginTop: 2, textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>
-        {district.stones.length ? `${district.stones.length} Grundstein${district.stones.length === 1 ? '' : 'e'}${more > 0 ? `, ${more} weitere` : ''}` : 'noch unbebaut'}
+    {district.open && <Residents district={district.key} mix={district.residents} centre={point} half={HALF} count={7} />}
+    <div className="pointer-events-none text-center" style={{ position: 'absolute', left: point.x - 240, top: top + PLATE.h + 26, width: 480, zIndex: 3000 }}>
+      <p className="forge-display uppercase" style={{ fontSize: 38, letterSpacing: '0.14em', color: district.open ? NIGHT.text : NIGHT.faint, textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>
+        {district.name}
       </p>
+      {!district.open && district.opens_with && <p style={{ fontSize: 20, color: NIGHT.faint, textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>öffnet mit {district.opens_with}</p>}
     </div>
   </>;
+}
+
+function Plot({ at, gym, inviting, label, onTap }: {
+  at: { x: number; y: number };
+  gym: RagnarokGym | null;
+  inviting: boolean;
+  label: string;
+  onTap: () => void;
+}) {
+  const ready = Boolean(gym?.opened && gym.image);
+  const width = ready ? GYM_W : PLOT_W;
+  const height = ready ? GYM_W : PLOT_W * 0.8;
+  const name = !gym ? `Bauplatz ${label}` : ready ? gym.name : `Rohbau ${label}`;
+  const src = ready && gym?.image ? picture(gym.image) : asset(gym ? 'rohbau' : 'bauplatz');
+  return <button type="button" aria-label={inviting ? `${name}: Gym gründen` : name} onClick={onTap}
+    className="rg-building" style={place(at.x, at.y - height * 0.62, width, { height })}>
+    {ready && <span aria-hidden="true" className="pointer-events-none absolute left-[2%] right-[2%] top-[55%] h-[50%] rounded-[50%]"
+      style={{ background: 'radial-gradient(closest-side, rgba(255,170,80,0.38), transparent)' }} />}
+    <img src={src} alt="" draggable={false}
+      className={`pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom ${gym?.opened && !ready ? 'rg-building-up' : ''}`}
+      style={{ filter: ready ? 'drop-shadow(0 18px 22px rgba(0,0,0,0.55))' : 'drop-shadow(0 8px 10px rgba(0,0,0,0.5))', opacity: !gym && !inviting ? 0.7 : 1 }} />
+    {inviting && <span aria-hidden="true" className="rg-bob absolute left-1/2 top-[18%] flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full"
+      style={{ background: 'rgba(15,24,44,0.85)', border: `2px solid ${NIGHT.rune}`, color: NIGHT.rune, boxShadow: '0 0 18px rgba(255,154,60,0.55)' }}>
+      <Plus size={30} strokeWidth={2.6} />
+    </span>}
+    {gym && <span className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap text-center"
+      style={{ fontSize: 18, fontWeight: 600, color: ready ? NIGHT.gold : NIGHT.text, textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}>
+      {ready ? gym.name : `Rohbau · ${gym.hearts.length}/${gym.capacity}`}
+    </span>}
+  </button>;
 }

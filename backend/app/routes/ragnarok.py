@@ -2,16 +2,31 @@
 everyone else gets ``{"access": false}`` and the app shows "Ragnarök – im Bau"."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User
-from app.services.ragnarok import service
+from app.services.ragnarok import gyms, images, service
 
 router = APIRouter(prefix="/api/ragnarok", tags=["Ragnarök"])
+
+
+class GymBody(BaseModel):
+    district: str
+    plot: int
+
+
+class HeartBody(BaseModel):
+    exercise_key: str
+
+
+def _schedule(background: BackgroundTasks, jobs: list[gyms.Job]) -> None:
+    for kind, row_id in jobs:
+        background.add_task(images.run, kind, row_id)
 
 
 class SeenBody(BaseModel):
@@ -26,8 +41,55 @@ def _require(user: User) -> None:
 
 
 @router.get("")
-def get_state(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return service.state(db, current_user)
+def get_state(background: BackgroundTasks, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    state = service.state(db, current_user)
+    if state.get("access"):
+        _schedule(background, gyms.stale_jobs(db, current_user.id))
+    return state
+
+
+@router.post("/gyms")
+def post_gym(body: GymBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    try:
+        return service.found_gym(db, current_user, body.district, body.plot)
+    except (service.RagnarokError, gyms.GymError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/gyms/{gym_id}/hearts")
+def post_heart(gym_id: int, body: HeartBody, background: BackgroundTasks, current_user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)):
+    _require(current_user)
+    try:
+        jobs = service.place_heart(db, current_user, gym_id, body.exercise_key)
+    except (service.RagnarokError, gyms.GymError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    _schedule(background, jobs)
+    return {"ok": True}
+
+
+@router.delete("/hearts/{heart_id}")
+def delete_heart(heart_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    try:
+        service.take_down_heart(db, current_user, heart_id)
+    except gyms.GymError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return {"ok": True}
+
+
+@router.get("/media/{token}")
+async def get_media(token: str):
+    """A picture of the game. The link itself is signed and expires; no login header, so it works in an <img> tag."""
+    key = images.resolve(token)
+    if key is None:
+        raise HTTPException(status_code=404, detail="Bild nicht gefunden.")
+    try:
+        content = await run_in_threadpool(images.load, key)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="Bild nicht gefunden.") from error
+    return Response(content=content, media_type="image/webp", headers={"Cache-Control": "private, max-age=604800, immutable"})
 
 
 @router.post("/seen")

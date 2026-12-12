@@ -173,37 +173,27 @@ Jede Phase wird vor dem Bau einzeln komplett durchgesprochen, wie bei der Reise 
 - **1d Schmiede-Stufen und Prüfungen:** 24 Stufen in 8 Titeln, eine Aufgabe pro Aufstieg, Aufstiegs-Moment.
 - **1e Bilder und Heid:** 24 Schmiede-Bilder und Kulisse (fest, für alle gleich), die Völva Heid in mehreren Posen.
 
-**Phase 2 – Gebäude**
-- **2a Das erste Gym:** Grundstein nach 3 Einheiten, Fundament, Gym gründen (die Übung wählt man selbst), Stufen mit +2,5 %, Gym-Seite.
-- **2b Wachsen sehen:** die Bildpipeline (Generierung über OpenRouter, Freistellen mit rembg im Backend, Speicher in R2, Stil-Vorbild C, einheitliche Rautenplatte fürs Raster), ein neues Bild alle 3 Stufen mit dem alten als Vorlage, Gerüst und Bau-Animation, dazwischen Stufenschild, Fahnen und Glut.
-- **2c Mehr Plätze, die Viertel:** die Freischaltkurve, Gyms nach Muskelgruppen in ihren Vierteln, Platzierung im Raster.
+**Phase 2 – Gyms** (Umbau vom 13.12.2026, siehe Abschnitt 13)
+- **2a Viertel:** Die Viertel werden Stadtviertel mit Bewohnern statt Muskelgruppen; die Muskel-Platten und Grundsteine verschwinden von der Karte.
+- **2b Gym gründen:** Platz nach Titel, Viertel wählen; leer ein Rohbau, mit dem dritten Herzstück Eröffnung mit eigenem Bild passend zum Profil (Bildpipeline: OpenRouter, rembg, R2, einheitliche Rautenplatte).
+- **2c Herzstücke:** Lieblingsübungen als Geräte ins Gym stellen, in Bereichen nach Muskelgruppen; jede Einheit mit Bestwert seit Spielstart ist eine Stufe.
 - **2d Pflege:** aktiv, staubig und gehalten.
 
-**Phase 3 – Währung**
-- **3a Gold:** Einkommen der Gyms und die Anzeige.
-- **3b Ausgaben:** Deko für Stadt und Gyms, Kosmetik für den Schmied.
-- **3c Gewicht im Bild:** die Plankurve mit Korridor als Anzeige (die XP dafür kommen schon in Phase 1).
+**Phase 3 – Besucher und Gold:** Gäste mit Wünschen (Thema, Bereiche, Herzstücke), Ruf und Gold, Ausbau des Hauses (jeder größere Ausbau ein neues Bild), gekaufte Ausstattung (wächst nie mit).
 
-**Phase 4 – Bosse**
-- **4a Bestiarium und Wesen der Woche:** Ein Scheduler lässt jeden Montag das LLM ein neues Wesen aus einer echten Mythologie wählen, das es noch nicht gab. Es schreibt einen Steckbrief mit Herkunft, Beschreibung, Sage, ein paar Fakten und einem Spruch. Danach entsteht das Bild (Stil C, hochkant, Blick nach unten, freigestellt), etwa 3–4 Cent pro Woche. Ein Wesen der Woche für alle, die Bestiarium-Seite.
-- **4b Der Angriff:**
-  - Das Wesen steht groß und halb durchsichtig hinter der Stadt; die Skyline schneidet es ab, und es blickt hinunter auf sein Ziel-Viertel.
-  - Lebenspunkte aus dem eigenen Vier-Wochen-Mittel.
-  - Ein Bild pro Wesen; Treffer, Vorbeugen, Versinken und Hieb sind Animation.
-- **4c Schaden:** passiv aus aktiven Gyms pro Stunde, aktiv aus Training, Bestwert-Volltreffern, Essen, Wiegen und Trend, dazu Funkenflug und Treffer-Animationen.
-- **4d Ausgang:** Sieg mit Beute und Eintrag im Bestiarium; Niederlage mit dem Viertel in Trümmern und dem Wiederaufbau per Maximalversuch.
+**Phase 4 – Theke:** Die Karte des Gyms aus dem, was man selbst oft trackt (Shakes, Isolate, Snacks mit echten Nährwerten); wird eigens durchgesprochen.
 
-**Phase 5 – Multiplayer**
-- **5a Raids:** hosten und beitreten, ein gemeinsamer Lebensbalken; der Raid ersetzt den eigenen Koloss.
-- **5b Schwierigkeitsstufen:** Einsatz und Beute, die Wertung zum Spaß.
+**Phase 5 – Bosse**
+- **5a Bestiarium und Wesen der Woche:** Ein Scheduler lässt jeden Montag das LLM ein neues Wesen aus einer echten Mythologie wählen, mit Steckbrief und Bild (Stil C, hochkant, freigestellt), etwa 3–4 Cent pro Woche.
+- **5b Der Angriff:** Das Wesen steht groß und halb durchsichtig hinter der Stadt; Lebenspunkte aus dem eigenen Vier-Wochen-Mittel.
+- **5c Schaden:** passiv vor allem aus den aktuellen Sätzen an den Herzstücken, die Stufe gibt nur einen abflachenden Bonus (Wurzelkurve), dazu aktiv aus Training, Bestwerten, Essen, Wiegen und Trend.
+- **5d Ausgang:** Sieg mit Beute und Eintrag im Bestiarium; Niederlage mit Trümmern und Wiederaufbau per Maximalversuch.
 
-**Phase 6 – Langzeit**
-- **6a Ragnarök auf Home**, sobald klar ist, wie es sich einfügt.
-- **6b Wochen- und Monats-Recap** zeigen die Stadt und die Kämpfe.
-- **6c Saisons und Ereignisse**, Günther, falls es bis dahin eine gute Idee gibt.
-- **6d Heid als Erklärerin:** Tutorials wie Muskat in Crave, mit ihren Posen.
+**Phase 6 – Multiplayer:** Raids zu zweit mit gemeinsamem Lebensbalken, Schwierigkeitsstufen.
 
-**Phase 7 – Pause:** Die eigene Stadt jederzeit pausieren (Krankheit, Urlaub). Das friert Wesen, Verfall, Trümmer und Prüfungen ein; ein laufender Raid zu zweit läuft weiter.
+**Phase 7 – Langzeit:** Ragnarök auf Home, Recaps mit Stadt und Kämpfen, Saisons, Heid als Erklärerin (Tutorials wie Muskat).
+
+**Phase 8 – Pause:** Die eigene Stadt jederzeit pausieren (Krankheit, Urlaub). Das friert Wesen, Verfall, Trümmer und Prüfungen ein; ein laufender Raid zu zweit läuft weiter.
 
 ## 11. Phase 1 im Detail
 
@@ -325,3 +315,33 @@ Besprochen am 12.12.2026. Diese Spezifikation wird gebaut.
 - Phase 1 (12.12.2026): 24 Schmiede-Stufen in 8 Titeln, jeder Aufstieg mit einer Aufgabe, XP nach den Feuerprobe-Kurven ohne D und P, jeder Satz zählt, alle starten bei 0, die Völva Heid als Figur, Ragnarök in Nachtblau, Zugang während der Entwicklung nur für Robert, das Pausieren als letzte Phase.
 
 **Offen:** werden in den einzelnen Phasen besprochen.
+
+## 13. Umbau: Gyms als Studios (13.12.2026)
+
+Ersetzt die Gym-Teile der Abschnitte 3 und 4. Wie in Crave, wo aus Gerichten Karten in Restaurants wurden, wird hier aus der Übung ein Gerät im Gym.
+
+- **Ein Gym ist ein Studio:** mit Thema, in einem Stadtviertel, mit Geräten und später Gästen, Gold und Theke. Es hat **keine eigene Stufe**; es wächst durch Ausbau (Phase 3).
+- **Gym-Plätze nach Titel:** Knecht 1, Bonde 2, Drengr 3, Jarl 4 und so weiter; im ersten Jahr höchstens 3.
+- **Herzstücke:** Lieblingsübungen mit Grundstein (3 Einheiten) stellt man selbst als Geräte ins Gym.
+  - **Stufe = Einheiten mit neuem Bestwert seit Spielstart** (Gründung der Stadt), höchstens +1 pro Einheit, nie weniger. Alle beginnen bei 0.
+  - Bestwert wie überall in Forge: geschätztes Maximum über allen früheren Einheiten derselben Übung an derselben Maschine, ohne Gewicht über Wiederholungen.
+  - Es ist Single Player: Wer schummelt, belügt sich selbst.
+- **Die Stufe ist vor allem Ansehen.** Später zählt sie für Gäste; beim Schaden nur als abflachender Bonus, damit eine leichte Übung mit vielen Bestwerten nichts dominiert.
+- **Muskelgruppen** werden Bereiche im Gym; die Balance bleibt Spielziel über die Wünsche der Gäste.
+- **Verworfen:** Prozent-Stufen pro Gym, eine Leiter aus Gewichtsschritten, ein Kraftrang zwischen Personen (Maschinen verschiedener Hersteller sind nicht vergleichbar; bei freien Gewichten ginge es später als Extra), eine Rangliste durch das LLM.
+- **Das Thema ergibt sich aus den Herzstücken** (Python, kein LLM): freie Gewichte, Maschinen oder Körpergewicht, Grundübung oder Isolation (aus den Hilfsmuskeln), Bereiche. Profile: Eisenkeller (schwere Grundübungen), Halle der Formen (Isolation), Zirkelhaus (Maschinen), Freiluft-Hof (Körpergewicht), Allround-Halle (gemischt). Gegen Gleichförmigkeit: jede Übung nur in einem Gym, gleiche Profile machen sich ab Phase 3 die Gäste streitig, Bewertungen der Gäste beziehen sich auf das Profil.
+- **Geräteplätze:** 3 beim Gründen, mehr durch Ausbau (Phase 3). Herzstücke lassen sich umstellen.
+- **Bilder:** Rohbau, solange das Gym leer ist; mit dem dritten Herzstück eröffnet es mit eigenem Bild; kippt das Profil, kommt beim nächsten Ausbau ein neues. Jedes Herzstück bekommt einmal ein eigenes Gerätebild (Stil C, etwa 3,5 Cent).
+- **Kein Werkhof:** Bereite Übungen (Grundstein, 3 Einheiten) erscheinen nur in der Liste „Gerät aufstellen“ im Gym; die Balance zeigen die Bereiche im Gym.
+- **Viertel:** sechs Stadtviertel, je eine eigene Platte mit Wohnhäusern (ein Bild pro Viertel, einmal erzeugt, zusammen etwa 0,25 $) und 2 Bauplätzen. Zu Beginn sind 2 offen, mit jedem Titel kommt eines dazu. Hafen (Arbeiter), Altstadt (Ältere), Gelehrtenviertel (Studenten), Markt (Händler), Kriegerviertel (Krieger), Bauernland (Arbeiter und Ältere). Ab Phase 3 passt die Nachfrage der Bewohner zu Profilen (Hafen mag Eisenkeller, Altstadt Zirkelhaus, Gelehrte Halle der Formen und Freiluft-Hof, Markt Allround-Halle).
+- **Bewohner auf der Karte schon in Phase 2:** 5 Typen (Arbeiter, Ältere, Studenten, Händler, Krieger), je ein freigestelltes Bild im Stil C, gespiegelt für die Laufrichtung (etwa 0,18 $). Pro offenem Viertel laufen 6–8 Figuren, gemischt nach seinen Bewohnern. Ab Phase 3 werden einige zu Gästen.
+- **Das Viertel prägt das Haus** schon in Phase 2: im Hafen eine umgebaute Lagerhalle, in der Altstadt ein Steinhaus, im Bauernland eine große Scheune und so weiter. Die Viertel kommen in Phase 2, damit die Karte nur einmal umgebaut wird; ihre Wirkung auf Gäste ab Phase 3, als Ziel der Wesen ab Phase 5.
+
+### 13.1 Stand der Umsetzung Phase 2 (13.12.2026, lokal getestet)
+
+- **Backend:** `ragnarok/city.py` (Viertel, Plätze, Profil, Stufe, Pflege), `ragnarok/gyms.py` (gründen, aufstellen, abbauen, Ansicht), `ragnarok/images.py` (Bildpipeline), Tabellen `ragnarok_gyms` und `ragnarok_hearts`, Endpunkte `POST /api/ragnarok/gyms`, `POST /api/ragnarok/gyms/{id}/hearts`, `DELETE /api/ragnarok/hearts/{id}`, `GET /api/ragnarok/media/{token}`.
+- **Bildpipeline:** Ein Textmodell beschreibt zuerst auf Englisch das Gerät zur Übung (sonst malt das Bildmodell zu „Bankdrücken“ eine Hantelsäule); dann erzeugt `RAGNAROK_IMAGE_MODEL` das Bild (Gym mit dem Bauplatz als Vorlage), rembg 2.0.67 (passt zu Pillow 11) stellt frei, eins nach dem anderen, das Modell liegt in `/data/rembg`. Speicher in R2 unter `ragnarok/…`, ausgeliefert über signierte Links (eine Woche gültig, ohne Login-Header für `<img>`). Fehlgeschlagene oder verlorene Läufe wiederholt der nächste Besuch, höchstens dreimal.
+- **Profilregel:** schwere freie Grundübungen → Eisenkeller, Körpergewicht → Freiluft-Hof, Isolation → Halle der Formen, Maschinen mit Grundübungen → Zirkelhaus, sonst Allround-Halle (zwei von drei entscheiden).
+- **Pflege:** aktiv bis 10 Tage, ruhend bis 21 Tage, danach staubig, bis ein Satz höchstens einen Gewichtsschritt unter dem Bestwert (ohne Gewicht: höchstens eine Wiederholung weniger) wieder gelingt.
+- **Karte:** Viertel öffnen in der Reihenfolge Markt, Hafen (vorn), Gelehrtenviertel, Altstadt, Kriegerviertel, Bauernland; geschlossene Viertel liegen dunkel mit „öffnet mit …“. Je Viertel 7 laufende Bewohner (15 Figuren in zwei Posen).
+- **Bilder:** 6 Viertel, Bauplatz, Rohbau, 30 Bewohner-Bilder (1,31 $) und ein echter Test der Pipeline (etwa 0,27 $). Die Testbilder liegen als Beispiele für `/preview/ragnarok` in `frontend/public/ragnarok/beispiel/`.

@@ -191,9 +191,9 @@ def test_game_end_to_end():
     check(all(line.day >= TODAY for line in lines), "nothing before the start is booked")
     check(first["stage"]["stage"] == 1 and first["stage"]["name"] == "Knecht I", first["stage"])
     check(first["stage"]["xp"] < 189 and first["trial"] is None, "no trial before the XP reach Knecht II")
-    stones = {d["key"]: [s["name"] for s in d["stones"]] for d in first["districts"]}
-    check(stones["brust"] == ["Brustpresse"] and stones["beine"] == ["Kniebeuge"] and stones["ruecken"] == ["Klimmzüge"], stones)
-    check(next(s for d in first["districts"] for s in d["stones"] if s["name"] == "Klimmzüge")["best"].endswith("Wiederholungen"), "pull-ups by reps")
+    stones = {s["area"]: s["name"] for s in first["city"]["ready"]}
+    check(stones == {"brust": "Brustpresse", "beine": "Kniebeuge", "ruecken": "Klimmzüge"}, stones)
+    check(next(s for s in first["city"]["ready"] if s["name"] == "Klimmzüge")["best"].endswith("Wiederholungen"), "pull-ups by reps")
 
     service.mark_seen(db, user, booking_id=None, stage=None, welcomed=True)
 
@@ -384,8 +384,10 @@ def test_grundstein_counts_the_exercise_on_every_machine():
     row.source_machine_profile_id, row.machine_profile_name = other.id, other.name
     db.commit()
     snapshot = data.load_snapshot(db, gym.user.id, TODAY, moment=moment(TODAY))
-    stones = {d["key"]: d["stones"] for d in service.districts(trials.Ctx.of(snapshot))}
-    check(len(stones["brust"]) == 1, stones["brust"])
-    stone = stones["brust"][0]
-    check(stone["sessions"] == 3 and stone["machines"] == 2, stone)
-    check(stone["machine"] == "Brustpresse" and stone["best"] == "45,0 kg × 8", stone)   # the best of the most used machine
+    from app.services.ragnarok import city
+    ready = city.ready(city.exercises(snapshot.sessions))
+    check(len(ready) == 1, [r.name for r in ready])
+    info = ready[0]
+    check(len(info.days) == 3 and len(info.machines) == 2, info)
+    main = info.main_machine()
+    check(info.machine_names[main] == "Brustpresse" and info.best[main][2] == "45,0 kg × 8", info.best)   # the best of the most used machine

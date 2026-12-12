@@ -6,32 +6,19 @@ the last visit, the Runenstein, Heid, the districts with their Grundsteine and t
 """
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import date, datetime
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import RagnarokBooking, RagnarokProfile, RagnarokTrial, User
-from app.services import muscles
-from app.services.ragnarok import data, engine, heid, ledger, rules, trials
-from app.services.ragnarok.format import de, num
+from app.services.ragnarok import city, data, engine, gyms, heid, ledger, rules, trials
 
 CHRONICLE_LIMIT = 40
 RECENT_RESULT_DAYS = 3
 WEEKDAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
-DISTRICTS = (
-    ("brust", "Brust", ("Chest",)),
-    ("ruecken", "Rücken", ("Back",)),
-    ("schultern", "Schultern", ("Shoulders",)),
-    ("arme", "Arme", ("Biceps", "Triceps")),
-    ("beine", "Beine", ("Quadriceps", "Hamstrings", "Glutes", "Calves")),
-    ("rumpf", "Rumpf", ("Abs",)),
-)
-GRUNDSTEIN_SESSIONS = 3
-
-
 class RagnarokError(ValueError):
     """A user-facing error (shown as the message)."""
 
@@ -43,16 +30,23 @@ def allowed(user: User) -> bool:
 
 
 def ensure_profile(db: Session, user_id, today: date) -> RagnarokProfile:
+    """The player's city, founded on the first visit. Two first visits at once (two tabs) found it only once."""
     profile = db.get(RagnarokProfile, user_id)
     if profile is None:
-        profile = RagnarokProfile(user_id=user_id, started_on=today, stage=1, seen_booking_id=0, seen_stage=1, welcomed=False)
-        db.add(profile)
-        db.flush()
+        try:
+            with db.begin_nested():
+                profile = RagnarokProfile(user_id=user_id, started_on=today, stage=1, seen_booking_id=0, seen_stage=1, welcomed=False)
+                db.add(profile)
+                db.flush()
+        except IntegrityError:
+            profile = db.get(RagnarokProfile, user_id)
     return profile
 
 
 def sync(db: Session, user: User, *, moment: datetime | None = None) -> tuple[RagnarokProfile, engine.Snapshot, trials.Ctx, trials.Advance, float]:
     moment = (moment or data.now_berlin()).astimezone(data.BERLIN)
+    # One visit at a time per player: founding, booking and judging the trial must not run twice in parallel.
+    ledger.lock_user(db, user.id)
     profile = ensure_profile(db, user.id, moment.date())
     snapshot = data.load_snapshot(db, user.id, profile.started_on, moment=moment)
     ledger.reconcile(db, user.id, engine.expected_bookings(snapshot))
@@ -125,51 +119,6 @@ def _week_xp(db: Session, user_id, today: date) -> float:
     return round(sum(row[0] for row in rows), 1)
 
 
-def districts(ctx: trials.Ctx) -> list[dict]:
-    """The six districts with a Grundstein for every exercise trained on at least three days, on any machine.
-
-    Records stay per machine (records.identity), so a stone shows the best of the machine the exercise is
-    trained on most.
-    """
-    days: dict[str, set[date]] = defaultdict(set)
-    per_machine: dict[str, dict[tuple, set[date]]] = defaultdict(lambda: defaultdict(set))
-    info: dict[str, dict] = {}
-    best: dict[tuple, tuple[str, float, str]] = {}
-    machine_name: dict[tuple, str | None] = {}
-    for session in ctx.sessions:
-        for exercise in session.exercises:
-            top = exercise.top()
-            if top is None:
-                continue
-            key = exercise.identity[0]
-            days[key].add(session.day)
-            per_machine[key][exercise.identity].add(session.day)
-            machine_name[exercise.identity] = exercise.machine
-            info[key] = {"name": exercise.name, "primary": exercise.primary, "last": session.day}
-            kind, value, item = top
-            current = best.get(exercise.identity)
-            if current is None or (kind == current[0] and value > current[1]) or (kind == "kg" and current[0] == "reps"):
-                label = f"{num(value)} Wiederholungen" if kind == "reps" else f"{de(item.weight or 0, 1)} kg × {item.reps}"
-                best[exercise.identity] = (kind, value, label)
-    out = []
-    for district, label, groups in DISTRICTS:
-        stones = []
-        for key, entry in info.items():
-            if len(days[key]) < GRUNDSTEIN_SESSIONS or muscles.group_of(entry["primary"]) not in groups:
-                continue
-            main = max(per_machine[key].items(), key=lambda item: (len(item[1]), max(item[1])))[0]
-            top = best.get(main)
-            stones.append({
-                "id": key, "name": entry["name"], "machine": machine_name.get(main), "machines": len(per_machine[key]),
-                "sessions": len(days[key]), "last": entry["last"].isoformat(),
-                "best": top[2] if top else None, "e1rm": round(top[1], 1) if top and top[0] == "kg" else None,
-                "group": muscles.GROUPS.get(muscles.group_of(entry["primary"]), ""),
-            })
-        stones.sort(key=lambda stone: (-stone["sessions"], stone["name"]))
-        out.append({"key": district, "name": label, "groups": [muscles.GROUPS[g] for g in groups], "stones": stones})
-    return out
-
-
 def _trial(trial: RagnarokTrial, snapshot: engine.Snapshot) -> dict:
     starts = data.aware(trial.starts_at).astimezone(data.BERLIN)
     now = snapshot.now or data.now_berlin()
@@ -208,6 +157,42 @@ def _heid(profile: RagnarokProfile, trial: RagnarokTrial | None, stage: dict, sn
             "pending": False, "trial_id": None}
 
 
+def _unlocks(before: int, after: int) -> list[str]:
+    """What a stage-up opens in the city: gym places and neighbourhoods."""
+    out = []
+    places = city.gym_places(after) - city.gym_places(before)
+    if places > 0:
+        out.append("Ein neuer Gym-Platz" if places == 1 else f"{places} neue Gym-Plätze")
+    for key in city.open_districts(after):
+        if key not in city.open_districts(before):
+            out.append(f"Ein neues Viertel: {city.DISTRICTS[key]['name']}")
+    return out
+
+
+def found_gym(db: Session, user: User, district: str, plot: int) -> dict:
+    profile = db.get(RagnarokProfile, user.id)
+    if profile is None:
+        raise RagnarokError("Noch keine Stadt.")
+    gym = gyms.found(db, profile, district, plot)
+    db.commit()
+    return {"id": gym.id}
+
+
+def place_heart(db: Session, user: User, gym_id: int, exercise_key: str, *, moment: datetime | None = None) -> list[gyms.Job]:
+    profile = db.get(RagnarokProfile, user.id)
+    if profile is None:
+        raise RagnarokError("Noch keine Stadt.")
+    snapshot = data.load_snapshot(db, user.id, profile.started_on, moment=moment)
+    jobs = gyms.place(db, user.id, gym_id, exercise_key, snapshot)
+    db.commit()
+    return jobs
+
+
+def take_down_heart(db: Session, user: User, heart_id: int) -> None:
+    gyms.take_down(db, user.id, heart_id)
+    db.commit()
+
+
 def state(db: Session, user: User, *, moment: datetime | None = None) -> dict[str, Any]:
     if not allowed(user):
         return {"access": False}
@@ -222,7 +207,8 @@ def state(db: Session, user: User, *, moment: datetime | None = None) -> dict[st
         ceremony = {"from": profile.seen_stage, "to": profile.stage, "name": rules.stage_name(profile.stage),
                     "title": rules.stage_title(profile.stage), "new_title": rules.is_title_boundary(profile.stage),
                     "from_image": f"schmiede-{profile.seen_stage:02d}", "to_image": f"schmiede-{profile.stage:02d}",
-                    "task": decided.task if decided and decided.status == "bestanden" else None}
+                    "task": decided.task if decided and decided.status == "bestanden" else None,
+                    "unlocks": _unlocks(profile.seen_stage, profile.stage)}
     return {
         "access": True,
         "player": {"name": (user.first_name or user.username or "Schmied").strip()},
@@ -236,7 +222,7 @@ def state(db: Session, user: User, *, moment: datetime | None = None) -> dict[st
         "trial": _trial(trial, snapshot) if trial else None,
         "last_trial": _trial(recent, snapshot) if recent else None,
         "heid": _heid(profile, trial, stage, snapshot, recent),
-        "districts": districts(ctx),
+        "city": gyms.view(db, profile, snapshot),
         "chronicle": chronicle(db, user.id),
     }
 

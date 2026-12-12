@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import Ceremony from './Ceremony';
+import Ceremony, { GymOpening } from './Ceremony';
 import Chronicle from './Chronicle';
 import City from './City';
+import type { PlotTap } from './City';
+import { FoundSheet, GymSheet } from './GymSheets';
 import HeidDialog from './HeidDialog';
 import type { HeidPage } from './HeidDialog';
 import Hud from './Hud';
 import RuneSheet from './RuneSheet';
 import XpFlight from './XpFlight';
-import type { HeidPose, RagnarokDistrict, RagnarokHeid, RagnarokLine, RagnarokState, RagnarokStone } from './types';
-import { NIGHT, fmt, shortDate } from './theme';
+import type { HeidPose, RagnarokDistrict, RagnarokHeid, RagnarokLine, RagnarokState } from './types';
+import { NIGHT, fmt, picture, shortDate } from './theme';
 
 type Phase = 'welcome' | 'flight' | 'ceremony' | 'announce' | 'idle';
 const ORDER: Phase[] = ['welcome', 'flight', 'ceremony', 'announce', 'idle'];
@@ -25,18 +27,34 @@ function markAnnounced(id: number) {
 const WELCOME_TOUR: HeidPage[] = [
   { pose: 'zeigt', text: 'In der Mitte steht deine Schmiede. Sie wächst Stufe um Stufe, vom Amboss auf dem Baumstumpf bis zur Schmiede der Götter.' },
   { pose: 'liest', text: 'Reicht die Glut für eine neue Stufe, ritze ich dir eine Prüfung in den Runenstein. Taten, keine Worte. Bestehst du sie, steigst du auf.' },
-  { pose: 'prophezeit', text: 'Ringsum liegen die Viertel deiner Muskeln. Jede Übung, die du oft genug trainierst, legt dort einen Grundstein. Eines Tages stehen dort Gyms.' },
+  { pose: 'prophezeit', text: 'Ringsum liegen die Viertel der Stadt. Auf ihren Plätzen gründest du Gyms, und deine Lieblingsübungen werden darin zu Herzstücken, die mit jedem Bestwert wachsen.' },
 ];
 
-type Selection = { kind: 'stone'; stone: RagnarokStone; district: RagnarokDistrict } | { kind: 'schmiede' } | null;
+type Selection = { kind: 'schmiede' } | null;
+type Sheet = { kind: 'found'; district: RagnarokDistrict; plot: number } | { kind: 'gym'; gymId: number } | null;
+const OPENED_KEY = 'forge-ragnarok-opened';
+
+function openedSeen(): number[] {
+  try { return JSON.parse(localStorage.getItem(OPENED_KEY) ?? '[]') as number[]; } catch { return []; }
+}
+function markOpened(id: number) {
+  try { localStorage.setItem(OPENED_KEY, JSON.stringify([...openedSeen().filter((item) => item !== id), id].slice(-40))); } catch { /* private mode */ }
+}
+
+export interface CityActions {
+  found: (district: string, plot: number) => Promise<number>;
+  place: (gymId: number, exerciseKey: string) => Promise<void>;
+  takeDown: (heartId: number) => Promise<void>;
+}
 
 /** The whole city screen from one state; RagnarokPage feeds it from the API, the preview with invented data. */
-export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64px)', onSeen, loadHeid, loadMore }: {
+export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64px)', onSeen, loadHeid, loadMore, actions }: {
   state: RagnarokState;
   bottom?: string;
   onSeen?: (body: { booking_id?: number; stage?: number; welcomed?: boolean }) => void;
   loadHeid?: (trialId: number) => Promise<{ text: string; pose: HeidPose }>;
   loadMore?: (beforeId: number) => Promise<RagnarokLine[]>;
+  actions?: CityActions;
 }) {
   const trial = state.trial;
   const needs = useCallback((phase: Phase) => {
@@ -53,6 +71,31 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
   const [rune, setRune] = useState(false);
   const [chronicle, setChronicle] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [opening, setOpening] = useState<{ id: number; name: string; image: string } | null>(null);
+
+  // A gym whose house is ready and that was not celebrated yet opens in full screen (once).
+  useEffect(() => {
+    if (phase !== 'idle' || opening || sheet) return;
+    const fresh = state.city.gyms.find((gym) => gym.opened && gym.image && !openedSeen().includes(gym.id));
+    if (fresh?.image) setOpening({ id: fresh.id, name: fresh.name, image: picture(fresh.image) });
+  }, [phase, opening, sheet, state.city.gyms]);
+
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setActionError(null);
+    try { await work(); return true; } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : 'Das hat nicht geklappt.');
+      return false;
+    } finally { setBusy(false); }
+  };
+  const onPlot = (tap: PlotTap) => {
+    setActionError(null);
+    setSheet(tap.gym ? { kind: 'gym', gymId: tap.gym.id } : { kind: 'found', district: tap.district, plot: tap.plot });
+  };
+  const sheetGym = sheet?.kind === 'gym' ? state.city.gyms.find((gym) => gym.id === sheet.gymId) ?? null : null;
   const [heidTalk, setHeidTalk] = useState(false);
 
   const advance = useCallback((from: Phase) => {
@@ -78,17 +121,24 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
   const heidPages: HeidPage[] = [{ pose: heid.pose, text: heid.text, pending: heid.pending }];
 
   return <div className="fixed inset-x-0 top-0 overflow-hidden" style={{ bottom, background: NIGHT.deep, color: NIGHT.text }}>
-    <City stageImage={state.stage.image} stageName={state.stage.name} districts={state.districts}
-      selectedStone={selection?.kind === 'stone' ? selection.stone.id : null} trialOpen={Boolean(trial && !trial.pending_start)} runeAlert={runeAlert}
-      heidPose={heid.pose} onStone={(stone, district) => setSelection({ kind: 'stone', stone, district })}
+    <City stageImage={state.stage.image} stageName={state.stage.name} city={state.city}
+      trialOpen={Boolean(trial && !trial.pending_start)} runeAlert={runeAlert} heidPose={heid.pose} onPlot={onPlot}
       onRunestone={() => setRune(true)} onHeid={() => setHeidTalk(true)} onSchmiede={() => setSelection({ kind: 'schmiede' })} />
     <Hud stage={state.stage} shownXp={shownXp} weekXp={state.week_xp} onChronicle={() => setChronicle(true)} onRunestone={() => setRune(true)}
       trialWaiting={Boolean(trial)} />
     {phase === 'flight' && <XpFlight arrived={state.arrived} onStep={(xp) => setShownXp((value) => value + xp)} onDone={finishFlight} />}
 
-    {selection && <InfoCard onClose={() => setSelection(null)}>
-      {selection.kind === 'stone' ? <StoneInfo stone={selection.stone} district={selection.district} /> : <ForgeInfo state={state} />}
-    </InfoCard>}
+    {selection && <InfoCard onClose={() => setSelection(null)}><ForgeInfo state={state} /></InfoCard>}
+    {sheet?.kind === 'found' && <FoundSheet district={sheet.district} city={state.city} busy={busy} error={actionError} onClose={() => setSheet(null)}
+      onFound={() => void run(async () => {
+        if (!actions) return;
+        const id = await actions.found(sheet.district.key, sheet.plot);
+        setSheet({ kind: 'gym', gymId: id });
+      })} />}
+    {sheetGym && <GymSheet gym={sheetGym} city={state.city} busy={busy} error={actionError} onClose={() => setSheet(null)}
+      onPlace={(key) => run(async () => { await actions?.place(sheetGym.id, key); })}
+      onTakeDown={(heartId) => void run(async () => { await actions?.takeDown(heartId); })} />}
+    {opening && phase === 'idle' && <GymOpening name={opening.name} image={opening.image} onDone={() => { markOpened(opening.id); setOpening(null); }} />}
 
     {phase === 'welcome' && <HeidDialog pages={[{ pose: 'gruesst', text: state.heid.text }, ...WELCOME_TOUR]} onClose={finishWelcome} closeLabel="Los geht's" />}
     {phase === 'ceremony' && state.ceremony && <Ceremony ceremony={state.ceremony} onDone={finishCeremony} />}
@@ -107,20 +157,6 @@ function InfoCard({ children, onClose }: { children: React.ReactNode; onClose: (
     </button>
     {children}
   </div>;
-}
-
-function StoneInfo({ stone, district }: { stone: RagnarokStone; district: RagnarokDistrict }) {
-  return <>
-    <p className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: NIGHT.moon }}>Grundstein · {district.name}</p>
-    <h3 className="forge-display mt-1 pr-8 text-[26px] leading-[1.05]">{stone.name}</h3>
-    {stone.machine && <p className="text-[13px]" style={{ color: NIGHT.dim }}>{stone.machine}{stone.machines > 1 ? `, dein häufigstes von ${stone.machines} Geräten` : ''}</p>}
-    <p className="mt-2.5 text-[14px] leading-relaxed" style={{ color: NIGHT.dim }}>
-      <span className="forge-number" style={{ color: NIGHT.text }}>{stone.sessions}</span> Einheiten, zuletzt am {shortDate(stone.last)}
-      {stone.best && <> Bestwert <span className="forge-number" style={{ color: NIGHT.text }}>{stone.best}</span>
-        {stone.e1rm ? <>, geschätztes Maximum <span className="forge-number" style={{ color: NIGHT.text }}>{fmt(stone.e1rm, 1)} kg</span></> : null}.</>}
-    </p>
-    <p className="mt-2 text-[12.5px]" style={{ color: NIGHT.faint }}>Auf diesem Stein wird bald ein Gym gegründet.</p>
-  </>;
 }
 
 function ForgeInfo({ state }: { state: RagnarokState }) {
