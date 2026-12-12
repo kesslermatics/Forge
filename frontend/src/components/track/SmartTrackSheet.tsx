@@ -6,7 +6,6 @@ import {
     type SmartTrackEvent, type SmartTrackItem, type SmartTrackOption, type SmartTrackSettings, type TrackEntry,
 } from '../../api/api';
 import { haptic } from '../navigation';
-import { notifyFeuerprobe } from '../feuerprobe/live';
 import AmountInput from './AmountInput';
 import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, fmt, fmtAmount, parseAmount, photoToDataUrl, toAmountInput } from './trackUtils';
 
@@ -212,7 +211,6 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
                 catch { setError('Das vorherige Produkt konnte nicht entfernt werden. Lösch es bitte in der Liste.'); }
             }
             haptic('add');
-            notifyFeuerprobe();
             patch(index, {
                 state: 'tracked', entry, changing: false, editing: false, busy: false, fresh: true,
                 ...(card.amountEdited ? {} : { amount: option.amount, estimated: option.estimated, note: option.amount_note }),

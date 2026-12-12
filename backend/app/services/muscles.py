@@ -5,7 +5,7 @@ Two levels:
 * **Parts** say precisely what an exercise trains: ``Triceps Long Head``, ``Rear Delts``, ``Lats`` …
   The exercise editor, the coach and the body glyph use them.
 * **Groups** are what gets counted: weekly recap, session story, program check, coach analytics,
-  recovery and the Feuerprobe all add sets per group. Every part belongs to exactly one group.
+  and recovery all add sets per group. Every part belongs to exactly one group.
 
 A group token is a valid value on its own: older exercises and sessions only know the group, and
 the editor allows "group, no particular part". Tokens stay English (history, AI, analytics); the UI

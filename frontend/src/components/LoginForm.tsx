@@ -32,9 +32,7 @@ function LoginFormInner() {
             await loginUser(username, password);
             setLoading(false); setWon(true);
             try { navigator.vibrate?.([20, 40, 30]); } catch { /* unsupported */ }
-            let next = '/dashboard';
-            try { next = sessionStorage.getItem('forge-after-login') || next; sessionStorage.removeItem('forge-after-login'); } catch { /* private mode */ }
-            window.setTimeout(() => navigate(next), BLOW_MS);
+            window.setTimeout(() => navigate('/dashboard'), BLOW_MS);
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : 'Anmeldung fehlgeschlagen.');
             setShakes((value) => value + 1);

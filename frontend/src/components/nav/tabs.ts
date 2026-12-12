@@ -12,8 +12,8 @@ export interface TabDef {
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 export const TABS: TabDef[] = [
-  // Home also holds the progress photos and the Feuerprobe (neither has a tab of its own).
-  { id: 'home', label: 'Home', root: '/dashboard', color: '#ff9a3c', owns: (path) => under(path, '/dashboard') || under(path, '/settings') || under(path, '/forge/progress') || under(path, '/feuerprobe') },
+  // Home also holds the progress photos (they have no tab of their own).
+  { id: 'home', label: 'Home', root: '/dashboard', color: '#ff9a3c', owns: (path) => under(path, '/dashboard') || under(path, '/settings') || under(path, '/forge/progress') },
   { id: 'plan', label: 'Plan', root: '/forge', color: '#ff8a2a', owns: (path) => under(path, '/forge') && !under(path, '/forge/progress') },
   { id: 'coach', label: 'Coach', root: '/chat', color: '#ffbf73', owns: (path) => under(path, '/chat') },
   { id: 'fuel', label: 'Ernährung', root: '/nutrition/track', color: '#efc062', owns: (path) => under(path, '/nutrition') },

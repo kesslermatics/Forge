@@ -1,0 +1,38 @@
+"""Small per-user switches for the app surface (Home ordering). They never change any scoring."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.dependencies import get_current_user
+from app.models import User, UserUiPreference
+
+router = APIRouter(prefix="/api/preferences", tags=["Preferences"])
+
+PREFERENCE_DEFAULTS = {"photo_card_due_first": True, "weigh_in_first_morning": True}
+
+
+class PreferencesUpdate(BaseModel):
+    photo_card_due_first: bool | None = None
+    weigh_in_first_morning: bool | None = None
+
+
+@router.get("")
+def get_preferences(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.get(UserUiPreference, current_user.id)
+    return {**PREFERENCE_DEFAULTS, **((row.data if row else None) or {})}
+
+
+@router.patch("")
+def update_preferences(body: PreferencesUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.get(UserUiPreference, current_user.id)
+    if row is None:
+        row = UserUiPreference(user_id=current_user.id, data={})
+        db.add(row)
+    merged = {**PREFERENCE_DEFAULTS, **(row.data or {})}
+    merged.update({key: value for key, value in body.model_dump().items() if value is not None})
+    row.data = merged
+    db.commit()
+    return merged

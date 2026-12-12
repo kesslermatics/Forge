@@ -23,8 +23,6 @@ import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
 import { refreshNavStatus } from './nav/useNavStatus';
 import PhotoCard from './home/PhotoCard';
-import FeuerBanner from './feuerprobe/FeuerBanner';
-import { notifyFeuerprobe } from './feuerprobe/live';
 
 const ACCENT = '#ff9a3c';
 const TEXT_DIM = 'rgba(242,236,226,0.45)';
@@ -97,8 +95,6 @@ export default function Dashboard() {
 
     // A weighing saved by the entry card shows up right away; the chart and the day's list are reloaded.
     const handleWeightSaved = useCallback((entry: WeightMeasurement) => {
-        // Sparks fly from the card that was just used into the Feuerprobe banner.
-        notifyFeuerprobe(document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
         setWeightLatest(previous => (!previous || entry.date >= previous.date ? entry : previous));
         loadWeights();
     }, [loadWeights]);
@@ -223,8 +219,6 @@ export default function Dashboard() {
                 {recap.headerButton}
                 <button type="button" onClick={() => navigate('/settings')} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: ACCENT, background: 'rgba(255,154,60,0.10)', border: '1px solid rgba(255,154,60,0.18)' }} aria-label="Profil und Einstellungen öffnen"><UserRound size={19} /></button>
             </header>
-
-            <FeuerBanner />
 
             {recap.card}
             {recap.overlays}

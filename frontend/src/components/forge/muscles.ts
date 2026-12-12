@@ -121,7 +121,7 @@ export const volumeShare = (sets: number) => 1 - Math.exp(-Math.max(sets, 0) / V
 export const nextSetGain = (sets: number) => volumeShare(sets + 1) - volumeShare(sets);
 export const volumeZone = (sets: number): VolumeZone => (sets < 4 ? 'wenig' : sets < 10 ? 'wirksam' : sets < 16 ? 'stark' : 'gesättigt');
 
-/** Colours of the four zones on the curve, shared by plan check, recap, story and Feuerprobe. */
+/** Colours of the four zones on the curve, shared by plan check, recap and story. */
 export const ZONE_COLORS: Record<VolumeZone, string> = {
   wenig: '#ff9f6e',
   wirksam: '#ffb35c',

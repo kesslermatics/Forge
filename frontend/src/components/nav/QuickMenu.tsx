@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, Camera, ChevronRight, Dumbbell, Flame, History, Images, ListTree, Loader2, MessageSquare, Swords, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Camera, ChevronRight, Dumbbell, History, Images, ListTree, Loader2, MessageSquare, UtensilsCrossed } from 'lucide-react';
 import { getForgeToday, getMealSlots, startForgeSession } from '../../api/api';
 import type { ForgeToday, MealSlot } from '../../api/api';
 import { haptic, useBackDismiss } from '../navigation';
 import type { TabId } from './tabs';
-import { useBannerState } from '../feuerprobe/live';
 
 const TEXT = '#f2efe9';
 const DIM = 'rgba(242,239,233,0.55)';
@@ -33,7 +32,6 @@ export default function QuickMenu({ tab, color, anchorX, session, onClose }: {
   const [slots, setSlots] = useState<MealSlot[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { state: fp } = useBannerState();
   useBackDismiss(onClose);
 
   useEffect(() => {
@@ -46,15 +44,9 @@ export default function QuickMenu({ tab, color, anchorX, session, onClose }: {
 
   const rows: Row[] = [];
   if (tab === 'home') {
-    // Progress lives on Home now: the photo rows, then the Feuerprobe.
+    // Progress lives on Home: the photo rows.
     rows.push({ key: 'camera', label: 'Foto machen', icon: <Camera size={17} />, strong: true, run: () => go('/forge/progress?camera=1') });
     rows.push({ key: 'photos', label: 'Alle Fotos', icon: <Images size={17} />, run: () => go('/forge/progress') });
-    rows.push({ key: 'feuerprobe', label: 'Feuerprobe', icon: <Flame size={17} />, run: () => go('/feuerprobe') });
-    const duel = fp?.duel;
-    if (duel?.running) rows.push({
-      key: 'zunder', label: 'Zunder geben', detail: duel.zunder.sent_today ? 'Heute schon gegeben' : `an ${duel.rival.name}`, icon: <Swords size={17} />,
-      run: () => go('/feuerprobe?zunder=1'),
-    });
   }
   if (tab === 'plan') {
     if (session) rows.push({ key: 'continue', label: 'Training fortsetzen', detail: session.name, icon: <Dumbbell size={17} />, strong: true, run: () => go(`/forge/session/${session.id}`) });
