@@ -77,6 +77,8 @@ export interface RagnarokStone {
   id: string;
   name: string;
   machine: string | null;
+  /** On how many machines the exercise was trained; the best is that of the most used one. */
+  machines: number;
   sessions: number;
   last: string;
   best: string | null;

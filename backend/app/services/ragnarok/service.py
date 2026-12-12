@@ -126,42 +126,47 @@ def _week_xp(db: Session, user_id, today: date) -> float:
 
 
 def districts(ctx: trials.Ctx) -> list[dict]:
-    """The six districts with a Grundstein for every lift trained on at least three days."""
-    days: dict[tuple, set[date]] = defaultdict(set)
-    info: dict[tuple, dict] = {}
+    """The six districts with a Grundstein for every exercise trained on at least three days, on any machine.
+
+    Records stay per machine (records.identity), so a stone shows the best of the machine the exercise is
+    trained on most.
+    """
+    days: dict[str, set[date]] = defaultdict(set)
+    per_machine: dict[str, dict[tuple, set[date]]] = defaultdict(lambda: defaultdict(set))
+    info: dict[str, dict] = {}
+    best: dict[tuple, tuple[str, float, str]] = {}
+    machine_name: dict[tuple, str | None] = {}
     for session in ctx.sessions:
         for exercise in session.exercises:
             top = exercise.top()
             if top is None:
                 continue
-            days[exercise.identity].add(session.day)
-            entry = info.setdefault(exercise.identity, {"name": exercise.name, "machine": exercise.machine, "primary": exercise.primary,
-                                                         "best": None, "last": session.day})
-            entry["name"], entry["machine"], entry["primary"], entry["last"] = exercise.name, exercise.machine, exercise.primary, session.day
+            key = exercise.identity[0]
+            days[key].add(session.day)
+            per_machine[key][exercise.identity].add(session.day)
+            machine_name[exercise.identity] = exercise.machine
+            info[key] = {"name": exercise.name, "primary": exercise.primary, "last": session.day}
             kind, value, item = top
-            if entry["best"] is None or (kind == entry["best"][0] and value > entry["best"][1]) or (kind == "kg" and entry["best"][0] == "reps"):
+            current = best.get(exercise.identity)
+            if current is None or (kind == current[0] and value > current[1]) or (kind == "kg" and current[0] == "reps"):
                 label = f"{num(value)} Wiederholungen" if kind == "reps" else f"{de(item.weight or 0, 1)} kg × {item.reps}"
-                entry["best"] = (kind, value, label)
-    names_count: dict[str, int] = defaultdict(int)
-    for identity, entry in info.items():
-        if len(days[identity]) >= GRUNDSTEIN_SESSIONS:
-            names_count[entry["name"]] += 1
+                best[exercise.identity] = (kind, value, label)
     out = []
-    for key, label, groups in DISTRICTS:
+    for district, label, groups in DISTRICTS:
         stones = []
-        for identity, entry in info.items():
-            if len(days[identity]) < GRUNDSTEIN_SESSIONS or muscles.group_of(entry["primary"]) not in groups:
+        for key, entry in info.items():
+            if len(days[key]) < GRUNDSTEIN_SESSIONS or muscles.group_of(entry["primary"]) not in groups:
                 continue
-            best = entry["best"]
+            main = max(per_machine[key].items(), key=lambda item: (len(item[1]), max(item[1])))[0]
+            top = best.get(main)
             stones.append({
-                "id": "|".join(identity), "name": entry["name"],
-                "machine": entry["machine"] if names_count[entry["name"]] > 1 or entry["machine"] else None,
-                "sessions": len(days[identity]), "last": entry["last"].isoformat(),
-                "best": best[2] if best else None, "e1rm": round(best[1], 1) if best and best[0] == "kg" else None,
+                "id": key, "name": entry["name"], "machine": machine_name.get(main), "machines": len(per_machine[key]),
+                "sessions": len(days[key]), "last": entry["last"].isoformat(),
+                "best": top[2] if top else None, "e1rm": round(top[1], 1) if top and top[0] == "kg" else None,
                 "group": muscles.GROUPS.get(muscles.group_of(entry["primary"]), ""),
             })
         stones.sort(key=lambda stone: (-stone["sessions"], stone["name"]))
-        out.append({"key": key, "name": label, "groups": [muscles.GROUPS[g] for g in groups], "stones": stones})
+        out.append({"key": district, "name": label, "groups": [muscles.GROUPS[g] for g in groups], "stones": stones})
     return out
 
 

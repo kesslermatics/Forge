@@ -10,7 +10,7 @@ export const day = (offset: number) => {
 const weekday = (iso: string) => ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][new Date(`${iso}T12:00:00Z`).getUTCDay()];
 
 const stone = (name: string, sessions: number, best: string, e1rm: number | null, group: string, machine: string | null = null) =>
-  ({ id: `${name}|${machine ?? ''}`, name, machine, sessions, last: day(-(sessions % 6) - 1), best, e1rm, group });
+  ({ id: name, name, machine, machines: 1, sessions, last: day(-(sessions % 6) - 1), best, e1rm, group });
 
 export const DISTRICTS: RagnarokDistrict[] = [
   { key: 'brust', name: 'Brust', groups: ['Brust'], stones: [

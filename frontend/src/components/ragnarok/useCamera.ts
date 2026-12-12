@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 /**
- * Pan and zoom over the city like a strategy game: drag with one finger, pinch with two, the wheel or a
- * double tap on desktop. The camera lives in a ref and writes the transform directly, so moving the map
+ * Pan and zoom over the city like a strategy game: drag with one finger, pinch with two, the wheel on desktop. The camera lives in a ref and writes the transform directly, so moving the map
  * never re-renders React. A drag that ends on a building does not count as a tap on it.
  */
 export interface Camera { x: number; y: number; s: number }
@@ -151,10 +150,6 @@ export function useCamera({ worldWidth, worldHeight, focus, initialScale, maxSca
       const point = local(event);
       zoomAt(Math.exp(-event.deltaY * 0.0015), point.x, point.y);
     };
-    const onDouble = (event: MouseEvent) => {
-      const point = local(event);
-      zoomAt(1.6, point.x, point.y);
-    };
     // A drag that ends on a building must not open it.
     const onClick = (event: MouseEvent) => {
       if (dragged.current) { event.stopPropagation(); event.preventDefault(); dragged.current = false; }
@@ -165,7 +160,6 @@ export function useCamera({ worldWidth, worldHeight, focus, initialScale, maxSca
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
     element.addEventListener('wheel', onWheel, { passive: false });
-    element.addEventListener('dblclick', onDouble);
     element.addEventListener('click', onClick, true);
     window.addEventListener('resize', onResize);
     return () => {
@@ -175,7 +169,6 @@ export function useCamera({ worldWidth, worldHeight, focus, initialScale, maxSca
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       element.removeEventListener('wheel', onWheel);
-      element.removeEventListener('dblclick', onDouble);
       element.removeEventListener('click', onClick, true);
       window.removeEventListener('resize', onResize);
     };

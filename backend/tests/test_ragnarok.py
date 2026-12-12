@@ -368,3 +368,24 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             function()
             print(name, "ok")
+
+
+def test_grundstein_counts_the_exercise_on_every_machine():
+    Session = setup_db()
+    db = Session()
+    gym = Gym(db)
+    other = ForgeMachineProfile(user_id=gym.user.id, name="Brustpresse Studio 2", available_weights_kg=[40, 45, 50])
+    db.add(other)
+    db.commit()
+    for offset in (10, 7):
+        gym.session(TODAY - timedelta(days=offset), bench=(45.0, 8), squat=None, pullups=None)
+    third = gym.session(TODAY - timedelta(days=3), bench=(40.0, 12), squat=None, pullups=None)
+    row = db.query(ForgeSessionExercise).filter(ForgeSessionExercise.session_id == third.id).one()
+    row.source_machine_profile_id, row.machine_profile_name = other.id, other.name
+    db.commit()
+    snapshot = data.load_snapshot(db, gym.user.id, TODAY, moment=moment(TODAY))
+    stones = {d["key"]: d["stones"] for d in service.districts(trials.Ctx.of(snapshot))}
+    check(len(stones["brust"]) == 1, stones["brust"])
+    stone = stones["brust"][0]
+    check(stone["sessions"] == 3 and stone["machines"] == 2, stone)
+    check(stone["machine"] == "Brustpresse" and stone["best"] == "45,0 kg × 8", stone)   # the best of the most used machine

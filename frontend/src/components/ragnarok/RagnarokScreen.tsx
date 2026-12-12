@@ -113,7 +113,7 @@ function StoneInfo({ stone, district }: { stone: RagnarokStone; district: Ragnar
   return <>
     <p className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: NIGHT.moon }}>Grundstein · {district.name}</p>
     <h3 className="forge-display mt-1 pr-8 text-[26px] leading-[1.05]">{stone.name}</h3>
-    {stone.machine && <p className="text-[13px]" style={{ color: NIGHT.dim }}>{stone.machine}</p>}
+    {stone.machine && <p className="text-[13px]" style={{ color: NIGHT.dim }}>{stone.machine}{stone.machines > 1 ? `, dein häufigstes von ${stone.machines} Geräten` : ''}</p>}
     <p className="mt-2.5 text-[14px] leading-relaxed" style={{ color: NIGHT.dim }}>
       <span className="forge-number" style={{ color: NIGHT.text }}>{stone.sessions}</span> Einheiten, zuletzt am {shortDate(stone.last)}
       {stone.best && <> Bestwert <span className="forge-number" style={{ color: NIGHT.text }}>{stone.best}</span>
