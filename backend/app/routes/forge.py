@@ -1492,6 +1492,9 @@ def _session_coaching_context(
         "nutrition": coaching_profile,
     }
     evidence_by_id = {item["session_exercise_id"]: item for item in exercise_evidence}
+    fixed_warmups = {
+        exercise.id: _fixed_warmup_values(db, user.id, exercise) for exercise in selected
+    } if user.fixed_warmups else {}
 
     def target(exercise: ForgeSessionExercise, set_data: ForgeSessionSet) -> dict:
         item = {
@@ -1501,7 +1504,11 @@ def _session_coaching_context(
         }
         if set_data.set_type == "warmup":
             earlier_warmups = sum(1 for other in exercise.sets if other.set_type == "warmup" and other.position < set_data.position)
-            item["warmup_reps"] = forge_warmup_reps(earlier_warmups)
+            fixed = (fixed_warmups.get(exercise.id) or {}).get(earlier_warmups)
+            item["warmup_reps"] = fixed[1] if fixed else forge_warmup_reps(earlier_warmups)
+            if fixed and fixed[0] is not None:
+                # The user keeps this warm-up exactly as last time; the coach does not choose it.
+                item["warmup_weight_kg"] = fixed[0]
         # Pre-filled values are history-derived anchors ("same load, +1 rep"). The model only
         # sees routine template values when no comparable history exists.
         if not evidence_by_id[str(exercise.id)]["recent_exposures"]:
@@ -1543,6 +1550,58 @@ def _session_coaching_context(
             "exercises": [exercise_view(exercise) for exercise in selected],
         },
     }
+
+
+def _fixed_warmup_values(db: Session, user_id: UUID, exercise: ForgeSessionExercise) -> dict[int, tuple[float | None, int]]:
+    """Weight and reps of each warm-up (by its number) as the user last logged it.
+
+    Same exercise and machine profile only. A warm-up skipped last time keeps the values of the
+    newest session in which it was done. Numbers without any logged warm-up are missing.
+    """
+    wanted = sum(1 for item in exercise.sets if item.set_type == "warmup")
+    if not wanted or exercise.source_exercise_id is None:
+        return {}
+    profile_id = exercise.source_machine_profile_id
+    history = db.query(ForgeSessionExercise).join(
+        ForgeWorkoutSession, ForgeSessionExercise.session_id == ForgeWorkoutSession.id,
+    ).filter(
+        ForgeWorkoutSession.user_id == user_id,
+        ForgeWorkoutSession.status == "completed",
+        ForgeSessionExercise.source_exercise_id == exercise.source_exercise_id,
+        ForgeSessionExercise.source_machine_profile_id == profile_id if profile_id else ForgeSessionExercise.source_machine_profile_id.is_(None),
+    ).order_by(ForgeWorkoutSession.completed_at.desc().nullslast(), ForgeWorkoutSession.started_at.desc()).limit(30).all()
+    found: dict[int, tuple[float | None, int]] = {}
+    for past in history:
+        warmups = [item for item in past.sets if item.set_type == "warmup"]
+        for number, set_data in enumerate(warmups[:wanted]):
+            reps = set_data.actual_reps
+            if number in found or not set_data.completed or not isinstance(reps, int) or isinstance(reps, bool) or reps < 1:
+                continue
+            weight = set_data.actual_weight_kg
+            found[number] = (float(weight) if isinstance(weight, (int, float)) and isfinite(weight) and weight >= 0 else None, reps)
+        if len(found) == wanted:
+            break
+    return found
+
+
+def _apply_fixed_warmups(db: Session, user_id: UUID, exercises: list[ForgeSessionExercise]) -> None:
+    """For users who keep warm-ups fixed (profile setting): put last time's warm-ups back.
+
+    Runs after every step that lets the coach set targets, so whatever the coach chose for a
+    warm-up is replaced. Warm-ups without history keep the coach's values; done sets stay as they are.
+    """
+    if not db.query(User.fixed_warmups).filter(User.id == user_id).scalar():
+        return
+    for exercise in exercises:
+        values = _fixed_warmup_values(db, user_id, exercise)
+        warmups = [item for item in exercise.sets if item.set_type == "warmup"]
+        for number, set_data in enumerate(warmups):
+            if number not in values or set_data.completed:
+                continue
+            weight, reps = values[number]
+            set_data.target_reps = set_data.coach_suggested_reps = reps
+            if weight is not None:
+                set_data.target_weight_kg = set_data.coach_suggested_weight_kg = weight
 
 
 def _apply_forge_set_proposals(session: ForgeWorkoutSession, coaching: dict) -> None:
@@ -2164,6 +2223,7 @@ async def start_session(data: ForgeStartSessionRequest, current_user: User = Dep
         status="active",
     )
     _snapshot_plan_into_session(plan, session, guidance_by_plan_exercise, last_used_profiles)
+    _apply_fixed_warmups(db, current_user.id, session.exercises)
     db.add(session)
     db.commit()
     db.refresh(session)
@@ -2350,6 +2410,7 @@ async def _run_start_coaching(
 
     await emit({"type": "step", "id": "save", "status": "active"})
     _apply_forge_set_proposals(session, coaching)
+    _apply_fixed_warmups(db, user.id, session.exercises)
     if user.confirm_weight_increases:
         _hold_weight_increases(session, coaching, context)
     coaching.pop("set_proposals", None)
@@ -2702,6 +2763,7 @@ async def _apply_isolated_session_exercise_coaching(
     except ForgeCoachingGenerationError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     _apply_forge_set_proposals(session, generated)
+    _apply_fixed_warmups(db, user.id, [exercise])
     if user.confirm_weight_increases:
         _hold_weight_increases(session, generated, context)
     decision = next(
@@ -3641,6 +3703,7 @@ def _apply_live_session_exercise_guidance(
         if isinstance(target_reps, int) and target_reps > 0:
             set_data.target_reps = target_reps
             set_data.coach_suggested_reps = target_reps
+    _apply_fixed_warmups(db, user_id, [session_exercise])
 
 
 def _refresh_native_coach_targets(

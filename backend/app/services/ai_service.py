@@ -690,6 +690,15 @@ def _validate_forge_session_coaching(candidate: object, session_context: dict) -
                 target_id = str(target["session_set_id"])
                 available_weights_by_set[target_id] = available_weights
                 usual_step_by_set[target_id] = (equipment, known_weights)
+    # Warm-ups the user keeps fixed (profile setting) take last time's values, whatever the
+    # model wrote; a wrong value there must not cost a retry.
+    fixed_warmups: dict[str, dict] = {
+        str(target["session_set_id"]): {"target_weight_kg": weight, "target_reps": target["warmup_reps"]}
+        for exercise in session_context.get("session", {}).get("exercises", [])
+        for target in exercise.get("targets", [])
+        if target.get("type") == "warmup" and target.get("session_set_id") and isinstance(target.get("warmup_reps"), int)
+        and (weight := _forge_finite_weight(target.get("warmup_weight_kg"))) is not None
+    }
     proposals: dict[str, dict] = {}
     raw_proposals = candidate.get("set_proposals")
     if not isinstance(raw_proposals, list):
@@ -700,6 +709,9 @@ def _validate_forge_session_coaching(candidate: object, session_context: dict) -
         set_id = str(item.get("session_set_id") or "")
         default = proposal_defaults.get(set_id)
         if default is None or set_id in proposals:
+            continue
+        if set_id in fixed_warmups:
+            proposals[set_id] = {**default, **fixed_warmups[set_id]}
             continue
         proposed_reps = item.get("target_reps")
         if (
@@ -797,10 +809,11 @@ DATA
 Never invent IDs, history, pain, technique or equipment facts, and never add or remove sets.
 
 WARM-UPS
-Warm-up reps are fixed by the user: 8 reps for the first warm-up set, 6 reps for the second (a single warm-up set gets
-8). Each warm-up target carries them as warmup_reps; use exactly that value as target_reps. Your job for warm-ups is the
-weight: choose the load that prepares best for today's working sets at these reps, without tiring the user, from the
-working weight you plan, the exercise and its history.
+Warm-up reps are fixed by the user (by default 8 reps for the first warm-up set, 6 for later ones). Each warm-up target
+carries them as warmup_reps; use exactly that value as target_reps. A warm-up target that also carries warmup_weight_kg
+is kept exactly as last time by the user's choice: use that weight as target_weight_kg and do not comment on it.
+Otherwise your job for warm-ups is the weight: choose the load that prepares best for today's working sets at these
+reps, without tiring the user, from the working weight you plan, the exercise and its history.
 
 OUTPUT
 JSON only: {"headline", "session_focus", "exercise_decisions": [{"session_exercise_id", "recommendation"}],

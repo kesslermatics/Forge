@@ -54,6 +54,7 @@ async def get_current_user_info(current_user: User = Depends(get_current_user), 
         language=current_user.language or "de",
         training_plan=current_user.training_plan,
         confirm_weight_increases=bool(current_user.confirm_weight_increases),
+        fixed_warmups=bool(current_user.fixed_warmups),
     )
 
 
@@ -132,6 +133,8 @@ async def update_profile(
         current_user.height_cm = updates["height_cm"]
     if updates.get("confirm_weight_increases") is not None:
         current_user.confirm_weight_increases = bool(updates["confirm_weight_increases"])
+    if updates.get("fixed_warmups") is not None:
+        current_user.fixed_warmups = bool(updates["fixed_warmups"])
     db.commit()
     db.refresh(current_user)
     return ProfileResponse(
@@ -139,6 +142,7 @@ async def update_profile(
         first_name=current_user.first_name,
         height_cm=current_user.height_cm,
         confirm_weight_increases=bool(current_user.confirm_weight_increases),
+        fixed_warmups=bool(current_user.fixed_warmups),
     )
 
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Camera, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Ruler, Scale, ScrollText, Target, TrendingUp, UserRound } from 'lucide-react';
+import { ArrowLeft, Camera, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Repeat, Ruler, Scale, ScrollText, Target, TrendingUp, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { getGoals, getGoogleHealthStatus, getUiPreferences, listPersonalApiKeys, logoutUser, updateLanguage, updateUiPreferences, updateUserProfile } from '../api/api';
 import type { GoalsData, GoogleHealthStatus, PersonalApiKey, UiPreferences, UserInfo } from '../api/api';
@@ -83,6 +83,13 @@ export default function SettingsPage() {
         try { await updateUserProfile({ confirm_weight_increases: confirm }); await refreshUser(); }
         catch { setConfirmIncreases(!confirm); setNotice('Einstellung konnte nicht gespeichert werden.'); }
     };
+    const [warmupsFixed, setWarmupsFixed] = useState<boolean | null>(null);
+    const fixedWarmups = warmupsFixed ?? Boolean(user?.fixed_warmups);
+    const changeFixedWarmups = async (fixed: boolean) => {
+        setWarmupsFixed(fixed);
+        try { await updateUserProfile({ fixed_warmups: fixed }); await refreshUser(); }
+        catch { setWarmupsFixed(!fixed); setNotice('Einstellung konnte nicht gespeichert werden.'); }
+    };
     const copyId = async () => {
         if (!user) return;
         try { await navigator.clipboard.writeText(user.id); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* not allowed */ }
@@ -151,6 +158,11 @@ export default function SettingsPage() {
                         : 'Der Coach setzt mehr Gewicht direkt als Ziel, sobald du so weit bist.'}
                 </p>
             </div>
+            <SwitchRow icon={<Repeat size={18} />} label="Aufwärmsätze fest"
+                detail={fixedWarmups
+                    ? 'Gewicht und Wiederholungen bleiben wie beim letzten Mal, der Coach ändert sie nicht. Änderst du selbst etwas, gilt das ab dem nächsten Training.'
+                    : 'Der Coach wählt das Aufwärmgewicht passend zu deinen Arbeitssätzen, mit 8 und 6 Wiederholungen.'}
+                value={user ? fixedWarmups : undefined} onChange={(value) => void changeFixedWarmups(value)} />
         </Section>
 
         <Section title="Verbindungen">

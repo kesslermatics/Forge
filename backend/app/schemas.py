@@ -32,6 +32,7 @@ class UserResponse(BaseModel):
     language: str = "de"
     training_plan: Optional[list[str]] = None
     confirm_weight_increases: bool = False
+    fixed_warmups: bool = False
 
     class Config:
         from_attributes = True
@@ -107,6 +108,7 @@ class ProfileUpdate(BaseModel):
     first_name: Optional[str] = Field(None, max_length=100)
     height_cm: Optional[float] = Field(None, ge=80, le=280)
     confirm_weight_increases: Optional[bool] = None
+    fixed_warmups: Optional[bool] = None
 
 
 class ProfileResponse(BaseModel):
@@ -114,6 +116,7 @@ class ProfileResponse(BaseModel):
     first_name: Optional[str] = None
     height_cm: Optional[float] = None
     confirm_weight_increases: bool = False
+    fixed_warmups: bool = False
 
 
 # ============ Language Schemas ============

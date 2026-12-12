@@ -99,6 +99,8 @@ export interface UserInfo {
   training_plan: string[] | null;
   /** The coach suggests heavier weights; the user confirms them after warming up. */
   confirm_weight_increases: boolean;
+  /** Warm-up sets keep last time's weight and reps; the coach never changes them. */
+  fixed_warmups: boolean;
 }
 
 export const getMe = () => apiRequest<UserInfo>('/user/me');
@@ -134,7 +136,7 @@ export const updateLanguage = (language: 'de' | 'en') =>
     body: JSON.stringify({ language }),
   });
 
-export const updateUserProfile = (data: { first_name?: string | null; height_cm?: number | null; confirm_weight_increases?: boolean }) =>
+export const updateUserProfile = (data: { first_name?: string | null; height_cm?: number | null; confirm_weight_increases?: boolean; fixed_warmups?: boolean }) =>
   apiRequest<{ message: string; first_name: string | null; height_cm: number | null }>('/user/profile', {
     method: 'PATCH',
     body: JSON.stringify(data),

@@ -40,6 +40,8 @@ class User(Base):
     height_cm = Column(Float, nullable=True)                 # User-managed profile data
     # True: the coach suggests heavier weights, the user confirms them after warming up.
     confirm_weight_increases = Column(Boolean, nullable=False, server_default="false", default=False)
+    # True: warm-up sets keep last time's weight and reps; the coach never changes them.
+    fixed_warmups = Column(Boolean, nullable=False, server_default="false", default=False)
     language = Column(String(5), nullable=False, server_default="de")  # "de" or "en"
     weight_clothing_seeded = Column(Boolean, nullable=False, server_default="false")  # default clothing list was created once
     training_plan = Column(JSON, nullable=True)                          # List of workout names in current plan
