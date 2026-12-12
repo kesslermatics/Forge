@@ -6,9 +6,15 @@ import ForgeSheet from '../ForgeSheet';
 import EquipmentIcon from './EquipmentIcon';
 import MachineProfileFormSheet from './MachineProfileFormSheet';
 import MuscleGlyph from './MuscleGlyph';
-import { EQUIPMENT, MUSCLES, equipmentLabel, iconForEquipment, machineCapable, muscleLabel, similarExercises } from './labels';
+import { EQUIPMENT, equipmentLabel, iconForEquipment, machineCapable, muscleGroupOf, muscleLabel, similarExercises } from './labels';
+import { GROUPS, groupLabel, partLabel, partsOf } from './muscles';
 
 const ACCENT = '#ff9a3c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(255,154,60,0.12)';
+
+/** Groups to pick the primary muscle from, and the ones a secondary muscle can come from. */
+const PRIMARY_GROUPS = [...Object.keys(GROUPS), 'Forearms', 'Full Body', 'Other'];
+const SECONDARY_GROUPS = [...Object.keys(GROUPS), 'Forearms'];
+const MAX_SECONDARY = 3;
 
 interface Props {
   /** Edit this exercise; omit to create a new one. */
@@ -30,6 +36,15 @@ function Tile({ selected, onClick, children, check = false }: { selected: boolea
   </button>;
 }
 
+/** A smaller tile for the parts of a muscle group. */
+function PartTile({ selected, disabled = false, onClick, children }: { selected: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" onClick={onClick} disabled={disabled} aria-pressed={selected} className="tap flex h-10 min-w-0 items-center rounded-xl px-2.5 text-left text-[12.5px] disabled:opacity-35"
+    style={{ color: selected ? ACCENT : TEXT, background: selected ? 'rgba(255,154,60,0.1)' : 'rgba(255,247,235,0.03)', border: `1px solid ${selected ? `${ACCENT}77` : BORDER}` }}>
+    <span className="truncate">{children}</span>
+    {selected && <Check size={13} strokeWidth={3} className="ml-auto shrink-0" />}
+  </button>;
+}
+
 /** Create or edit an exercise with live duplicate detection and an optional AI draft. */
 export default function ExerciseFormSheet({ exercise, initialName = '', library, onSaved, onUseExisting, onClose }: Props) {
   const editing = Boolean(exercise);
@@ -37,6 +52,8 @@ export default function ExerciseFormSheet({ exercise, initialName = '', library,
   const [equipment, setEquipment] = useState<ForgeEquipment>(exercise?.equipment ?? 'machine');
   const [primary, setPrimary] = useState(exercise?.primary_muscle_group ?? '');
   const [secondary, setSecondary] = useState<string[]>(exercise?.secondary_muscle_groups ?? []);
+  const primaryGroup = primary ? muscleGroupOf(primary) : '';
+  const choosePrimary = (token: string) => { setPrimary(token); setSecondary((current) => current.filter((item) => item !== token)); };
   const [profileIds, setProfileIds] = useState<string[]>(exercise?.machine_profiles.map((profile) => profile.id) ?? []);
   const [profiles, setProfiles] = useState<ForgeMachineProfile[]>([]);
   const [aiOpen, setAiOpen] = useState(!editing && !initialName);
@@ -139,16 +156,33 @@ export default function ExerciseFormSheet({ exercise, initialName = '', library,
 
       <section>
         <span className={sectionLabel} style={{ color: DIM }}>Hauptmuskel</span>
-        <div className="grid grid-cols-2 gap-2">{MUSCLES.map((muscle) => <Tile key={muscle} selected={primary === muscle} onClick={() => { setPrimary(muscle); setSecondary((current) => current.filter((item) => item !== muscle)); }}>
-          <MuscleGlyph primary={muscle} size={30} /><span className="truncate">{muscleLabel(muscle)}</span>
+        <div className="grid grid-cols-2 gap-2">{PRIMARY_GROUPS.map((group) => <Tile key={group} selected={primaryGroup === group} onClick={() => { if (primaryGroup !== group) choosePrimary(group); }}>
+          <MuscleGlyph primary={group} size={30} /><span className="truncate">{groupLabel(group)}</span>
         </Tile>)}</div>
+        {partsOf(primaryGroup).length > 0 && <div className="forge-expand mt-3">
+          <span className="mb-1.5 block text-[11.5px]" style={{ color: DIM }}>Genauer: welche Partie trifft die Übung vor allem?</span>
+          <div className="grid grid-cols-2 gap-1.5">{[primaryGroup, ...partsOf(primaryGroup)].map((token) => <PartTile key={token} selected={primary === token} onClick={() => choosePrimary(token)}>
+            {token === primaryGroup ? 'ganze Gruppe' : partLabel(token)}
+          </PartTile>)}</div>
+        </div>}
       </section>
 
       <section>
-        <span className={sectionLabel} style={{ color: DIM }}>Mittrainiert (optional)</span>
-        <div className="grid grid-cols-2 gap-2">{MUSCLES.filter((muscle) => muscle !== primary && muscle !== 'Other').map((muscle) => {
-          const selected = secondary.includes(muscle);
-          return <Tile key={muscle} check selected={selected} onClick={() => setSecondary((current) => (selected ? current.filter((item) => item !== muscle) : [...current, muscle]))}><span className="truncate">{muscleLabel(muscle)}</span></Tile>;
+        <span className={sectionLabel} style={{ color: DIM }}>Mittrainiert (optional, höchstens {MAX_SECONDARY})</span>
+        <p className="mb-2.5 text-[11.5px] leading-snug" style={{ color: DIM }}>Nur Muskeln, die bei jeder Wiederholung richtig mitarbeiten, nicht die, die nur stabilisieren. Jede andere Muskelgruppe bekommt einen halben Satz.</p>
+        <div className="space-y-3">{SECONDARY_GROUPS.map((group) => {
+          const tokens = (partsOf(group).length ? [...partsOf(group), ...(secondary.includes(group) ? [group] : [])] : [group]).filter((token) => token !== primary);
+          if (!tokens.length) return null;
+          return <div key={group}>
+            <span className="mb-1 block text-[11.5px] font-medium" style={{ color: TEXT, opacity: 0.75 }}>{groupLabel(group)}</span>
+            <div className="grid grid-cols-2 gap-1.5">{tokens.map((token) => {
+              const selected = secondary.includes(token);
+              return <PartTile key={token} selected={selected} disabled={!selected && secondary.length >= MAX_SECONDARY}
+                onClick={() => setSecondary((current) => (selected ? current.filter((item) => item !== token) : [...current, token]))}>
+                {token === group ? (partsOf(group).length ? 'ganze Gruppe' : groupLabel(group)) : partLabel(token)}
+              </PartTile>;
+            })}</div>
+          </div>;
         })}</div>
       </section>
 

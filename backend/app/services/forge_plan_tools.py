@@ -36,6 +36,7 @@ from app.schemas import (
     ForgeProgramInput,
     ForgeProgramRoutineInput,
 )
+from app.services import muscles
 from app.services.ai_service import (
     FORGE_ICON_NAMES,
     FORGE_MUSCLE_GROUPS,
@@ -622,6 +623,8 @@ def list_exercises(db: Session, user: User) -> dict[str, Any]:
         ],
         "options": {
             "muscle_groups": list(FORGE_MUSCLE_GROUPS),
+            "muscle_catalogue": muscles.catalogue()["groups"],
+            "muscle_rules": muscles.MUSCLE_RULES,
             "equipment": list(EQUIPMENT_OPTIONS),
             "icons": list(FORGE_ICON_NAMES),
         },
@@ -646,8 +649,10 @@ def _secondary(values: list[str], primary: str) -> list[str]:
     result: list[str] = []
     for value in values:
         canonical = _muscle(value, "secondary muscle group")
-        if canonical != primary and canonical not in result:
+        if canonical not in {primary, "Other", "Full Body"} and canonical not in result:
             result.append(canonical)
+    if len(result) > 3:
+        raise ForgePlanToolError("At most 3 secondary muscles: only textbook synergists that work in every repetition.")
     return result
 
 

@@ -3,6 +3,8 @@ import { CountUp } from '../recap/CountUp';
 import { dayMonth, fmt, signed } from '../recap/format';
 import { scatter } from '../recap/scatter';
 import type { SessionStory, StoryBest, StoryExercise } from './types';
+import { partsText, rowFrom } from '../forge/muscles';
+import VolumeCurve from '../forge/VolumeCurve';
 
 /** Impact of the hammer: the moment the number lands. */
 const STRIKE = 0.62;
@@ -239,51 +241,45 @@ export function ExercisesSlide({ story }: { story: SessionStory }) {
 }
 
 /**
- * Muscles hit today on their weekly scale: the sets from earlier this week, then today's sets grow on top.
- * The shaded band is the productive range, the tick the minimum for growth.
+ * The muscle groups of today on their weekly volume curve: the week before in grey, today's sets in the
+ * accent colour on top. The curve flattens, so it shows at a glance where today's sets still counted a lot.
  */
 export function WeekMusclesSlide({ story }: { story: SessionStory }) {
-  const muscles = story.muscles.slice(0, 8);
-  const scale = Math.max(...muscles.map((muscle) => Math.max(muscle.week, muscle.mav_high))) * 1.04;
-  const reached = muscles.find((muscle) => muscle.week >= muscle.mav_low && muscle.week - muscle.today < muscle.mav_low && muscle.mav_low > 0);
-  const short = muscles.filter((muscle) => muscle.week < muscle.mev).sort((a, b) => (b.mev - b.week) - (a.mev - a.week))[0];
-  const pct = (value: number) => `${(value / scale) * 100}%`;
+  const muscles = story.muscles.slice(0, 8).map((muscle) => ({ ...muscle, ...rowFrom({ muscle: muscle.muscle, sets: muscle.week, group: muscle.group, parts: muscle.parts }), today: muscle.today, before: Math.max(0, muscle.week - muscle.today) }));
+  const reached = muscles.find((muscle) => muscle.before < 10 && muscle.week >= 10);
+  const short = muscles.filter((muscle) => muscle.zone === 'wenig').sort((a, b) => a.week - b.week)[0];
+  const full = muscles.find((muscle) => muscle.zone === 'gesättigt');
+  const pctText = (share: number) => `${Math.round(share * 100)} %`;
   return <div className="recap-slide">
     <h2 className="text-[32px] font-semibold leading-[1.08] tracking-tight">Diese Woche bisher</h2>
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium" aria-label="Legende">
-      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(238,241,242,0.45)' }} />vorher</li>
+      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(238,241,242,0.5)' }} />vorher</li>
       <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--recap-accent)' }} />heute</li>
-      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-4 rounded-sm" style={{ background: 'rgba(143,214,176,0.18)' }} />optimaler Bereich</li>
+      <li className="recap-dim flex items-center gap-1.5">die Kurve flacht ab: erste Sätze zählen am meisten</li>
     </ul>
-    <ul className="mt-6 flex flex-col gap-4">
+    <ul className="mt-5 flex flex-col gap-3.5">
       {muscles.map((muscle, index) => {
-        const before = Math.max(0, muscle.week - muscle.today);
         const delay = 0.4 + index * 0.12;
-        return <li key={muscle.muscle}>
+        return <motion.li key={muscle.muscle} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.4 }}
+          aria-label={`${muscle.muscle}: ${kg(muscle.before)} Sätze vorher, ${kg(muscle.today)} heute, ${muscle.zone}`}>
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[16px] font-semibold">{muscle.muscle}</span>
             <span className="text-[14px] tabular-nums">
-              <motion.span className="recap-accent font-bold" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: delay + 0.9 }}>+{kg(muscle.today)}</motion.span>
-              <span className="recap-dim"> → {kg(muscle.week)} Sätze</span>
+              <span className="recap-accent font-bold">+{kg(muscle.today)}</span>
+              <span className="recap-dim"> → {kg(muscle.week)} Sätze · {pctText(muscle.share)}</span>
             </span>
           </div>
-          <div className="relative mt-1.5 h-[14px] overflow-hidden rounded-[4px]" style={{ background: 'rgba(238,241,242,0.08)' }}
-            aria-label={`${muscle.muscle}: ${kg(before)} Sätze vorher, ${kg(muscle.today)} heute, Minimum ${muscle.mev}, optimal ${muscle.mav_low} bis ${muscle.mav_high}`}>
-            <span aria-hidden="true" className="absolute inset-y-0" style={{ left: pct(muscle.mav_low), width: pct(muscle.mav_high - muscle.mav_low), background: 'rgba(143,214,176,0.18)' }} />
-            <motion.span aria-hidden="true" className="absolute inset-y-0 left-0" style={{ background: 'rgba(238,241,242,0.45)' }}
-              initial={{ width: 0 }} animate={{ width: pct(before) }} transition={{ delay, duration: 0.5, ease: [0.22, 1, 0.36, 1] }} />
-            <motion.span aria-hidden="true" className="absolute inset-y-0" style={{ left: pct(before), background: 'var(--recap-accent)', boxShadow: '0 0 12px rgba(143,214,176,0.6)' }}
-              initial={{ width: 0 }} animate={{ width: pct(muscle.today) }} transition={{ delay: delay + 0.5, duration: 0.6, ease: [0.22, 1, 0.36, 1] }} />
-            {muscle.mev > 0 && <span aria-hidden="true" className="absolute inset-y-0 w-[2px]" style={{ left: pct(muscle.mev), background: '#ff9f6e' }} />}
-          </div>
-        </li>;
+          <div className="mt-1"><VolumeCurve sets={muscle.week} from={muscle.before} width={300} height={30} color="var(--recap-accent)" track="rgba(238,241,242,0.2)" /></div>
+          {muscle.parts.length > 0 && <p className="recap-dim truncate text-[12px]">{partsText(muscle.parts)}</p>}
+        </motion.li>;
       })}
     </ul>
-    {(reached || short) && <motion.p className="mt-auto pt-5 text-[19px] font-semibold leading-snug" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 + muscles.length * 0.12 + 0.8 }}>
+    {(reached || short || full) && <motion.p className="mt-auto pt-5 text-[19px] font-semibold leading-snug" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 + muscles.length * 0.12 + 0.8 }}>
       {reached
-        ? <>{reached.muscle} ist mit heute im optimalen Bereich angekommen.</>
-        : short && <>{short.muscle}: noch {kg(short.mev - short.week)} {short.mev - short.week === 1 ? 'Satz' : 'Sätze'} bis zum Minimum diese Woche.</>}
-      <span className="recap-dim block pt-1 text-[13px] font-normal">Orange Linie: Minimum für Muskelaufbau</span>
+        ? <>{reached.muscle} ist mit heute im starken Bereich angekommen.</>
+        : short
+          ? <>{short.muscle}: {kg(short.week)} {short.week === 1 ? 'Satz' : 'Sätze'} diese Woche, jeder weitere bringt hier noch {pctText(short.next_gain)}.</>
+          : full && <>{full.muscle} ist diese Woche gesättigt: ein Satz mehr brächte nur noch {pctText(full.next_gain)}.</>}
     </motion.p>}
   </div>;
 }

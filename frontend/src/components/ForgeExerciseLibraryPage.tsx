@@ -7,7 +7,7 @@ import type { ForgeBestSet, ForgeExercise, ForgePlan, ForgePlanOverview } from '
 import ExerciseFormSheet from './forge/ExerciseFormSheet';
 import MuscleGlyph from './forge/MuscleGlyph';
 import { FilterButton, FilterPanel, FilterSummary } from './forge/ExerciseFilter';
-import { EQUIPMENT, equipmentLabel, muscleLabel, muscleOrder, relativeDays } from './forge/labels';
+import { EQUIPMENT, equipmentLabel, muscleGroupOf, muscleLabel, muscleOrder, relativeDays } from './forge/labels';
 import { DIM, EMBER, EMBER_BORDER, FAINT, HOT, TEXT } from './forge/workshop';
 
 const kg = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: value % 1 ? 2 : 0 });
@@ -46,16 +46,16 @@ export default function ForgeExerciseLibraryPage() {
     plans.forEach((plan) => new Set(plan.exercises.map((entry) => entry.exercise.id)).forEach((id) => usage.set(id, (usage.get(id) ?? 0) + 1)));
     return usage;
   }, [plans]);
-  const muscles = useMemo(() => [...new Set(exercises.map((item) => item.primary_muscle_group))].sort((a, b) => muscleOrder(a) - muscleOrder(b)), [exercises]);
+  const muscles = useMemo(() => [...new Set(exercises.map((item) => muscleGroupOf(item.primary_muscle_group)))].sort((a, b) => muscleOrder(a) - muscleOrder(b)), [exercises]);
   const equipmentOptions = useMemo(() => EQUIPMENT.filter((item) => exercises.some((exercise) => exercise.equipment === item.value)), [exercises]);
   const groups = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('de-DE');
     const matches = exercises.filter((item) => {
       const haystack = `${item.name} ${muscleLabel(item.primary_muscle_group)} ${equipmentLabel(item.equipment)}`.toLocaleLowerCase('de-DE');
-      return (!normalized || haystack.includes(normalized)) && (!muscle || item.primary_muscle_group === muscle) && (!equipment || item.equipment === equipment);
+      return (!normalized || haystack.includes(normalized)) && (!muscle || muscleGroupOf(item.primary_muscle_group) === muscle) && (!equipment || item.equipment === equipment);
     });
     const byMuscle = new Map<string, ForgeExercise[]>();
-    matches.forEach((item) => byMuscle.set(item.primary_muscle_group, [...(byMuscle.get(item.primary_muscle_group) ?? []), item]));
+    matches.forEach((item) => { const key = muscleGroupOf(item.primary_muscle_group); byMuscle.set(key, [...(byMuscle.get(key) ?? []), item]); });
     return [...byMuscle].sort((a, b) => muscleOrder(a[0]) - muscleOrder(b[0])).map(([key, items]) => ({ key, items: items.sort((a, b) => a.name.localeCompare(b.name)) }));
   }, [exercises, query, muscle, equipment]);
   const matchCount = groups.reduce((sum, group) => sum + group.items.length, 0);

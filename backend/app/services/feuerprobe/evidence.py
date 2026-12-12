@@ -17,10 +17,10 @@ from app.models import (
     DayNote, FeuerprobeBooking, FeuerprobeOrder, ForgeProgressPhoto, ForgeSessionExercise, ForgeWorkoutSession,
     NutritionEntry, NutritionMealSlot,
 )
-from app.services.ai_service import _canonical_forge_muscle
+from app.services import muscles as muscle_catalogue
 from app.services.feuerprobe import rules
 from app.services.feuerprobe.data import BERLIN, exercise_identity
-from app.services.feuerprobe.engine import Body, MUSCLE_LABELS, Snapshot, d_for_day, goal_for, phase_for, session_flags
+from app.services.feuerprobe.engine import Body, Snapshot, d_for_day, goal_for, phase_for, session_flags
 
 WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 UTC = ZoneInfo("UTC")
@@ -103,7 +103,7 @@ def build(db: Session, user_id, snapshot: Snapshot, start: date, end: date, *, f
         for exercise in session.exercises:
             exercises.append({
                 "name": exercise.name, "geraet": exercise.equipment,
-                "muskel": MUSCLE_LABELS.get(_canonical_forge_muscle(exercise.primary_muscle_group, fallback=""), exercise.primary_muscle_group),
+                "muskel": muscle_catalogue.label(muscle_catalogue.canonical(exercise.primary_muscle_group, fallback="Other")),
                 "notiz": (exercise.session_note or "")[:300] or None,
                 "saetze": [_set_text(s) for s in exercise.sets],
                 "_identity": exercise_identity(exercise),
@@ -214,8 +214,8 @@ def build(db: Session, user_id, snapshot: Snapshot, start: date, end: date, *, f
 
 def summaries(snapshot: Snapshot, body: Body, flags, start: date, end: date) -> dict:
     out: dict = {}
-    # weekly sets per muscle against the zones
-    weeks: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    # weekly sets per muscle group on the volume curve
+    weeks: dict[str, muscle_catalogue.Tally] = defaultdict(muscle_catalogue.Tally)
     strength: dict[str, list[tuple[date, float]]] = defaultdict(list)
     names: dict[str, str] = {}
     for session in snapshot.sessions:
@@ -224,23 +224,17 @@ def summaries(snapshot: Snapshot, body: Body, flags, start: date, end: date) -> 
         week = (session.day - timedelta(days=session.day.weekday())).isoformat()
         for exercise in session.exercises:
             names[exercise.identity] = exercise.name
-            for _ in exercise.sets:
-                if exercise.primary in rules.LANDMARKS:
-                    weeks[week][exercise.primary] += 1
-                for m in exercise.secondaries:
-                    if m in rules.LANDMARKS and m != exercise.primary:
-                        weeks[week][m] += rules.SECONDARY_WEIGHT
+            weeks[week].add(exercise.primary, exercise.secondaries, len(exercise.sets))
             values = [v for v in (rules.e1rm(s.weight, s.reps) for s in exercise.sets) if v]
             if values:
                 strength[exercise.identity].append((session.day, max(values)))
     zones = {}
-    for week, muscles in sorted(weeks.items()):
+    for week, tally in sorted(weeks.items()):
         zones[week] = {}
-        for muscle, (mev, mav_low, mav_high, mrv) in rules.LANDMARKS.items():
-            count = muscles.get(muscle, 0.0)
-            zone = ("unter Minimum" if count < mev else "Erhaltung" if count < mav_low else "optimal" if count <= mav_high
-                    else "über Optimum" if count <= mrv else "über Maximum")
-            zones[week][MUSCLE_LABELS.get(muscle, muscle)] = f"{_n(count)} Sätze ({zone}; Minimum {mev}, optimal {mav_low}–{mav_high}, Maximum {mrv})"
+        for row in muscle_catalogue.group_rows(tally):
+            parts = ", ".join(f"{p['label']} {_n(p['sets'])}" for p in row["parts"])
+            zones[week][row["muscle"]] = (f"{_n(row['sets'])} Sätze ({row['zone']}; {round(row['share'] * 100)} % der Kurve"
+                                          + (f"; {parts}" if parts else "") + ")")
     out["S-SAETZE"] = zones
     out["S-KRAFT"] = [
         {"uebung": names[i], "einheiten": len(v), "e1rm_erste": round(v[0][1], 1), "e1rm_beste": round(max(x for _, x in v), 1),

@@ -208,6 +208,7 @@ body {
 .forge-d4 { animation-delay: 0.24s; }
 .forge-d5 { animation-delay: 0.30s; }
 .forge-d6 { animation-delay: 0.36s; }
+@keyframes forge-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ── Consistency timeline ───────────────────────────── */
 @keyframes consistency-dot-in {

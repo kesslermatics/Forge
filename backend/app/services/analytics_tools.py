@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 
 from app.models import GoogleHealthConnection, ProfileGoal, User
 from app.services import energy_balance
-from app.services.ai_service import _canonical_forge_muscle
 from app.services.energy_balance import KCAL_PER_KG, linreg as _linreg
+from app.services import muscles
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.google_health_service import (
     GOOGLE_HEALTH_READ_ACTIVITY_SCOPE,
@@ -35,22 +35,6 @@ from app.services.range_tools import enforce_budget, mean, parse_iso_date, range
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
-# Weekly hard-set landmarks (Israetel / Renaissance Periodization), used as a general guideline.
-# (MEV, MAV low, MAV high, MRV). They differ between individuals and training ages.
-LANDMARKS: dict[str, tuple[int, int, int, int]] = {
-    "Chest": (8, 12, 20, 22),
-    "Back": (8, 14, 22, 25),
-    "Lats": (8, 14, 22, 25),
-    "Shoulders": (8, 16, 22, 26),
-    "Biceps": (8, 14, 20, 26),
-    "Triceps": (6, 10, 14, 18),
-    "Quadriceps": (8, 12, 18, 20),
-    "Hamstrings": (6, 10, 16, 20),
-    "Glutes": (0, 4, 12, 16),
-    "Calves": (8, 12, 16, 20),
-    "Abs": (0, 16, 20, 25),
-    "Traps": (0, 12, 20, 26),
-}
 
 
 # ── Generic helpers ──────────────────────────────────────────────────────────────
@@ -257,8 +241,8 @@ async def volume_and_frequency(db: Session, user: User, args: dict) -> dict[str,
     current_partial = end < current_week + timedelta(days=6)
 
     workouts = completed_forge_workouts(db, user.id, since=first_week, until=end, newest_first=False)
-    sets_by_muscle: dict[str, list[float]] = defaultdict(lambda: [0.0] * (weeks + 1))
-    days_by_muscle: dict[str, list[set]] = defaultdict(lambda: [set() for _ in range(weeks + 1)])
+    tallies = [muscles.Tally() for _ in range(weeks + 1)]
+    days_by_group: dict[str, list[set]] = defaultdict(lambda: [set() for _ in range(weeks + 1)])
 
     for workout in workouts:
         day = _date_of(workout)
@@ -271,62 +255,51 @@ async def volume_and_frequency(db: Session, user: User, args: dict) -> dict[str,
             count = sum(1 for item in exercise.get("sets", []) if _is_working(item))
             if count == 0:
                 continue
-            primary = _canonical_forge_muscle(exercise.get("muscle_group"), fallback=str(exercise.get("muscle_group") or "Other"))
-            contributions = [(primary, 1.0)]
-            for secondary in exercise.get("secondary_muscle_groups") or []:
-                name = _canonical_forge_muscle(secondary, fallback="")
-                if name and name != primary:
-                    contributions.append((name, 0.5))
-            for muscle, weight in contributions:
-                sets_by_muscle[muscle][index] += count * weight
-                days_by_muscle[muscle][index].add(day)
+            secondaries = exercise.get("secondary_muscle_groups") or []
+            tallies[index].add(exercise.get("muscle_group"), secondaries, count)
+            for group in muscles.group_contributions(exercise.get("muscle_group"), secondaries):
+                days_by_group[group][index].add(day)
 
     complete = weeks if current_partial else weeks + 1
     complete_range = range(complete)
-    muscles = []
-    for muscle in sorted(set(LANDMARKS) | set(sets_by_muscle)):
-        weekly = sets_by_muscle[muscle] if muscle in sets_by_muscle else [0.0] * (weeks + 1)
-        frequency = [len(days_by_muscle[muscle][i]) if muscle in days_by_muscle else 0 for i in range(weeks + 1)]
+    average_tally = muscles.Tally()
+    for index in complete_range:
+        for group, value in tallies[index].groups.items():
+            average_tally.groups[group] += value
+        for part, value in tallies[index].parts.items():
+            average_tally.parts[part] += value
+    rows = []
+    for group in muscles.GROUPS:
+        weekly = [tallies[i].groups.get(group, 0.0) for i in range(weeks + 1)]
         complete_sets = [weekly[i] for i in complete_range]
-        average = round(sum(complete_sets) / len(complete_sets), 1) if complete_sets else 0.0
-        entry: dict[str, Any] = {
-            "muscle": muscle,
-            "weekly_effective_sets": [round(v, 1) for v in weekly[:complete]],
-            "avg_weekly_sets": average,
-            "avg_sessions_per_week": round(sum(frequency[i] for i in complete_range) / max(1, len(complete_sets)), 1),
-        }
+        average = sum(complete_sets) / len(complete_sets) if complete_sets else 0.0
+        entry: dict[str, Any] = muscles.group_row(group, average, average_tally, max(1, len(complete_sets)))
+        entry["avg_weekly_sets"] = round(average, 1)
+        entry["weekly_effective_sets"] = [round(v, 1) for v in weekly[:complete]]
+        entry["avg_sessions_per_week"] = round(sum(len(days_by_group[group][i]) for i in complete_range) / max(1, len(complete_sets)), 1)
         if current_partial:
             entry["current_week_so_far"] = round(weekly[weeks], 1)
         half = len(complete_sets) // 2
         if half >= 2:
             older, newer = sum(complete_sets[:half]) / half, sum(complete_sets[-half:]) / half
             entry["trend"] = "up" if newer > older * 1.15 else "down" if newer < older * 0.85 else "flat"
-        landmarks = LANDMARKS.get(muscle)
-        if landmarks:
-            mev, mav_low, mav_high, mrv = landmarks
-            entry["landmarks"] = {"mev": mev, "mav": [mav_low, mav_high], "mrv": mrv}
-            entry["status"] = (
-                "below_mev" if average < mev
-                else "low" if average < mav_low
-                else "optimal" if average <= mav_high
-                else "high" if average < mrv
-                else "at_or_above_mrv"
-            )
-        if average > 0 or muscle in LANDMARKS:
-            muscles.append(entry)
+        rows.append(entry)
 
-    muscles.sort(key=lambda item: -item["avg_weekly_sets"])
+    rows.sort(key=lambda item: -item["avg_weekly_sets"])
     payload: dict[str, Any] = {
         "range": range_info({"start": first_week, "end": end, "days": (end - first_week).days + 1, "notes": []}),
         "week_starts": [d.isoformat() for d in week_starts[:complete]],
         "workouts_analyzed": len(workouts),
-        "muscles": muscles,
-        "neglected": [m["muscle"] for m in muscles if m.get("status") == "below_mev"],
-        "overreaching_risk": [m["muscle"] for m in muscles if m.get("status") == "at_or_above_mrv"],
+        "muscles": rows,
+        "neglected": [m["muscle"] for m in rows if m["zone"] == "wenig"],
+        "saturated": [m["muscle"] for m in rows if m["zone"] == "gesättigt"],
         "method": (
-            "Effective sets = completed non-warm-up sets; primary muscle counts 1.0, secondary muscles 0.5. "
-            "Weeks start on Monday. Averages use complete weeks only. "
-            "Landmarks (MEV/MAV/MRV) are Israetel's general guideline in hard sets per week and vary per person."
+            "Effective sets per muscle GROUP = completed non-warm-up sets; the primary muscle's group counts 1, every other "
+            "group named among the secondary muscles 0.5, never more than 1 per set. 'parts' shows which parts of the group "
+            "were trained (same counting per part; 'allgemein' = exercises that only name the group (whole group or part unknown)). Weeks start on Monday, "
+            "averages use complete weeks only. share = 1 − e^(−sets/8): diminishing returns per extra set (dose-response "
+            "meta-analyses); next_gain = what one more weekly set adds. Zones: wenig < 4 sets, wirksam < 10, stark < 16, "
+            "gesättigt from 16 (more sets there add little but cost recovery). Prefer spreading volume to groups low on the curve."
         ),
     }
     if not workouts:
@@ -893,7 +866,7 @@ ANALYTICS_STATUS_TEXT = {
 ANALYTICS_DECLARATIONS = [
     _declaration(
         "get_volume_and_frequency_analysis",
-        "Weekly effective hard sets and training frequency per muscle group over the last 1-26 weeks (default 8), compared with Israetel MEV/MAV/MRV landmarks. Flags neglected muscles and overreaching risk.",
+        "Weekly effective hard sets and training frequency per muscle group over the last 1-26 weeks (default 8), with the parts trained and each group's point on the volume curve (diminishing returns). Flags neglected and saturated groups.",
         {"weeks": {"type": "integer", "minimum": 1, "maximum": 26}, "end_date": {"type": "string", "description": "YYYY-MM-DD; default today"}},
     ),
     _declaration(

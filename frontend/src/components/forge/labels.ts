@@ -1,19 +1,19 @@
 import type { ForgeEquipment, ForgeExercise, ForgeLoadBasis, ForgeLoadingSystem, ForgePlan } from '../../api/api';
+import { TOKENS, canonicalMuscle, fullMuscleLabel, groupOf } from './muscles';
 
-/** Internal muscle tokens stay English (history, AI, analytics); the UI shows German labels. */
-export const MUSCLES = ['Chest', 'Back', 'Lats', 'Traps', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs', 'Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Full Body', 'Other'] as const;
+/** Internal muscle tokens stay English (history, AI, analytics); the UI shows German labels. See ./muscles. */
+export const MUSCLES = TOKENS;
 
-const MUSCLE_LABELS: Record<string, string> = {
-  Chest: 'Brust', Back: 'Rücken', Lats: 'Latissimus', Traps: 'Trapez', Shoulders: 'Schultern',
-  Biceps: 'Bizeps', Triceps: 'Trizeps', Forearms: 'Unterarme', Abs: 'Bauch', Quadriceps: 'Quadrizeps',
-  Hamstrings: 'Beinbeuger', Glutes: 'Gesäß', Calves: 'Waden', 'Full Body': 'Ganzkörper', Other: 'Sonstiges',
-};
+/** 'Trizeps · langer Kopf' for a part, 'Trizeps' for a group. */
+export const muscleLabel = (muscle: string | null | undefined) => fullMuscleLabel(muscle);
 
-export const muscleLabel = (muscle: string | null | undefined) => (muscle ? MUSCLE_LABELS[muscle] ?? muscle : 'Sonstiges');
+/** The counted group of any token ('Triceps Long Head' → 'Triceps'); unknown values stay as they are. */
+export const muscleGroupOf = (muscle: string | null | undefined) => groupOf(canonicalMuscle(muscle, muscle ?? 'Other'));
 
+/** Sort key: the position of the muscle's group in the catalogue. */
 export const muscleOrder = (muscle: string) => {
-  const index = (MUSCLES as readonly string[]).indexOf(muscle);
-  return index >= 0 ? index : MUSCLES.length;
+  const index = TOKENS.indexOf(muscleGroupOf(muscle));
+  return index >= 0 ? index : TOKENS.length;
 };
 
 export const EQUIPMENT: Array<{ value: ForgeEquipment; label: string }> = [

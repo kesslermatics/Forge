@@ -45,7 +45,7 @@ export default function ProgramEditorSheet({ program, plans, overview, onSaved, 
     : [...new Set(week.filter((id): id is string => Boolean(id)))].map((id) => ({ plan: planById.get(id)!, weekdays: week.flatMap((planId, day) => (planId === id ? [day] : [])) })).filter((routine) => routine.plan);
   // A rotation is scaled to the sessions actually trained per week (from the server when known).
   const rotationPerWeek = overview?.program_check?.mode === 'rotation' ? overview.program_check.sessions_per_week : null;
-  const check = draftCheck(mode, routines, rotationPerWeek, overview?.program_check ?? null);
+  const check = draftCheck(mode, routines, rotationPerWeek);
 
   const switchMode = (next: ForgeProgramMode) => {
     if (next === mode) return;

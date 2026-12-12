@@ -5,6 +5,7 @@ import type { FpLine, FpState } from '../../../api/api';
 import { DIM, FAINT, GLOW_STEPS, GOLD, LINE, ME, ME_HOT, RIVAL, SEAM, TEXT, de, glowHex, glowOf, pct } from '../theme';
 import * as m from '../math';
 import { Curve, Formula, Frac, Op, Result, Slider, Sup, Sym } from './parts';
+import VolumeCurve from '../../forge/VolumeCurve';
 
 /**
  * The chapters of "So wird gerechnet" (concept, section 16). Each: in one sentence, the formula with its
@@ -95,40 +96,48 @@ function TryFront({ ctx }: { ctx: InfoContext }) {
   return <div className="space-y-3">
     <button type="button" onClick={() => setPaused((v) => !v)} className="tap rounded-xl px-3.5 py-2 text-[13px] font-semibold" style={{ color: paused ? '#1d0f03' : ME, background: paused ? ME : 'rgba(255,154,60,0.1)' }}>{paused ? 'Pause zeigen: an' : 'Eine Woche Pause'}</button>
     {paused
-      ? <><Curve f={(x) => shares[Math.round(x)] * 100} xMin={0} xMax={27} x={27} yMax={60} xLabel="Tage nach Pausenbeginn" yLabel="Anteil %" marks={[{ x: 6, label: '33 %' }, { x: 13, label: '43 %' }, { x: 20, label: '47 %' }]} />
-        <p className="text-[12.5px]" style={{ color: DIM }}>Bei gleichem Tempo beider: nach der Pause 33 %, zwei Wochen später 47 %, dann fast wieder 50 %.</p></>
+      ? <><Curve f={(x) => shares[Math.round(x)] * 100} xMin={0} xMax={27} x={27} yMax={60} xLabel="Tage nach Pausenbeginn" yLabel="Anteil %" marks={[{ x: 6, label: '0 %' }, { x: 10, label: '36 %' }, { x: 13, label: '50 %' }]} />
+        <p className="text-[12.5px]" style={{ color: DIM }}>Bei gleichem Tempo beider: am Ende der Pause 0 %, eine Woche später wieder genau 50 %.</p></>
       : <div className="h-6 overflow-hidden rounded-full" style={{ background: LINE }}><div className="h-full" style={{ width: `${share * 100}%`, background: `linear-gradient(90deg, ${ME}66, ${ME})`, borderRight: `3px solid ${SEAM}`, transition: 'width 0.6s' }} /></div>}
   </div>;
 }
 
 function TrySets() {
-  const [sets, setSets] = useState(12);
-  const funken = m.setFunkenWeek(sets, m.CHEST);
-  const [mev, low, high, mrv] = m.CHEST;
+  const [a, setA] = useState(10);
+  const [b, setB] = useState(10);
+  const fa = m.setFunkenWeek(a); const fb = m.setFunkenWeek(b);
   return <div className="space-y-3">
-    <Slider label="Brust-Sätze in der Woche" value={sets} min={0} max={26} step={1} onChange={setSets} format={(v) => de(v)} />
-    <div className="relative h-5 overflow-hidden rounded-full" style={{ background: LINE }}>
-      <div className="absolute inset-y-0 left-0" style={{ width: `${(Math.min(sets, 26) / 26) * 100}%`, background: ME, transition: 'width 0.2s' }} />
-      {[[mev, 'Min'], [low, 'Opt'], [high, ''], [mrv, 'Max']].map(([v, label]) => <span key={`${v}${label}`} className="absolute inset-y-0 w-px" style={{ left: `${(Number(v) / 26) * 100}%`, background: SEAM }} />)}
-    </div>
-    <p className="text-[11.5px]" style={{ color: FAINT }}>Minimum {mev} · Optimalbereich {low}–{high} · Maximum {mrv}</p>
-    <Result>{de(funken)} Funken</Result>
+    <Slider label="Brust-Sätze in der Woche" value={a} min={0} max={24} step={1} onChange={setA} format={(v) => de(v)} />
+    <div className="flex items-center gap-3"><VolumeCurve sets={a} width={200} height={34} /><span className="text-[13px] tabular-nums" style={{ color: DIM }}>{de(fa, 1)} Funken</span></div>
+    <Slider label="Rücken-Sätze in der Woche" value={b} min={0} max={24} step={1} onChange={setB} format={(v) => de(v)} />
+    <div className="flex items-center gap-3"><VolumeCurve sets={b} width={200} height={34} /><span className="text-[13px] tabular-nums" style={{ color: DIM }}>{de(fb, 1)} Funken</span></div>
+    <p className="text-[11.5px]" style={{ color: FAINT }}>Der nächste Brust-Satz brächte {de(m.setFunkenWeek(a + 1) - fa, 1)}, der nächste Rücken-Satz {de(m.setFunkenWeek(b + 1) - fb, 1)} Funken.</p>
+    <Result>{de(fa + fb, 1)} Funken zusammen</Result>
   </div>;
 }
+
+const PR_PHASES = [
+  { key: 'cut', label: 'Defizit −500', p: () => m.prPhase(2500, 2000, 80, 'defizit') },
+  { key: 'hold', label: 'Halten', p: () => 1 },
+  { key: 'bulk', label: 'Überschuss +300', p: () => m.prPhase(2500, 2800, 80, 'ueberschuss') },
+] as const;
 
 function TryRecord() {
   const [weight, setWeight] = useState(60);
   const [reps, setReps] = useState(5);
   const [base, setBase] = useState(68);
+  const [phase, setPhase] = useState<(typeof PR_PHASES)[number]['key']>('hold');
+  const p = PR_PHASES.find((item) => item.key === phase)!.p();
   const value = m.e1rm(weight, reps);
-  const result = value ? m.prFunken(value, base, 0) : null;
+  const result = value ? m.prFunken(value, base, 0, p) : null;
   return <div className="space-y-3">
     <Slider label="Gewicht" value={weight} min={20} max={140} step={2.5} onChange={setWeight} format={(v) => `${de(v, 1)} kg`} />
     <Slider label="Wiederholungen" value={reps} min={1} max={15} step={1} onChange={setReps} format={(v) => de(v)} />
     <Slider label="Bisheriger Bestwert (e1RM)" value={base} min={20} max={160} step={0.5} onChange={setBase} format={(v) => de(v, 1)} />
+    <div className="flex flex-wrap gap-1.5">{PR_PHASES.map((item) => <button key={item.key} type="button" onClick={() => setPhase(item.key)} className="tap rounded-xl px-3 py-1.5 text-[12.5px] font-semibold" style={phase === item.key ? { color: '#1d0f03', background: ME } : { color: DIM, background: LINE }}>{item.label}</button>)}</div>
     {value === null ? <Result>zählt nicht (über 12 Wiederholungen)</Result>
       : <><p className="text-[13px]" style={{ color: DIM }}>e1RM = {de(weight, 1)} · (1 + {reps} : 30) = <K>{de(value, 1)}</K></p>
-        <Result>{result && result.funken > 0 ? `${de(result.funken, 1)} Funken (1. Mal im Monat)` : 'kein Rekord'}</Result></>}
+        <Result>{result && result.funken > 0 ? `${de(result.funken, 1)} Funken (1. Mal im Monat, P ${de(p, 2)})` : 'kein Rekord'}</Result></>}
   </div>;
 }
 
@@ -270,21 +279,21 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     id: 'glutfront', title: 'Glutfront', group: 'Spielstand',
-    sentence: 'Welchen Anteil an der gemeinsamen Hitze du gerade hast.',
-    formula: () => <Formula label="Anteil gleich deine Hitze durch beide Hitzen" legend={[{ key: 'a', symbol: 'Anteil', text: 'deinen Teil der Front' }, { key: 'du', symbol: 'H du', text: 'deine Hitze' }, { key: 'er', symbol: 'H er', text: 'die Hitze deines Gegners' }]}>
-      <><Sym k="a">Anteil</Sym><Op>=</Op><Frac top={<Sym k="du">H du</Sym>} bottom={<><Sym k="du">H du</Sym> + <Sym k="er">H er</Sym></>} /></>
+    sentence: 'Welchen Anteil an den Funken der letzten 7 Tage du hast. Hier wird nicht halbiert: Jeder der 7 Tage zählt voll.',
+    formula: () => <Formula label="Anteil gleich deine Wochen-Funken durch die Wochen-Funken beider" legend={[{ key: 'a', symbol: 'Anteil', text: 'deinen Teil der Front' }, { key: 'du', symbol: 'W du', text: 'deine Funken der letzten 7 Tage' }, { key: 'er', symbol: 'W er', text: 'die Funken deines Gegners in denselben 7 Tagen' }]}>
+      <><Sym k="a">Anteil</Sym><Op>=</Op><Frac top={<Sym k="du">W du</Sym>} bottom={<><Sym k="du">W du</Sym> + <Sym k="er">W er</Sym></>} /></>
     </Formula>,
-    mine: ({ state }) => state?.duel?.rival.standing && state.me.standing ? [
-      <>{de(state.me.standing.heat, 0)} : ({de(state.me.standing.heat, 0)} + {de(state.duel.rival.standing.heat, 0)})</>,
+    mine: ({ state }) => state?.duel?.front_funken ? [
+      <>{de(state.duel.front_funken.me, 0)} : ({de(state.duel.front_funken.me, 0)} + {de(state.duel.front_funken.rival, 0)})</>,
       <>= <K>{pct(state.duel.share, 1)}</K></>,
     ] : null,
     example: [<>900 : (900 + 600) = 0,6 = 60 %</>],
     Try: TryFront,
-    why: 'Nichts wird je uneinholbar. Ein Vorsprung schmilzt genauso wie ein Rückstand.',
+    why: 'Sieben Tage enthalten jeden Wochentag genau einmal. Wer gleich viel leistet, steht bei 50 %, egal an welchen Tagen und wie oft er trainiert. Und nichts wird uneinholbar: Nach 7 Tagen ist jeder Tag aus der Front heraus.',
   },
   {
     id: 'fuehrungstage', title: 'Führungstage', group: 'Spielstand',
-    sentence: 'An wie vielen Morgen du klar vorne lagst. Ist dein Anteil um 04:00 mindestens 52 %, gibt es einen Strich. Dazwischen bekommt keiner einen, denn so viel schwankt die Front schon durch den Trainingsrhythmus.',
+    sentence: 'An wie vielen Morgen du klar vorne lagst. Ist dein Anteil um 04:00 mindestens 52 %, gibt es einen Strich, also bei rund 8 % mehr Funken in der Woche. Dazwischen bekommt keiner einen: Ein knapper Unterschied ist kein Vorsprung.',
     visual: ({ state }) => state?.duel ? <div className="space-y-2">
       <p className="text-[13px]" style={{ color: DIM }}>Du</p><Tally count={state.duel.lead_days.me} color={ME} />
       <p className="text-[13px]" style={{ color: DIM }}>{state.duel.rival.name}</p><Tally count={state.duel.lead_days.rival} color={RIVAL} />
@@ -303,7 +312,7 @@ export const CHAPTERS: Chapter[] = [
         <>{last.winner === 'me' ? 'gewonnen' : last.winner === 'rival' ? 'verloren' : 'unentschieden'}{last.stake ? <> · Einsatz: <K>{last.stake}</K></> : null}</>];
     },
     example: [<>Dezember: Robert 3.912 · Matti 3.640</>, <>3.912 &gt; 3.640 → Matti zahlt den Döner</>],
-    why: 'Ruhetage und der Trainingsplan spielen keine Rolle: Es zählt nur, was der ganze Monat zusammenbringt. Die Führungstage schwanken mit dem Rhythmus, deshalb entscheiden sie nicht über den Einsatz.',
+    why: 'Ruhetage und der Trainingsplan spielen keine Rolle: Es zählt nur, was der ganze Monat zusammenbringt. Die Führungstage zeigen nur, wer gerade vorne liegt, deshalb entscheiden sie nicht über den Einsatz.',
   },
   {
     id: 'rang', title: 'Rang', group: 'Spielstand',
@@ -318,43 +327,49 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     id: 'saetze', title: 'Sätze', group: 'Training',
-    sentence: 'Jeder Satz bringt Funken, und wer einen Muskel ins Minimum oder in den Optimalbereich bringt, bekommt einen Bonus.',
-    formula: () => <Formula label="Funken pro Satz" legend={[{ key: 's', symbol: '5 · 2 · 0', text: 'Funken pro Satz bis zum Optimalbereich, bis zum Maximum, darüber' }, { key: 'h', symbol: '½', text: 'Hilfsmuskeln zählen halb' }, { key: 'b', symbol: '+10 · +20', text: 'Bonus beim Minimum und beim Optimalbereich, einmal pro Woche' }]}>
-      <>pro Satz<Op>:</Op><Sym k="s">5</Sym><Op>bis Optimalbereich,</Op><Sym k="s">2</Sym><Op>bis Maximum,</Op><Sym k="s">0</Sym><Op>darüber</Op></>
-      <>Hilfsmuskel<Op>:</Op><Sym k="h">½</Sym></>
-      <>Bonus<Op>:</Op><Sym k="b">+10</Sym><Op>beim Minimum,</Op><Sym k="b">+20</Sym><Op>beim Optimalbereich</Op></>
+    sentence: 'Jeder Arbeitssatz bringt Funken für seine Muskelgruppe. Die ersten Sätze einer Gruppe in der Woche bringen am meisten, ab etwa 16 kaum noch etwas: Ausgewogen trainieren lohnt sich.',
+    formula: () => <Formula label="Satz-Funken pro Muskelgruppe und Woche" legend={[
+      { key: 'S', symbol: 'S', text: 'die Sätze der Gruppe von Montag bis Sonntag' },
+      { key: 'h', symbol: '½', text: 'jede andere genannte Muskelgruppe einer Übung bekommt einen halben Satz, eine Gruppe nie mehr als 1 pro Satz' },
+      { key: '8', symbol: '8', text: 'bei 8 Sätzen sind 63 % erreicht, bei 16 schon 86 %' },
+    ]}>
+      <>Funken<Op>=</Op>60<Op>·</Op>(1 − e<Sup>−<Sym k="S">S</Sym> : <Sym k="8">8</Sym></Sup>)</>
+      <>Hauptmuskel<Op>:</Op>1 Satz<Op>,</Op>andere Gruppe<Op>:</Op><Sym k="h">½</Sym></>
     </Formula>,
     mine: (ctx) => { const line = lineFor(ctx, ['R-SATZ']); return line ? calcLines(line) : null; },
-    example: [<>Brust, 12 Sätze = 12 · 5 + 10 + 20</>, <>= <K>90</K></>],
+    example: [<>10 Sätze Brust + 10 Sätze Rücken = 42,8 + 42,8 = <K>85,6</K></>, <>20 Sätze Brust, 0 Rücken = 55,1 + 0 = <K>55,1</K></>],
     Try: TrySets,
-    why: 'Jeder Satz zählt gleich. Müll-Volumen über dem Maximum bringt nichts.',
+    why: 'Studien zeigen: mehr Sätze bringen mehr Wachstum, aber jeder weitere etwas weniger. Wie oft du trainierst, ist bei gleicher Satzzahl fast egal. Partien wie „Trizeps langer Kopf“ zeigen, was du triffst; gezählt wird pro Gruppe.',
   },
   {
     id: 'rekorde', title: 'Rekorde', group: 'Training',
-    sentence: 'Schlägst du deinen Bestwert, gibt es Funken: umso mehr, je größer die Steigerung und je öfter du die Übung diesen Monat schon gemacht hast.',
+    sentence: 'Schlägst du deinen Bestwert, gibt es Funken: umso mehr, je größer die Steigerung und je öfter du die Übung diesen Monat schon gemacht hast. Im Defizit zählt ein Rekord mehr, im Überschuss weniger.',
     formula: () => <Formula label="Rekord-Funken" legend={[
       { key: 'e', symbol: 'e1RM', text: 'das geschätzte Gewicht, das du genau einmal schaffen würdest (Epley-Formel)' },
       { key: 'd', symbol: 'Δ', text: 'die Steigerung in Prozent' }, { key: 'n', symbol: 'n', text: 'wie oft du die Übung diesen Monat schon gemacht hast' },
-      { key: 'E', symbol: 'E', text: 'die Treue im Monat' }, { key: 'M', symbol: 'M', text: 'die Größe der Steigerung' },
+      { key: 'E', symbol: 'E', text: 'die Treue im Monat' }, { key: 'M', symbol: 'M', text: 'die Größe der Steigerung: linear bis +5 %, über +8 % fällt sie zurück, aber nie unter die Hälfte' },
+      { key: 'P', symbol: 'P', text: 'die Phase: D im Defizit, 1 beim Halten, im Überschuss umso kleiner, je mehr du isst. Ohne Verbrauchsschätzung zählt das Tempo deines Gewichtsziels' },
     ]}>
       <><Sym k="e">e1RM</Sym><Op>=</Op>Gewicht<Op>·</Op>(1 + <Frac top="Wdh" bottom="30" />)</>
       <><Sym k="d">Δ</Sym><Op>=</Op><Frac top="neu" bottom="alt" /><Op>− 1</Op></>
       <><Sym k="E">E</Sym><Op>=</Op>0,5 + 0,5 · <Frac top={<Sym k="n">n</Sym>} bottom="3" /><Op>höchstens 1</Op></>
-      <><Sym k="M">M</Sym><Op>=</Op><Frac top={<Sym k="d">Δ</Sym>} bottom="2,5 %" /><Op>höchstens 2</Op></>
-      <>Funken<Op>=</Op>20<Op>·</Op><Sym k="E">E</Sym><Op>·</Op><Sym k="M">M</Sym></>
+      <><Sym k="M">M</Sym><Op>=</Op><Frac top={<Sym k="d">Δ</Sym>} bottom="2,5 %" /><Op>höchstens 2,</Op><Op>über 8 %</Op><Op>·</Op>(½ + ½ · e<Sup>−((<Sym k="d">Δ</Sym> − 8 %) : 8 %)²</Sup>)</>
+      <><Sym k="P">P</Sym><Op>=</Op>D<Op>im Defizit,</Op><Frac top="1" bottom={<>1 + 0,6 · ln(1 + r : 12,5 %)</>} /><Op>im Überschuss</Op></>
+      <>Funken<Op>=</Op>20<Op>·</Op><Sym k="E">E</Sym><Op>·</Op><Sym k="M">M</Sym><Op>·</Op><Sym k="P">P</Sym></>
     </Formula>,
     mine: (ctx) => {
       const line = lineFor(ctx, ['R-PR']);
       if (!line) return null;
       const e = num(line.inputs.e1rm); const base = num(line.inputs.base); const delta = num(line.inputs.delta_pct); const n = num(line.inputs.n_month);
       if (e === null || base === null || delta === null || line.funken <= 0) return calcLines(line);
-      const E = 0.5 + 0.5 * Math.min(1, (n ?? 0) / 3); const M = Math.min(2, delta / 2.5);
+      const E = 0.5 + 0.5 * Math.min(1, (n ?? 0) / 3); const M = m.prM(delta / 100); const P = num(line.inputs.p) ?? 1;
       return [<>e1RM = {String(line.inputs.best_set ?? '')} = <K>{de(e, 1)}</K></>, <>Δ = {de(e, 1)} : {de(base, 1)} − 1 = <K>{de(delta, 1)} %</K></>,
-        <>M = {de(delta, 1)} : 2,5 = {de(M, 2)}</>, <>E = 0,5 + 0,5 · ({n ?? 0} : 3) = {de(E, 2)}</>, <>Funken = 20 · {de(E, 2)} · {de(M, 2)} = <K>{de(line.funken, 1)}</K></>];
+        <>M bei {de(delta, 1)} % = {de(M, 2)}</>, <>E = 0,5 + 0,5 · ({n ?? 0} : 3) = {de(E, 2)}</>, <>P = {de(P, 2)}</>,
+        <>Funken = 20 · {de(E, 2)} · {de(M, 2)} · {de(P, 2)} = <K>{de(line.funken, 1)}</K></>];
     },
-    example: [<>e1RM = 60 · (1 + 5 : 30) = 60 · 1,1667 = 70,0</>, <>Δ = 70,0 : 68,0 − 1 = 2,9 %</>, <>M = 2,9 : 2,5 = 1,18</>, <>E = 0,5 (1. Mal im Monat)</>, <>Funken = 20 · 0,5 · 1,18 = <K>11,8</K></>],
+    example: [<>e1RM = 60 · (1 + 5 : 30) = 60 · 1,1667 = 70,0</>, <>Δ = 70,0 : 68,0 − 1 = 2,9 %</>, <>M = 2,9 : 2,5 = 1,18</>, <>E = 0,5 (1. Mal im Monat) · P = 1 (Halten)</>, <>Funken = 20 · 0,5 · 1,18 · 1 = <K>11,8</K></>],
     Try: TryRecord,
-    why: 'Die ersten 3 Einheiten einer Übung (Einbrennen) und Wiedereinstiege nach mehr als 28 Tagen setzen nur die Basis, weil Rekorde dort von selbst kommen. Die Grenze bei +5 % bremst Anfängersprünge.',
+    why: 'Die ersten 3 Einheiten einer Übung (Einbrennen) und Wiedereinstiege nach mehr als 28 Tagen setzen nur die Basis, weil Rekorde dort von selbst kommen. Die Steigerung zählt linear: Zwei kleine Rekorde bringen genau so viel wie ein großer, Aufteilen lohnt nicht. Ein Sprung über +8 % ist selten reiner Fortschritt und fällt zurück, nie unter die Hälfte, denn ein Kurzhantelschritt (12 → 14 kg = +17 %) ist echter Fortschritt. Im Defizit sind Rekorde schwer, im Überschuss kommen sie leichter, je mehr man isst: Darum gleicht P das aus.',
   },
   {
     id: 'schwierigkeit', title: 'Schwierigkeit D', group: 'Ernährung',

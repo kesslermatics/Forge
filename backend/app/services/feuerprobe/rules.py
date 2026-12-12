@@ -10,12 +10,12 @@ import math
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from app.services.analytics_tools import LANDMARKS
+from app.services import muscles
 
 # ── rule catalogue ───────────────────────────────────────────────────────────────
 
 RULES: dict[str, int] = {
-    "R-SATZ": 1, "R-PR": 1, "R-TRACK": 1, "R-KCAL": 2, "R-PROT": 1, "R-WIEG": 1,
+    "R-SATZ": 2, "R-PR": 2, "R-TRACK": 1, "R-KCAL": 2, "R-PROT": 1, "R-WIEG": 1,
     "R-TREND": 2, "R-MEIL": 2, "R-AUFTRAG": 1, "R-BAHN": 1, "R-PLAUS": 2,
     "G-ZWISCHEN": 1, "G-MONAT": 1,
 }
@@ -25,50 +25,30 @@ def rule_label(rule: str) -> str:
     return f"{rule} v{RULES[rule]}"
 
 
-# ── R-SATZ: sets against the weekly zones of the recap ───────────────────────────
+# ── R-SATZ: sets on the weekly volume curve of each muscle group ─────────────────
 
-SET_RATE_TO_MAV_HIGH = 5.0
-SET_RATE_TO_MRV = 2.0
-BONUS_MEV = 10.0
-BONUS_MAV = 20.0
-SECONDARY_WEIGHT = 0.5
+SET_MAX = 60.0                # what a muscle group can bring in one week, approached but never reached
+SECONDARY_WEIGHT = muscles.SECONDARY_WEIGHT
 
 
-@dataclass(frozen=True)
-class SetResult:
-    funken: float
-    counter_before: float
-    counter_after: float
-    bonus_mev: bool
-    bonus_mav: bool
+def set_curve(sets: float) -> float:
+    """Funken a muscle group has earned at ``sets`` weekly sets: 60 · (1 − e^(−sets / 8))."""
+    return SET_MAX * muscles.volume_share(sets)
 
 
-def set_funken(counter_before: float, weight: float, muscle: str) -> SetResult:
-    """Funken for one set on one muscle; ``weight`` is 1 for the primary and 0.5 for a secondary muscle.
-
-    The rate depends on where the weekly counter lands after the set: 5 up to the end of the
-    optimal range, 2 up to the maximum, 0 beyond. Crossing the minimum (only if it is above 0)
-    adds 10, crossing the lower edge of the optimal range adds 20, each once per week.
-    """
-    mev, mav_low, mav_high, mrv = LANDMARKS[muscle]
-    after = counter_before + weight
-    if after <= mav_high:
-        funken = SET_RATE_TO_MAV_HIGH * weight
-    elif after <= mrv:
-        funken = SET_RATE_TO_MRV * weight
-    else:
-        funken = 0.0
-    hit_mev = mev > 0 and counter_before < mev <= after
-    hit_mav = counter_before < mav_low <= after
-    funken += (BONUS_MEV if hit_mev else 0.0) + (BONUS_MAV if hit_mav else 0.0)
-    return SetResult(funken, counter_before, after, hit_mev, hit_mav)
+def set_funken(counter_before: float, weight: float) -> float:
+    """Funken of one set worth ``weight`` (1 primary group, ½ other group) at the group's weekly counter."""
+    return set_curve(counter_before + weight) - set_curve(counter_before)
 
 
 # ── R-PR: personal records ───────────────────────────────────────────────────────
 
 PR_BASE = 20.0
-PR_STEP = 0.025          # +2.5 % e1RM = M 1
+PR_STEP = 0.025          # +2.5 % e1RM = M 1, linear up to the cap: splitting a record never pays
 PR_M_CAP = 2.0
+PR_PEAK = 0.08           # up to +8 % the full curve counts
+PR_FALL = 0.08           # beyond it the curve falls off like a bell ...
+PR_FLOOR = 0.5           # ... but never below half: one dumbbell step (12 → 14 kg = +17 %) is real progress
 BURN_IN_SESSIONS = 3     # the first three training days of an exercise only set the base
 REENTRY_DAYS = 28
 PR_MAX_REPS = 12
@@ -81,6 +61,19 @@ def e1rm(weight: float | None, reps: int | None) -> float | None:
     return float(weight) if reps == 1 else weight * (1 + reps / 30)
 
 
+def pr_m(delta: float) -> float:
+    """M = min(2, Δ / 2.5 %) · (½ + ½ · e^(−((Δ − 8 %)⁺ / 8 %)²)).
+
+    Linear up to the cap at +5 %, so two small records pay exactly what one big one does; beyond +8 %
+    (three reps more at once, a jump that rarely is pure progress) it falls back to at most half.
+    """
+    if delta <= 0:
+        return 0.0
+    rise = min(PR_M_CAP, delta / PR_STEP)
+    over = max(0.0, delta - PR_PEAK) / PR_FALL
+    return rise * (PR_FLOOR + (1 - PR_FLOOR) * math.exp(-over * over))
+
+
 @dataclass(frozen=True)
 class PrResult:
     funken: float
@@ -88,14 +81,16 @@ class PrResult:
     delta: float | None
     e: float | None
     m: float | None
+    p: float | None = None
 
 
 def pr_funken(best_today: float, base: float | None, *, lifetime_index: int, gap_days: int | None,
-              n_month: int, before_start: bool = False) -> PrResult:
-    """PR-Funken = 20 · E · M.
+              n_month: int, before_start: bool = False, p: float = 1.0) -> PrResult:
+    """PR-Funken = 20 · E · M · P.
 
     ``lifetime_index`` counts the earlier training days of this exercise (0 = first ever),
-    ``gap_days`` the days since the last one, ``n_month`` the earlier training days in this month.
+    ``gap_days`` the days since the last one, ``n_month`` the earlier training days in this month,
+    ``p`` the phase factor of the day (``pr_phase_factor``).
     """
     delta = best_today / base - 1 if base else None
     if base is None or lifetime_index < BURN_IN_SESSIONS:
@@ -107,8 +102,8 @@ def pr_funken(best_today: float, base: float | None, *, lifetime_index: int, gap
     if best_today <= base:
         return PrResult(0.0, "kein_rekord", delta, None, None)
     e = 0.5 + 0.5 * min(1.0, n_month / 3)
-    m = min(PR_M_CAP, delta / PR_STEP)
-    return PrResult(PR_BASE * e * m, "rekord", delta, e, m)
+    m = pr_m(delta)
+    return PrResult(PR_BASE * e * m * p, "rekord", delta, e, m, p)
 
 
 # ── D: difficulty from the gap between expenditure and goal ──────────────────────
@@ -133,6 +128,37 @@ def difficulty(tdee: float | None, target_kcal: float | None, body_kg: float | N
             return 1.0
         gap = min(-gap, body_kg * MAX_SURPLUS_PER_KG)
     return 1 + D_A[phase] * math.log(1 + (gap / tdee) / D_SCALE)
+
+
+PR_A = 0.6                    # the PR factor's slope, in deficit and surplus alike
+KCAL_PER_KG = 7700.0
+
+
+def implied_tdee(target_kcal: float | None, body_kg: float | None, target_kg: float | None, days_left: int | None) -> float | None:
+    """The expenditure the weight goal implies: the goal's pace (kg per day × 7700) is the gap to the calorie goal.
+
+    Only a stand-in for the PR factor while no estimate from tracking exists yet.
+    """
+    if target_kcal is None or body_kg is None or target_kg is None or not days_left or days_left <= 0:
+        return None
+    return target_kcal - (target_kg - body_kg) / days_left * KCAL_PER_KG
+
+
+def pr_phase_factor(tdee: float | None, target_kcal: float | None, body_kg: float | None, phase: str) -> float:
+    """P: how hard a record is to come by in the day's phase.
+
+    In a deficit records are hard: P = D (the same curve and cap as for calories). In a surplus they
+    come easier the more one eats: P = 1 : (1 + 0.6 · ln(1 + r / 12.5 %)), without the healthy-pace cap,
+    so a dirty bulk keeps falling. Holding, a goal against the phase or no estimate: P = 1.
+    """
+    if phase == "defizit":
+        return difficulty(tdee, target_kcal, body_kg, phase)
+    if phase != "ueberschuss" or tdee is None or target_kcal is None or tdee <= 0:
+        return 1.0
+    gap = target_kcal - tdee
+    if gap <= 0:
+        return 1.0
+    return 1 / (1 + PR_A * math.log(1 + (gap / tdee) / D_SCALE))
 
 
 # ── R-KCAL ───────────────────────────────────────────────────────────────────────
@@ -280,7 +306,8 @@ HALF_LIFE_DAYS = 7.0
 TEMP_SCALE = 0.8
 TEMP_START = 20.0
 TEMP_MAX = 1538.0
-LEAD_SHARE = 0.52             # a lead day needs a real lead: the training rhythm alone moves the front by ±2 %
+FRONT_WINDOW_DAYS = 7         # the front compares the Funken of the last 7 days: every weekday once, so the rhythm cancels out
+LEAD_SHARE = 0.52             # a lead day needs a real lead: about 8 % more Funken in the week
 RANKS = ((0, "Lehrling"), (5000, "Geselle"), (15000, "Meister"), (40000, "Altmeister"))
 GLOW = ((550, "Dunkelrot"), (750, "Kirschrot"), (850, "Hellrot"), (950, "Orange"), (1050, "Gelb"),
         (1200, "Hellgelb"), (1300, "Weißglut"), (1538, "Schmelzpunkt"))

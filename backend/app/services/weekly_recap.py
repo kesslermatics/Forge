@@ -37,18 +37,15 @@ from app.models import (
 )
 from app.services import day_notes, energy_balance, nutrition_native, profile_goals
 from app.services.ai_service import _canonical_forge_muscle, _clean_json, _openai_client
-from app.services.analytics_tools import LANDMARKS, _corridor
+from app.services import muscles
+from app.services.analytics_tools import _corridor
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.nutrition_native import berlin_today
 
 log = logging.getLogger(__name__)
 
 BERLIN = ZoneInfo("Europe/Berlin")
-MUSCLE_LABELS = {
-    "Chest": "Brust", "Back": "Rücken", "Lats": "Latissimus", "Traps": "Trapez", "Shoulders": "Schultern",
-    "Biceps": "Bizeps", "Triceps": "Trizeps", "Quadriceps": "Quadrizeps", "Hamstrings": "Beinbeuger",
-    "Glutes": "Gesäß", "Calves": "Waden", "Abs": "Bauch",
-}
+MUSCLE_LABELS = dict(muscles.GROUPS)
 MONTHS = ("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.")
 # A day within ±10 % of the calorie goal counts as on target (same rule as the app).
 ON_TARGET = 0.10
@@ -182,26 +179,14 @@ def _records(db: Session, user: User, start: date, workouts: list[dict]) -> list
 
 
 def _muscles(workouts: list[dict], weeks: float = 1.0) -> list[dict]:
-    """Effective sets per week and muscle group (primary 1, secondary 0.5) for every group with landmarks."""
+    """Sets per week and muscle group with the parts trained and the point on the volume curve (app/services/muscles.py)."""
     if not workouts:
         return []
-    sets: dict[str, float] = defaultdict(float)
+    tally = muscles.Tally()
     for workout in workouts:
         for exercise in workout.get("exercises", []):
-            count = len(_working_sets(exercise))
-            if not count:
-                continue
-            primary = _canonical_forge_muscle(exercise.get("muscle_group"), fallback="Other")
-            sets[primary] += count
-            for secondary in exercise.get("secondary_muscle_groups") or []:
-                name = _canonical_forge_muscle(secondary, fallback="")
-                if name and name != primary:
-                    sets[name] += 0.5 * count
-    return [
-        {"muscle": MUSCLE_LABELS.get(muscle, muscle), "sets": round(sets.get(muscle, 0.0) / weeks * 2) / 2,
-         "mev": mev, "mav_low": mav_low, "mav_high": mav_high}
-        for muscle, (mev, mav_low, mav_high, _mrv) in LANDMARKS.items()
-    ]
+            tally.add(exercise.get("muscle_group"), exercise.get("secondary_muscle_groups") or [], len(_working_sets(exercise)))
+    return muscles.group_rows(tally, weeks)
 
 
 # ── food ─────────────────────────────────────────────────────────────────────────
@@ -538,7 +523,9 @@ Rules:
 - You judge whether an allowed proposal is the right step now. Withhold it (withhold) when acting would be premature, e.g. the
   calorie goal changed less than about two weeks ago (goal_history) so its effect cannot show yet, day notes explain the
   deviation (illness, holiday, travel), or the trend only just turned. Otherwise keep it. Never withhold without a concrete reason.
-- Training is insight only: never propose plan changes. A muscle under its minimum for several weeks may be a focus point.
+- Training is insight only: never propose plan changes. Each muscle group sits on a volume curve with diminishing returns
+  (zones: wenig < 4 sets, wirksam < 10, stark < 16, gesättigt). A group in "wenig" for several weeks may be a focus point;
+  sets in a "gesättigt" group add little. "parts" shows which parts of a group were trained (e.g. only the front of the shoulders).
 
 Return one JSON object:
 {
@@ -684,7 +671,7 @@ async def generate(db: Session, user: User, week_start: date, force: bool = Fals
         "numbers": {
             "training": {**training, "trained_days": sum(1 for day in training["days"] if day["session"])},
             "records": records,
-            "muscles_below_minimum": [m for m in muscles if m["sets"] < m["mev"]],
+            "muscles_low_on_curve": [m for m in muscles if m["zone"] == "wenig"],
             "nutrition": {**nutrition, **{k: v for k, v in extra.items() if k != "day_kcal"}, "kcal_per_day": extra["day_kcal"]},
             "food": food,
             "weight": {**{k: v for k, v in public_weight.items() if k != "points"}, "current_trend_kg": weight["_current_kg"]},

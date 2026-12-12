@@ -48,15 +48,14 @@ def _clean_json(raw: str) -> str:
 
 
 from app.config import settings
+from app.services import muscles
+from app.services.muscles import MUSCLE_RULES
 
 logger = logging.getLogger(__name__)
 
-# Canonical Forge exercise tokens. These values are persisted and must stay in
-# sync with the exercise editor; labels are translated in the UI, never here.
-FORGE_MUSCLE_GROUPS = (
-    "Chest", "Back", "Lats", "Traps", "Shoulders", "Biceps", "Triceps",
-    "Quadriceps", "Hamstrings", "Glutes", "Calves", "Abs", "Forearms", "Full Body", "Other",
-)
+# Canonical Forge muscle tokens (groups and their parts, see app/services/muscles.py). These values are
+# persisted and must stay in sync with the exercise editor; labels are translated in the UI, never here.
+FORGE_MUSCLE_GROUPS = muscles.TOKENS
 FORGE_ICON_NAMES = (
     "Dumbbell", "Cable", "Weight", "Activity", "Accessibility", "Armchair", "ArrowDownUp",
     "Bike", "Bone", "CircleDot", "CircleGauge", "CircleDashed", "Flame", "Footprints",
@@ -64,17 +63,6 @@ FORGE_ICON_NAMES = (
     "Waves", "Wrench", "Zap", "CirclePlay", "Gauge", "Medal", "Mountain", "Repeat2",
     "Shield", "Sparkles", "StretchHorizontal", "Swords", "TrendingUp", "Triangle",
 )
-FORGE_MUSCLE_ALIASES = {
-    "brust": "Chest", "chest": "Chest", "rücken": "Back", "ruecken": "Back", "back": "Back",
-    "lat": "Lats", "lats": "Lats", "latissimus": "Lats", "trapez": "Traps", "traps": "Traps",
-    "schultern": "Shoulders", "shoulders": "Shoulders", "delt": "Shoulders", "delts": "Shoulders",
-    "bizeps": "Biceps", "biceps": "Biceps", "trizeps": "Triceps", "triceps": "Triceps",
-    "quadrizeps": "Quadriceps", "quadriceps": "Quadriceps", "quads": "Quadriceps",
-    "beinbeuger": "Hamstrings", "hamstrings": "Hamstrings", "hintere oberschenkel": "Hamstrings",
-    "gesäß": "Glutes", "gesaess": "Glutes", "glutes": "Glutes", "waden": "Calves", "calves": "Calves",
-    "bauch": "Abs", "abs": "Abs", "unterarme": "Forearms", "forearms": "Forearms",
-    "ganzer körper": "Full Body", "full body": "Full Body", "other": "Other", "sonstiges": "Other",
-}
 
 
 
@@ -356,10 +344,7 @@ def _build_deterministic_set_targets(
 
 
 def _canonical_forge_muscle(value: object, fallback: str = "Other") -> str:
-    normalized = str(value or "").strip().casefold()
-    if normalized in FORGE_MUSCLE_ALIASES:
-        return FORGE_MUSCLE_ALIASES[normalized]
-    return next((muscle for muscle in FORGE_MUSCLE_GROUPS if muscle.casefold() == normalized), fallback)
+    return muscles.canonical(value, fallback)
 
 
 def _canonical_forge_icon(value: object, allowed_icons: tuple[str, ...] = FORGE_ICON_NAMES) -> str:
@@ -397,7 +382,8 @@ async def generate_forge_exercise_draft(
 Return JSON only with: name, icon, equipment, primary_muscle_group, secondary_muscle_groups, machine_profiles.
 Equipment MUST be exactly one of: none, barbell, dumbbell, kettlebell, cable, machine, other.
 primary_muscle_group MUST be exactly one of: {muscle_tokens}.
-secondary_muscle_groups MUST be an array of at most 4 distinct values from the same list, excluding primary_muscle_group.
+secondary_muscle_groups MUST be an array of at most 3 distinct values from the same list, excluding primary_muscle_group.
+{MUSCLE_RULES}
 icon MUST be exactly one of these Lucide icon names: {icon_tokens}. Pick the best visual match for the movement.
 machine_profiles is an array of {{name, model, notes}}; use it only for machine equipment and only where the user specifies or reasonably needs a machine brand/profile.
 duplicate_of: the id of an entry in existing_exercises that is the SAME movement with the SAME equipment as the request
@@ -438,7 +424,7 @@ Do not claim the draft has been saved and do not include instructions outside th
                 secondary.append(muscle)
         draft["name"] = draft["name"].strip()[:255]
         draft["primary_muscle_group"] = primary
-        draft["secondary_muscle_groups"] = secondary[:4]
+        draft["secondary_muscle_groups"] = secondary[:3]
         profiles = draft.get("machine_profiles", [])
         draft["machine_profiles"] = [
             {

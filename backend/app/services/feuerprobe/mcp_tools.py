@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import FeuerprobeBooking, User
-from app.services.analytics_tools import LANDMARKS
+from app.services import muscles as muscle_catalogue
 from app.services.feuerprobe import courts, data, engine, months, orders, rules, service
 from app.services.feuerprobe.format import de
 
@@ -57,15 +57,18 @@ def _topics() -> dict[str, dict[str, Any]]:
         },
         "glutfront": {
             "titel": "Glutfront",
-            "kurz": "Die Naht zwischen beiden Feuern: dein Anteil an der gemeinsamen Hitze.",
-            "formel": "Anteil = Hitze_du : (Hitze_du + Hitze_Gegner); gezählt werden nur Funken ab dem Duellstart",
-            "warum": "Funken vor dem Duell geben keinen Vorsprung. Bei gleichem Tempo beider pendelt die Front um 50 %.",
+            "kurz": f"Die Naht zwischen beiden Feuern: dein Anteil an den Funken der letzten {rules.FRONT_WINDOW_DAYS} Tage.",
+            "formel": (f"Anteil = Funken_du : (Funken_du + Funken_Gegner), jeweils die Summe der letzten {rules.FRONT_WINDOW_DAYS} Tage "
+                       "ohne Halbieren; gezählt werden nur Funken ab dem Duellstart"),
+            "warum": ("Sieben Tage enthalten jeden Wochentag genau einmal: Wer gleich viel leistet, steht bei 50 %, egal an welchen Tagen "
+                      "und wie oft trainiert wird. Funken vor dem Duell geben keinen Vorsprung. Die Temperatur halbiert weiter, die Front nicht."),
         },
         "fuehrungstage": {
             "titel": "Führungstage",
             "kurz": f"An wie vielen Abstichen du klar vorne lagst: Anteil mindestens {_pct(rules.LEAD_SHARE)}.",
             "formel": f"Beim Abstich: Anteil ≥ {_pct(rules.LEAD_SHARE)} → Führungstag; zwischen {_pct(1 - rules.LEAD_SHARE)} und {_pct(rules.LEAD_SHARE)} bekommt keiner einen",
-            "warum": "Der Trainingsrhythmus allein schiebt die Front um etwa ±2 %. Ohne Schwelle würden Ruhetage bestraft. Führungstage gehören dem Paar und bleiben für immer, entscheiden aber nicht über den Einsatz.",
+            "warum": ("52 % heißt: rund 8 % mehr Funken in der Woche als der Gegner. Ein knapper Unterschied ist kein Vorsprung. "
+                      "Führungstage gehören dem Paar und bleiben für immer, entscheiden aber nicht über den Einsatz."),
         },
         "rang": {
             "titel": "Rang",
@@ -86,20 +89,30 @@ def _topics() -> dict[str, dict[str, Any]]:
         },
         "saetze": {
             "titel": "Sätze (R-SATZ)",
-            "kurz": "Jeder Arbeitssatz zählt gegen den Wochenzähler seines Muskels (Montag bis Sonntag), nicht gegen den Plan.",
-            "formel": (f"pro Satz {de(rules.SET_RATE_TO_MAV_HIGH)} Funken bis zum Ende des Optimalbereichs, {de(rules.SET_RATE_TO_MRV)} bis zum Maximum, danach 0; "
-                       f"+{de(rules.BONUS_MEV)} beim Erreichen des Minimums, +{de(rules.BONUS_MAV)} beim Erreichen des Optimalbereichs (je einmal pro Woche); "
-                       f"Nebenmuskeln zählen {de(rules.SECONDARY_WEIGHT, 1)} Satz"),
-            "werte": {"wochenzonen_saetze": {muscle: {"minimum": z[0], "optimal_von": z[1], "optimal_bis": z[2], "maximum": z[3]}
-                                             for muscle, z in LANDMARKS.items()}},
-            "warum": "Volumen im sinnvollen Bereich wird belohnt, Junk-Volumen über dem Maximum nicht.",
+            "kurz": "Jeder Arbeitssatz zählt für seine Muskelgruppe in der Woche (Montag bis Sonntag), nicht gegen den Plan.",
+            "formel": (f"pro Muskelgruppe und Woche: Funken = {de(rules.SET_MAX)} · (1 − e^(−Sätze : {de(muscle_catalogue.VOLUME_SCALE)})); "
+                       f"die Gruppe des Hauptmuskels zählt 1 Satz, jede andere genannte Gruppe {de(rules.SECONDARY_WEIGHT, 1)}, höchstens 1 pro Satz"),
+            "werte": {"gruppen": list(muscle_catalogue.GROUPS.values()),
+                      "kurve": {str(n): round(rules.set_curve(n), 1) for n in (4, 8, 10, 12, 16, 20)}},
+            "regeln": [
+                "Die ersten Sätze einer Gruppe bringen am meisten, ab etwa 16 Sätzen pro Woche kaum noch etwas.",
+                "Ausgewogen gewinnt: 10 + 10 Sätze auf zwei Gruppen bringen deutlich mehr als 20 auf eine.",
+                "Partien (z. B. Trizeps langer Kopf, hintere Schulter) zeigen, was trainiert wurde; gezählt wird pro Gruppe.",
+            ],
+            "warum": "Studien zeigen mehr Wachstum mit mehr Sätzen, aber mit abnehmendem Zusatznutzen. Häufigkeit ist bei gleicher Satzzahl fast egal.",
         },
         "rekorde": {
             "titel": "Rekorde (R-PR)",
             "kurz": "Ein neuer Bestwert im geschätzten Maximalgewicht (e1RM) einer Übung.",
-            "formel": (f"e1RM = Gewicht · (1 + Wdh : 30), nur 1 bis {rules.PR_MAX_REPS} Wdh; Funken = {de(rules.PR_BASE)} · E · M; "
-                       f"M = min({de(rules.PR_M_CAP)}, Steigerung : {_pct(rules.PR_STEP, 1)}); E = 0,5 + 0,5 · min(1, frühere Trainingstage der Übung im Monat : 3)"),
+            "formel": (f"e1RM = Gewicht · (1 + Wdh : 30), nur 1 bis {rules.PR_MAX_REPS} Wdh; Funken = {de(rules.PR_BASE)} · E · M · P; "
+                       f"M = min({de(rules.PR_M_CAP)}, Δ : {_pct(rules.PR_STEP, 1)}) · (½ + ½ · e^(−((Δ − {_pct(rules.PR_PEAK)})⁺ : {_pct(rules.PR_FALL)})²)); "
+                       "E = 0,5 + 0,5 · min(1, frühere Trainingstage der Übung im Monat : 3); "
+                       f"P = D im Defizit, 1 : (1 + {de(rules.PR_A, 1)} · ln(1 + r : {_pct(rules.D_SCALE, 1)})) im Überschuss (ohne Deckel), 1 beim Halten"),
             "regeln": [
+                f"M wächst linear bis +5 % (Aufteilen in kleine Rekorde bringt nichts extra). Über +{_pct(rules.PR_PEAK)} fällt M wie eine Glocke, aber nie unter die Hälfte.",
+                "P: Im Defizit sind Rekorde schwer und zählen mehr, im Überschuss kommen sie leichter, je mehr gegessen wird.",
+                "Ohne Verbrauchsschätzung (die ersten 2 bis 3 Wochen) kommt die Lücke für P aus dem Tempo des Gewichtsziels: kg pro Tag · 7.700 kcal.",
+                "Ein e1RM-Sprung über 30 % wird ausgesetzt (R-PLAUS).",
                 f"Einbrennen: Die ersten {rules.BURN_IN_SESSIONS} Trainingstage einer Übung setzen nur den Bestwert.",
                 f"Wiedereinstieg nach mehr als {rules.REENTRY_DAYS} Tagen Pause setzt nur den Bestwert neu.",
             ],
@@ -294,8 +307,9 @@ def stand(db: Session, user: User) -> dict[str, Any]:
     share = duel_state["share"]
     me = result["ich"] or {}
     other = _person(rival) or {}
-    heat_me, heat_rival = me.get("hitze", 0.0), other.get("hitze", 0.0)
-    # How much fresh heat (= Funken today) is missing to a lead day, or how much cushion is left.
+    week = duel_state.get("front_funken") or {}
+    week_me, week_rival = week.get("me", 0.0), week.get("rival", 0.0)
+    # How many Funken today are missing to a lead day, or how much cushion is left.
     need = rules.LEAD_SHARE / (1 - rules.LEAD_SHARE)
     result["duell"] = {
         "gegner": other, "seit": duel_state["started_on"], "laeuft": duel_state["running"],
@@ -304,9 +318,11 @@ def stand(db: Session, user: User) -> dict[str, Any]:
                       "verlauf": duel_state.get("history", [])[-14:]},
         "fuehrungstage": {"ich": duel_state["lead_days"]["me"], rival["name"]: duel_state["lead_days"]["rival"]},
         "bis_zur_fuehrung": {
-            "mir_fehlen_funken_heute": round(max(0.0, need * heat_rival - heat_me), 1),
-            "dem_gegner_fehlen_funken_heute": round(max(0.0, need * heat_me - heat_rival), 1),
-            "hinweis": f"Führungstag ab {_pct(rules.LEAD_SHARE)} beim Abstich. Funken von heute zählen voll, ältere halbieren sich alle 7 Tage.",
+            "funken_7_tage": {"ich": week_me, rival["name"]: week_rival},
+            "mir_fehlen_funken_heute": round(max(0.0, need * week_rival - week_me), 1),
+            "dem_gegner_fehlen_funken_heute": round(max(0.0, need * week_me - week_rival), 1),
+            "hinweis": (f"Führungstag ab {_pct(rules.LEAD_SHARE)} beim Abstich. Die Front vergleicht die Funken der letzten "
+                        f"{rules.FRONT_WINDOW_DAYS} Tage; beim Abstich fällt der älteste Tag heraus."),
         },
         "monat": duel_state.get("month"),
         "letzte_bilanz": (duel_state.get("months") or [None])[0],
@@ -318,7 +334,7 @@ def stand(db: Session, user: User) -> dict[str, Any]:
         "offene_karten": duel_state["open_cards"],
     }
     result["warum"][rival["name"]] = _breakdown(db, service.rival_id(duel, user.id), duel.started_on, today)
-    result["warum"]["hinweis"] = "hitze = Funken mit Halbwertszeit 7 Tage seit Duellstart (daraus Temperatur und Front); funken_7_tage = Summe der letzten 7 Tage."
+    result["warum"]["hinweis"] = "hitze = Funken mit Halbwertszeit 7 Tage seit Duellstart (daraus die Temperatur); funken_7_tage = Summe der letzten 7 Tage (daraus die Front)."
     return result
 
 

@@ -23,14 +23,20 @@ export interface RecapRecord {
 }
 
 export interface RecapMuscle {
-  /** German label; every muscle group with landmarks is listed, also untrained ones (sets 0). */
+  /** German label; every counted muscle group is listed, also untrained ones (sets 0). */
   muscle: string;
-  /** Effective working sets this week. */
+  /** Effective working sets this week (primary muscle's group 1, other named groups ½). */
   sets: number;
-  /** Minimum effective volume and the productive range (MAV), in hard sets per week. */
-  mev: number;
-  mav_low: number;
-  mav_high: number;
+  /** Since the volume curve: group token, point on the curve, the next set's gain, zone and the parts trained. */
+  group?: string;
+  share?: number;
+  next_gain?: number;
+  zone?: 'wenig' | 'wirksam' | 'stark' | 'gesättigt';
+  parts?: { part: string; label: string; sets: number }[];
+  /** Before the curve: Israetel's landmarks (old recaps still carry them; the curve is computed from `sets`). */
+  mev?: number;
+  mav_low?: number;
+  mav_high?: number;
 }
 
 /** Written by the LLM: a new everyday object each week; the backend computes `count` from `unit_kg`. */

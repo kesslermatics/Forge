@@ -1,6 +1,6 @@
 # Feuerprobe: Konzept des Duellmodus
 
-Stand: 08.12.2026, Konzept v5.1 (nach der Plausibilitätsprüfung, Abschnitt 15). Dieses Dokument beschreibt die Logik. Wo die Umsetzung im Code davon abweicht oder etwas festlegt, steht das in Abschnitt 17. Es fasst alle Entscheidungen aus fünf Feedbackrunden zusammen und ist verbindlich, bis eine neue Version es ersetzt. Die Beispiele rechnen mit echten Daten bis 07.12.2026.
+Stand: 12.12.2026, Konzept v5.2 (Glutfront über 7 Tage, R-PR v2 mit Glocke und Phasenfaktor; davor v5.1 nach der Plausibilitätsprüfung, Abschnitt 15). Dieses Dokument beschreibt die Logik. Wo die Umsetzung im Code davon abweicht oder etwas festlegt, steht das in Abschnitt 17. Es fasst alle Entscheidungen aus fünf Feedbackrunden zusammen und ist verbindlich, bis eine neue Version es ersetzt. Die Beispiele rechnen mit echten Daten bis 07.12.2026.
 
 ---
 
@@ -141,18 +141,21 @@ Der Faktor 0,8 sorgt dafür, dass nur nahezu perfekte Wochen den Schmelzpunkt er
 ### 5.2 Glutfront
 
 ```
-Glutfront(A) = H_A / (H_A + H_B)        beide 0: 50 / 50
+W_A          = Funken von A an den letzten 7 Tagen (heute eingeschlossen), ohne Halbieren
+Glutfront(A) = W_A / (W_A + W_B)        beide 0: 50 / 50
 ```
 
-Es gibt keine Runden und keinen Reset. Das Abkühlen sorgt allein dafür, dass nichts uneinholbar wird. Beispiel: Beide sind gleich auf, dann ist einer eine Woche krank.
+Seit v5.2 vergleicht die Glutfront die ungewichteten Funken der letzten 7 Tage, nicht mehr die Hitze. Sieben Tage enthalten jeden Wochentag genau einmal: Wer pro Woche gleich viel leistet, steht jeden Tag bei genau 50 %, egal an welchen Tagen, wie oft und in wie großen Einheiten trainiert wird. Mit der Hitze (Halbwertszeit 7 Tage) lag immer vorne, wer zuletzt trainiert hatte. Bei gleicher Wochenleistung schwankte die Front je nach Trainingstagen um bis zu ±10 % und verteilte die Führungstage nach dem Wochenrhythmus (Beispiel: Mo/Mi/Fr gegen Mi/Fr/So, gleich viele Funken → 0 : 4 Führungstage in 4 Wochen). Die Temperatur bleibt die Hitze mit Halbwertszeit.
 
-| | sofort danach | nach 1 normalen Woche | nach 2 | nach 3 |
+Es gibt keine Runden und keinen Reset. Das Fenster sorgt dafür, dass nichts uneinholbar wird. Beispiel: Beide sind gleich auf, dann ist einer eine Woche krank.
+
+| | Mitte der Pause | Ende der Pause | 4 Tage zurück | 7 Tage zurück |
 |---|---|---|---|---|
-| Glutfront | 33 / 67 | 43 / 57 | 47 / 53 | 48 / 52 |
+| Glutfront | 30 / 70 | 0 / 100 | 36 / 64 | 50 / 50 |
 
 ### 5.3 Führungstage
 
-Bei jedem Abstich bekommt einen Führungstag, wer mindestens 52 % der Glutfront hat. Liegt es dazwischen (48 bis 52 %), bekommt keiner einen. So zählt nur ein klarer Vorsprung, und ein Ruhetag, an dem der andere trainiert, kippt den Strich nicht sofort. Über den Einsatz entscheiden die Führungstage nicht (Abschnitt 5.5). Die Führungstage gehören zum **Paar** und bleiben für immer. Kommt ein dritter Freund dazu, hat jedes Paar seine eigene Glutfront und seine eigenen Führungstage.
+Bei jedem Abstich bekommt einen Führungstag, wer mindestens 52 % der Glutfront hat, also rund 8 % mehr Funken in den letzten 7 Tagen. Liegt es dazwischen (48 bis 52 %), bekommt keiner einen. So zählt nur ein klarer Vorsprung. Der Trainingsrhythmus spielt keine Rolle (Abschnitt 5.2). Bei der Umstellung auf v5.2 wurden die Führungstage aller laufenden Duelle ab Duellstart neu berechnet. Über den Einsatz entscheiden die Führungstage nicht (Abschnitt 5.5). Die Führungstage gehören zum **Paar** und bleiben für immer. Kommt ein dritter Freund dazu, hat jedes Paar seine eigene Glutfront und seine eigenen Führungstage.
 
 ### 5.4 Rang
 
@@ -192,44 +195,50 @@ Der Rang ist die Summe aller Glut, persönlich und über alle Duelle hinweg. Er 
 
 Jede Regel hat eine ID und eine Version. Eine Änderung erzeugt eine neue Version, die ab dem nächsten Abstich gilt und im Zunftbuch angekündigt wird. Alle Funken werden auf eine Nachkommastelle gerundet.
 
-### R-SATZ v1: Sätze
+### R-SATZ v2: Sätze
 
-Gezählt werden abgeschlossene Arbeitssätze (keine Aufwärmsätze) pro Muskel und Kalenderwoche. Der Hauptmuskel zählt 1, ein Hilfsmuskel 0,5. Das ist dieselbe Zählung wie im Wochenrecap. Sie hängt nicht vom Plan ab, jeder Satz wird mit dem verglichen, was diese Woche für den Muskel schon gemacht wurde.
+Gezählt werden abgeschlossene Arbeitssätze (keine Aufwärmsätze) pro **Muskelgruppe** und Kalenderwoche, unabhängig vom Plan. Seit v2 (v5.2 des Konzepts) gibt es keine festen Richtwerte (Minimum, Optimum, Maximum) und keine Boni mehr, sondern eine Kurve mit abnehmendem Ertrag.
 
-| Wochenzähler des Muskels | Funken pro Satz |
+**Muskel-Katalog** (`app/services/muscles.py`, für ganz Forge): Übungen nennen **Partien**, gezählt wird pro **Gruppe**. Eine Gruppe ohne Partie ist ebenfalls gültig (ältere Übungen und Einheiten).
+
+| Gruppe | Partien |
 |---|---|
-| bis zum Ende des Optimalbereichs | 5 (Hilfsmuskel 2,5) |
-| zwischen Optimalbereich und Maximum | 2 (Hilfsmuskel 1) |
-| über dem Maximum | 0 |
+| Brust | oben · Mitte/unten |
+| Rücken | Latissimus · oberer Rücken · unterer Rücken · Nacken |
+| Schultern | vorne · seitlich · hinten |
+| Bizeps | langer Kopf · kurzer Kopf · Brachialis |
+| Trizeps | langer Kopf · seitlicher/mittlerer Kopf |
+| Quadrizeps | gerader Schenkelmuskel · übrige Köpfe |
+| Beinbeuger | über die Hüfte · über das Knie |
+| Gesäß & Hüfte | großer Gesäßmuskel · mittlerer Gesäßmuskel · Adduktoren |
+| Waden | Zwillingswadenmuskel · Schollenmuskel |
+| Bauch | gerade · seitlich |
 
-| Bonus, einmal pro Muskel und Woche | Funken |
-|---|---|
-| Minimum erreicht (nur wenn das Minimum über 0 liegt) | +10 |
-| Untergrenze des Optimalbereichs erreicht | +20 |
+Unterarme, Ganzkörper und Sonstiges zählen nicht.
 
-**Richtwerte** (aus dem Wochenrecap):
+**Zählung pro Satz:** Die Gruppe des Hauptmuskels bekommt 1, jede andere unter den Hilfsmuskeln genannte Gruppe ½, eine Gruppe nie mehr als 1 pro Satz. Ein Latzug (Latissimus, Hilfsmuskeln oberer Rücken und Bizeps) gibt dem Rücken 1 Satz und dem Bizeps ½, nicht 1,5 für den Rücken. Übungen haben höchstens 3 Hilfsmuskeln, und nur Muskeln, die bei jeder Wiederholung richtig mitarbeiten (Regel für den Coach: `muscles.MUSCLE_RULES`).
 
-| Muskel | Min. | Optimal | Max. | | Muskel | Min. | Optimal | Max. |
-|---|---|---|---|---|---|---|---|---|
-| Brust | 8 | 12–20 | 22 | | Quadrizeps | 8 | 12–18 | 20 |
-| Rücken | 8 | 14–22 | 25 | | Beinbeuger | 6 | 10–16 | 20 |
-| Lat | 8 | 14–22 | 25 | | Gesäß | 0 | 4–12 | 16 |
-| Schultern | 8 | 16–22 | 26 | | Waden | 8 | 12–16 | 20 |
-| Bizeps | 8 | 14–20 | 26 | | Bauch | 0 | 16–20 | 25 |
-| Trizeps | 6 | 10–14 | 18 | | Nacken | 0 | 12–20 | 26 |
+```
+Funken der Gruppe in der Woche = 60 × (1 − e^(−Sätze / 8))
+Funken eines Satzes            = Kurve(Zähler nachher) − Kurve(Zähler vorher)
+```
 
-Gebucht wird als Glut bei „Training beenden“. Wird eine Einheit später bearbeitet, entsteht eine Korrekturzeile.
+| Sätze pro Woche | 4 | 8 | 10 | 12 | 16 | 20 | 24 |
+|---|---|---|---|---|---|---|---|
+| Funken der Gruppe | 23,6 | 37,9 | 42,8 | 46,6 | 51,9 | 55,1 | 57,0 |
+| der letzte Satz brachte | 4,8 | 2,9 | 2,3 | 1,8 | 1,1 | 0,7 | 0,4 |
 
-**Beispiel Brust:**
+**Zonen** (für Recap, Coach und Anzeige): wenig unter 4 Sätzen, wirksam unter 10, stark unter 16, ab 16 gesättigt.
 
-| Tag | Sätze | Wochenzähler | Funken |
-|---|---|---|---|
-| Mo | 4 | 1–4 | 4 × 5 = 20 |
-| Mi | 4 | 5–8 | 20 + 10 (Minimum) = 30 |
-| Fr | 4 | 9–12 | 20 + 20 (Optimalbereich) = 40 |
-| **Woche** | 12 | | **90** |
+**Warum so:**
+- Studien zur Dosis-Wirkung (Schoenfeld et al. 2017, Pelland et al. 2024) zeigen mehr Muskelwachstum mit mehr Sätzen, aber mit abnehmendem Zusatznutzen und ohne harte Grenzen. Hilfsmuskeln als ½ Satz zu zählen bildet das Wachstum am besten ab, die Häufigkeit ist bei gleicher Satzzahl fast egal.
+- Ausgewogenes Training gewinnt von selbst: 10 + 10 Sätze auf zwei Gruppen bringen 85,6 Funken, 20 auf eine 55,1.
+- Mehr Volumen auf eine schon volle Gruppe bringt kaum noch etwas. Großzügig eingetragene Hilfsmuskeln verlieren damit fast ihre Wirkung: In euren echten Plänen brachten sie unter v1 einem von euch viermal so viel wie dem anderen, mit der Kurve beiden etwa gleich viel.
+- v1 mischte Israetels Richtwerte (gedacht für direkte Sätze, die indirekte Arbeit ist darin eingepreist) mit ½ für Hilfsmuskeln. Das zählte die indirekte Arbeit doppelt.
 
-### R-PR v1: Rekorde
+Gebucht wird als Glut bei „Training beenden“. Wird eine Einheit später bearbeitet, entsteht eine Korrekturzeile. Die Umstellung auf v2 wurde rückwirkend ab Duellstart gebucht (Korrekturzeilen „Regeländerung R-SATZ v2“).
+
+### R-PR v2: Rekorde
 
 ```
 e1RM       = Gewicht × (1 + Wdh / 30)        nur Sätze mit 1–12 Wdh.
@@ -237,9 +246,31 @@ Basis      = bester e1RM aller früheren Einheiten, gleiche Übung und gleiches 
 Rekord     = bester e1RM der heutigen Einheit > Basis
 Δ          = Rekord / Basis − 1
 E          = 0,5 + 0,5 × min(1, n / 3)         n = frühere Trainingstage mit der Übung im laufenden Kalendermonat
-M          = min(2, Δ / 2,5 %)                  linear, ab +5 % gedeckelt
-PR-Funken  = 20 × E × M                         höchstens 40
+M          = min(2, Δ / 2,5 %) × G              linear, ab +5 % gedeckelt
+G          = ½ + ½ × e^(−((Δ − 8 %)⁺ / 8 %)²)   Glocke: bis +8 % 1, darüber fallend, nie unter ½
+P          = Phasenfaktor des Tages (siehe unten)
+PR-Funken  = 20 × E × M × P                     ohne P höchstens 40
 ```
+
+**Phasenfaktor P (seit v2):** Im Defizit sind Rekorde schwer, im Überschuss kommen sie umso leichter, je mehr man isst.
+
+```
+Defizit:     P = D                                        derselbe Faktor wie bei R-KCAL, mit Deckel beim gesunden Tempo
+Überschuss:  P = 1 / (1 + 0,6 × ln(1 + r / 12,5 %))       r = (Ziel − Verbrauch) / Verbrauch, ohne Deckel
+Halten, Ziel gegen die Phase:  P = 1
+Ohne Verbrauchsschätzung:      Verbrauch = Kalorienziel − (Zielgewicht − Gewicht) / Tage bis zum Zieldatum × 7.700
+                               (das Tempo des Gewichtsziels als Lücke; ohne Zieldatum P = 1)
+```
+
+| Phase (80 kg, Verbrauch 2.800 bzw. 3.000 kcal) | P |
+|---|---|
+| Defizit −300 / −500 kcal | 1,37 / 1,53 |
+| Halten | 1 |
+| Überschuss +200 / +500 / +800 kcal | 0,80 / 0,66 / 0,59 |
+
+Im Überschuss fehlt der Deckel bewusst: Ein Dirty Bulk macht Rekorde noch leichter und soll weiter fallen. Grundlage ist das eingestellte Kalorienziel. Wer ein kleines Ziel einträgt und mehr isst, verliert dafür die Kalorien-Funken.
+
+**Glocke G (seit v2):** Bis +8 % (etwa 3 Wiederholungen mehr auf einmal) zählt die volle Kurve. Darüber ist ein Sprung selten reiner Fortschritt, deshalb fällt M zurück, aber nie unter die Hälfte: Ein Kurzhantelschritt von 12 auf 14 kg ist +17 % und echter Fortschritt (26 statt 40 Funken). Über +30 % setzt R-PLAUS aus. Unterhalb von +5 % bleibt M bewusst linear, eine abflachende Kurve würde viele kleine Rekorde (häufiges Training) gegenüber einem großen bevorzugen.
 
 **Kein Rekord, sondern nur neue Basis (0 Funken), wenn:**
 - **Einbrennen:** die Einheit ist eine der ersten 3, die es mit dieser Übung je gab (Einheiten vor dem Duellstart zählen mit),
@@ -255,7 +286,7 @@ PR-Funken  = 20 × E × M                         höchstens 40
 |---|---|---|
 | Robert, Schrägbank LH, 01.12.: 60 × 5 = 70,0 gegen 68,0 (+2,9 %), 1. Mal im Dezember | 20 × 0,5 × 1,18 | 12 |
 | Derselbe Rekord beim 4. Mal im Dezember | 20 × 1 × 1,18 | 24 |
-| Robert, Overhead Extension, 04.12.: 28,3 gegen 26,2 (+8,1 %), 2. Mal im Dezember | 20 × 0,67 × 2 (gedeckelt) | 26,7 |
+| Robert, Overhead Extension, 04.12.: 28,3 gegen 26,2 (+8,1 %), 2. Mal im Dezember | 20 × 0,67 × 2 (gedeckelt, G ≈ 1) | 26,7 |
 | Matti, Trizepsdrücken überkopf, 07.12.: 4. Einheit überhaupt, +2,7 %, 3. Mal im Dezember | 20 × 0,83 × 1,08 | 18,0 |
 | Matti, Isolaterales Rudern, 05.12.: 117,0 gegen 111,0 (+5,4 %), erst die 2. Einheit | Einbrennen | 0 |
 | Matti, Latzug, 01.12., letzte Ausführung vor 96 Tagen | Wiedereinstieg | 0 |
@@ -484,7 +515,7 @@ Bewertet werden 2 Wochen von Montag bis Sonntag. Das erste Zwischengericht ist a
 |---|---|---|---|---|
 | **Esse** | 1 | Durchzug | Geplante Sätze wirklich gemacht, keine Einheit abgebrochen | – |
 | | 2 | Vorglühen | Aufwärmsätze vor den schweren Übungen | – |
-| | 3 | Ebenmaß | Kein Muskel unter dem Minimum | – |
+| | 3 | Ebenmaß | Keine Muskelgruppe im Bereich „wenig“ (unter 4 Sätzen pro Woche) | – |
 | | 4 | Fundament | Beine und Rumpf nicht vernachlässigt | – |
 | | 5 | Zielgenau | Wiederholungen im geplanten Zielbereich, also das Gewicht passend gewählt | – |
 | **Takt** | 6 | Takt | Trainings gleichmäßig verteilt, keine Lücke über 3 Tage | – |
@@ -776,17 +807,17 @@ Die Beispiele zeigen Roberts Zahlen. In der App stehen dort immer die aktuellen 
 
 #### Glutfront
 
-- **In einem Satz:** Welchen Anteil an der gemeinsamen Hitze du gerade hast.
-- **Formel:** Dein Anteil = H_du : (H_du + H_er)
+- **In einem Satz:** Welchen Anteil an den Funken der letzten 7 Tage du hast. Hier wird nicht halbiert.
+- **Formel:** Dein Anteil = W_du : (W_du + W_er), W = Funken der letzten 7 Tage
 - **Beispiel:** 900 : (900 + 600) = 0,6 = 60 %.
 - **Animation:** Zwei Feuer schieben gegeneinander, die weiße Naht wandert auf 60 %.
-- **Probier's aus:** „Eine Woche Pause“ antippen. Die Naht springt auf 33 % und läuft in 3 Wochen wieder auf 48 % zurück.
-- **Warum so?:** Nichts wird je uneinholbar. Ein Vorsprung schmilzt genauso wie ein Rückstand.
+- **Probier's aus:** „Eine Woche Pause“ antippen. Die Naht fällt bis zum Ende der Pause auf 0 % und steht eine Woche später wieder genau bei 50 %.
+- **Warum so?:** Sieben Tage enthalten jeden Wochentag genau einmal: Bei gleicher Leistung steht die Front bei 50 %, egal an welchen Tagen und wie oft trainiert wird. Nichts wird uneinholbar.
 
 #### Führungstage
 
 - **In einem Satz:** An wie vielen Morgen du vorne lagst.
-- **Regel:** Ist dein Anteil um 04:00 mindestens 52 %, gibt es einen Strich. Bei einem Patt dazwischen bekommt keiner einen.
+- **Regel:** Ist dein Anteil um 04:00 mindestens 52 %, gibt es einen Strich, also bei rund 8 % mehr Funken in der Woche. Bei einem Patt dazwischen bekommt keiner einen.
 - **Animation:** Eine Strichliste wie auf dem Bierdeckel, jeder fünfte Strich quer.
 
 #### Rang
@@ -797,18 +828,15 @@ Die Beispiele zeigen Roberts Zahlen. In der App stehen dort immer die aktuellen 
 
 #### Sätze
 
-- **In einem Satz:** Jeder Satz bringt Funken, und wer einen Muskel ins Minimum oder in den Optimalbereich bringt, bekommt einen Bonus.
+- **In einem Satz:** Jeder Arbeitssatz bringt Funken für seine Muskelgruppe. Die ersten Sätze einer Gruppe in der Woche bringen am meisten, ab etwa 16 kaum noch etwas.
 - **Formel:**
   ```
-  pro Satz:  5  bis zum Ende des Optimalbereichs
-             2  bis zum Maximum
-             0  darüber
-  Hilfsmuskel: die Hälfte
-  Bonus:  +10 beim Minimum,  +20 beim Optimalbereich   (einmal pro Woche)
+  Funken der Gruppe = 60 · (1 − e^(−Sätze : 8))
+  Hauptmuskel: 1 Satz, andere genannte Gruppe: ½ (höchstens 1 pro Satz und Gruppe)
   ```
-- **Beispiel Brust:** 12 Sätze = 12 · 5 + 10 + 20 = 90.
-- **Animation:** Ein senkrechter Balken pro Muskel mit eingezeichneten Marken für Minimum, Optimalbereich und Maximum. Jeder Satz fällt als Block hinein, an den Marken blitzt der Bonus auf.
-- **Warum so?:** Jeder Satz zählt gleich. Müll-Volumen über dem Maximum bringt nichts.
+- **Beispiel:** 10 Sätze Brust + 10 Sätze Rücken = 42,8 + 42,8 = 85,6. 20 Sätze Brust allein = 55,1.
+- **Probier's aus:** Zwei Regler (Brust, Rücken), daneben je die Kurve mit dem Punkt und was der nächste Satz brächte.
+- **Warum so?:** Mehr Sätze bringen mehr Wachstum, aber jeder weitere etwas weniger. Partien wie „Trizeps langer Kopf“ zeigen, was du triffst; gezählt wird pro Gruppe.
 
 #### Rekorde
 
@@ -818,8 +846,9 @@ Die Beispiele zeigen Roberts Zahlen. In der App stehen dort immer die aktuellen 
   e1RM = Gewicht · (1 + Wdh : 30)
   Δ    = neu : alt − 1
   E    = 0,5 + 0,5 · (n : 3)        höchstens 1
-  M    = Δ : 2,5 %                  höchstens 2
-  Funken = 20 · E · M
+  M    = Δ : 2,5 %                  höchstens 2, über +8 % fallend bis zur Hälfte
+  P    = D im Defizit, 1 : (1 + 0,6 · ln(1 + r : 12,5 %)) im Überschuss, 1 beim Halten
+  Funken = 20 · E · M · P
   ```
 - **Legende:**
   - e1RM = geschätztes Gewicht, das du genau einmal schaffen würdest (Epley-Formel)
@@ -827,18 +856,21 @@ Die Beispiele zeigen Roberts Zahlen. In der App stehen dort immer die aktuellen 
   - n = wie oft du die Übung diesen Monat schon gemacht hast
   - E = Treue im Monat
   - M = Größe der Steigerung
+  - P = Phase: Rekorde im Defizit zählen mehr, im Überschuss weniger
 - **Beispiel Schrägbank:**
   ```
   e1RM = 60 · (1 + 5 : 30) = 60 · 1,1667 = 70,0
   Δ    = 70,0 : 68,0 − 1   = 2,9 %
   M    = 2,9 : 2,5         = 1,18
   E    = 0,5   (1. Mal im Dezember)
-  Funken = 20 · 0,5 · 1,18 = 11,8
+  P    = 1     (Halten)
+  Funken = 20 · 0,5 · 1,18 · 1 = 11,8
   ```
 - **Probier's aus:** Gewicht und Wiederholungen einstellen, e1RM und Funken laufen mit. Über 12 Wiederholungen erscheint „zählt nicht“.
 - **Warum so?:**
   - Die ersten 3 Einheiten einer Übung (Einbrennen) und Wiedereinstiege nach mehr als 28 Tagen setzen nur die Basis, weil Rekorde dort von selbst kommen.
-  - Die Grenze bei +5 % bremst Anfängersprünge.
+  - Die Grenze bei +5 % bremst Anfängersprünge, über +8 % fällt M wie eine Glocke, nie unter die Hälfte.
+  - Im Defizit sind Rekorde schwer, im Überschuss leicht: P gleicht das aus.
 
 #### Schwierigkeit D
 
@@ -996,7 +1028,7 @@ Gebaut auf dem Branch `feuerprobe`, als 280daef in `main` übernommen. Monatsein
 | Bahnen | Neue Paare stuft das LLM zum Monatsschluss ein. Live-Übernahmen gibt es erst ab dem Monat nach der Einstufung. |
 | Monatsgericht | Nur für Monate mit mindestens 14 Duelltagen. Der angezeigte Termin des nächsten Monatsgerichts berücksichtigt das. |
 | Monatseinsatz | Tabelle `feuerprobe_months`, eine Zeile pro Duell und Monat (Abschnitt 5.5). Endpunkte `POST /month/stake`, `/stake/accept`, `/stake/decline`, `/stake/skip`, `/month/{id}/seen`. |
-| Führungstage | Schwelle 52 % (`rules.LEAD_SHARE`). |
+| Führungstage | Schwelle 52 % (`rules.LEAD_SHARE`) auf der Glutfront der letzten 7 Tage (`rules.FRONT_WINDOW_DAYS`, `ledger.window_at`). |
 | Zwischengericht | Das erste Urteil fällt am zweiten Montag nach dem Start, ein Zeitraum hat 14 Tage. Der erste Zeitraum beginnt nie vor dem Duellstart. |
 | MCP | Vier lesende Tools im bestehenden MCP-Server (`/mcp`, Anmeldung per API-Key): `feuerprobe_regeln` (alle Regeln, Zahlen direkt aus dem Code), `feuerprobe_stand` (Stand mit Wärme pro Regel für beide und was zum nächsten Führungstag fehlt), `feuerprobe_zunftbuch` (Zeilen mit Rechnung, Filter nach Person, Regel und Zeitraum) und `feuerprobe_gerichte` (Urteile mit Karten, Stufen und Belegen). Sie zeigen genau das, was die App zeigt: dieselbe Maskierung, versiegelte Karten bleiben versiegelt. Code: `app/services/feuerprobe/mcp_tools.py`. |
 | Bahnen-Anzeige | Zeigt den Halter vom letzten Monatsschluss mit beiden Werten. Solange der andere im neuen Monat noch nicht gehoben hat, rechnet „Zum Übernehmen brauchst du …“ mit seinem Vormonatswert, wie die Live-Eroberung auch. |

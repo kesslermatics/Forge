@@ -1,26 +1,23 @@
 """Facts for the plan pages: how each training day has been going, the best and the last set of every
 exercise, and what the program gives every muscle group per week.
 
-Program check: working sets per muscle group and week as the plan is written (primary muscle 1,
-secondary 0.5, the same counting as the weekly recap), next to the weekly landmarks. A weekly plan
+Program check: working sets per muscle group and week as the plan is written (counted like the weekly
+recap, see app/services/muscles.py), with each group's point on the volume curve and its parts. A weekly plan
 counts each day as often as it has weekdays; a rotation scales one cycle to the sessions actually
 trained per week over the last four weeks.
 """
 
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
 from app.models import ForgeTrainingPlan, ForgeTrainingProgram, User
-from app.services.ai_service import _canonical_forge_muscle
-from app.services.analytics_tools import LANDMARKS
+from app.services import muscles
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.nutrition_native import berlin_today
 from app.services.session_story import _best, _key, _volume, _working
-from app.services.weekly_recap import MUSCLE_LABELS
 
 TREND_SESSIONS = 8
 RECORD_WINDOW_DAYS = 28
@@ -66,30 +63,21 @@ def _exercise_bests(history: list[dict]) -> dict[str, dict]:
     return bests
 
 
-def _plan_sets(plan: ForgeTrainingPlan) -> dict[str, float]:
-    sets: dict[str, float] = defaultdict(float)
+def _plan_tally(plan: ForgeTrainingPlan, factor: float, tally: muscles.Tally) -> None:
+    """Adds one training day ``factor`` times per week: sets per group and part (app/services/muscles.py)."""
     for entry in plan.exercises:
         working = sum(1 for item in entry.sets if item.set_type != "warmup")
-        if not working:
-            continue
-        primary = _canonical_forge_muscle(entry.exercise.primary_muscle_group, fallback="Other")
-        sets[primary] += working
-        for secondary in entry.exercise.secondary_muscle_groups or []:
-            name = _canonical_forge_muscle(secondary, fallback="")
-            if name and name != primary:
-                sets[name] += 0.5 * working
-    return sets
+        tally.add(entry.exercise.primary_muscle_group, entry.exercise.secondary_muscle_groups or [], working * factor)
 
 
 def _program_check(program: ForgeTrainingProgram | None, history: list[dict]) -> dict | None:
     if program is None or not program.routines:
         return None
-    weekly: dict[str, float] = defaultdict(float)
+    tally = muscles.Tally()
     today = berlin_today()
     if program.mode == "weekly":
         for routine in program.routines:
-            for muscle, count in _plan_sets(routine.plan).items():
-                weekly[muscle] += count * len(set(routine.weekdays or []))
+            _plan_tally(routine.plan, len(set(routine.weekdays or [])), tally)
         per_week = float(sum(len(set(routine.weekdays or [])) for routine in program.routines))
     else:
         since = (today - timedelta(days=RATE_WINDOW_DAYS)).isoformat()
@@ -97,16 +85,11 @@ def _program_check(program: ForgeTrainingProgram | None, history: list[dict]) ->
         per_week = recent / (RATE_WINDOW_DAYS / 7) if recent else DEFAULT_SESSIONS_PER_WEEK
         cycle = len(program.routines)
         for routine in program.routines:
-            for muscle, count in _plan_sets(routine.plan).items():
-                weekly[muscle] += count * per_week / cycle
+            _plan_tally(routine.plan, per_week / cycle, tally)
     return {
         "mode": program.mode,
         "sessions_per_week": round(per_week, 1),
-        "muscles": [
-            {"muscle": MUSCLE_LABELS.get(muscle, muscle), "sets": round(weekly.get(muscle, 0.0) * 2) / 2,
-             "mev": mev, "mav_low": mav_low, "mav_high": mav_high}
-            for muscle, (mev, mav_low, mav_high, _mrv) in LANDMARKS.items()
-        ],
+        "muscles": muscles.group_rows(tally),
     }
 
 

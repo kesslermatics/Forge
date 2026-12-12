@@ -5,12 +5,27 @@
 
 export const e1rm = (weight: number, reps: number) => (weight <= 0 || reps < 1 || reps > 12 ? null : reps === 1 ? weight : weight * (1 + reps / 30));
 
-export function prFunken(best: number, base: number, nMonth: number) {
+// R-PR v2: M is linear up to 2 (+5 %) and falls back to at most half beyond +8 % (rules.pr_m).
+export function prM(delta: number) {
+  if (delta <= 0) return 0;
+  const rise = Math.min(2, delta / 0.025);
+  const over = Math.max(0, delta - 0.08) / 0.08;
+  return rise * (0.5 + 0.5 * Math.exp(-over * over));
+}
+
+export function prFunken(best: number, base: number, nMonth: number, p = 1) {
   if (best <= base) return { funken: 0, delta: best / base - 1, e: 0, m: 0 };
   const delta = best / base - 1;
   const e = 0.5 + 0.5 * Math.min(1, nMonth / 3);
-  const m = Math.min(2, delta / 0.025);
-  return { funken: 20 * e * m, delta, e, m };
+  const m = prM(delta);
+  return { funken: 20 * e * m * p, delta, e, m };
+}
+
+// The PR phase factor P (rules.pr_phase_factor): D in a deficit, 1 : (1 + 0,6 · ln(1 + r : 12,5 %)) in a surplus, uncapped.
+export function prPhase(tdee: number, target: number, bodyKg: number, phase: 'defizit' | 'ueberschuss') {
+  if (phase === 'defizit') return difficulty(tdee, target, bodyKg, phase);
+  const gap = target - tdee;
+  return gap <= 0 ? 1 : 1 / (1 + 0.6 * Math.log(1 + (gap / tdee) / 0.125));
 }
 
 export function difficulty(tdee: number, target: number, bodyKg: number, phase: 'defizit' | 'ueberschuss') {
@@ -49,17 +64,9 @@ export function trendT(q: number) {
   return Math.exp(-(((q - 1) / b) ** 2));
 }
 
-export function setFunkenWeek(sets: number, landmarks: [number, number, number, number]) {
-  const [mev, mavLow, mavHigh, mrv] = landmarks;
-  let funken = 0;
-  for (let n = 1; n <= sets; n += 1) {
-    funken += n <= mavHigh ? 5 : n <= mrv ? 2 : 0;
-    if (mev > 0 && n === mev) funken += 10;
-    if (n === mavLow) funken += 20;
-  }
-  return funken;
-}
-export const CHEST: [number, number, number, number] = [8, 12, 20, 22];
+// R-SATZ v2: a muscle group's week on the curve 60 · (1 − e^(−sets / 8)) (rules.set_curve).
+export const SET_MAX = 60;
+export const setFunkenWeek = (sets: number) => SET_MAX * (1 - Math.exp(-Math.max(sets, 0) / 8));
 
 export const relativeStrength = (e1rmKg: number, bodyKg: number) => e1rmKg / bodyKg ** 0.67;
 export const decay = (days: number) => 0.5 ** (Math.max(days, 0) / 7);
@@ -69,10 +76,11 @@ export const temperature = (heat: number) => Math.min(1538, 20 + 0.8 * Math.max(
 export const steadyHeat = (perWeek: number) => (perWeek / 7) / (1 - decay(1));
 
 /** Front share of someone who pauses one week while the other keeps going, for the days after the pause. */
+// The Glutfront compares the undecayed Funken of the last 7 days (rules.FRONT_WINDOW_DAYS).
 export function pauseShares(perWeek = 600, days = 28) {
   const heat = (skip: boolean, day: number) => {
     let sum = 0;
-    for (let d = -200; d <= day; d += 1) if (!(skip && d >= 0 && d < 7)) sum += (perWeek / 7) * decay(day - d);
+    for (let d = day - 6; d <= day; d += 1) if (!(skip && d >= 0 && d < 7)) sum += perWeek / 7;
     return sum;
   };
   return Array.from({ length: days }, (_, day) => { const a = heat(true, day); const b = heat(false, day); return a / (a + b); });

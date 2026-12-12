@@ -13,11 +13,10 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.models import User
-from app.services.ai_service import _canonical_forge_muscle
+from app.services import muscles
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.nutrition_native import berlin_today
 from app.services.session_story import _best, _e1rm, _key, _volume, _working
-from app.services.weekly_recap import MUSCLE_LABELS
 
 # Fatigue per muscle group: every effective set adds load that fades exponentially. A hard session for
 # one muscle (about ten sets) fills the capacity; after a day about 45 % of it is left, after two days
@@ -55,19 +54,12 @@ def _recovery(history: list[dict], now: datetime) -> list[dict]:
         if ended is None or now - ended > timedelta(days=RECOVERY_LOOKBACK_DAYS):
             continue
         hours_ago = max(0.0, (now - ended).total_seconds() / 3600)
-        sets: dict[str, float] = defaultdict(float)
+        tally = muscles.Tally()
         for exercise in workout.get("exercises", []):
-            number = len(_working(exercise))
-            if not number:
-                continue
-            primary = _canonical_forge_muscle(exercise.get("muscle_group"), fallback="Other")
-            sets[primary] += number
-            for secondary in exercise.get("secondary_muscle_groups") or []:
-                name = _canonical_forge_muscle(secondary, fallback="")
-                if name and name != primary:
-                    sets[name] += 0.5 * number
+            tally.add(exercise.get("muscle_group"), exercise.get("secondary_muscle_groups") or [], len(_working(exercise)))
+        sets = tally.groups
         for muscle, count in sets.items():
-            if muscle not in MUSCLE_LABELS:
+            if not muscles.counted(muscle):
                 continue
             load[muscle] += count * math.exp(-hours_ago / FATIGUE_TAU_HOURS)
             if hours_ago <= RECENT_HOURS:
@@ -81,7 +73,7 @@ def _recovery(history: list[dict], now: datetime) -> list[dict]:
             continue
         hours_to_full = FATIGUE_TAU_HOURS * math.log(value / ((1 - FULL_CHARGE) * FATIGUE_CAPACITY_SETS))
         rows.append({
-            "muscle": MUSCLE_LABELS[muscle], "charge": round((1 - fatigue) * 100),
+            "muscle": muscles.GROUPS[muscle], "charge": round((1 - fatigue) * 100),
             "sets_48h": round(recent[muscle] * 2) / 2, "last_date": last[muscle],
             "full_in_hours": max(1, math.ceil(hours_to_full)),
         })

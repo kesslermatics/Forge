@@ -91,7 +91,7 @@ from app.services.ai_service import (
     generate_forge_session_start_coaching,
 )
 from app.services.forge_session_agent import run_session_agent
-from app.services import day_notes, forge_history, forge_home, forge_plan_overview, nutrition_native, profile_goals, session_story
+from app.services import day_notes, forge_history, forge_home, forge_plan_overview, muscles, nutrition_native, profile_goals, session_story
 from app.services.google_health_service import export_completed_session
 
 router = APIRouter(prefix="/api/forge", tags=["Forge"])
@@ -488,8 +488,11 @@ def _apply_exercise_input(db: Session, exercise: ForgeExercise, data: ForgeExerc
     exercise.name = data.name.strip()
     exercise.icon = data.icon.strip()
     exercise.equipment = data.equipment
-    exercise.primary_muscle_group = data.primary_muscle_group.strip()
-    exercise.secondary_muscle_groups = [group.strip() for group in data.secondary_muscle_groups]
+    exercise.primary_muscle_group = muscles.canonical(data.primary_muscle_group)
+    exercise.secondary_muscle_groups = list(dict.fromkeys(
+        token for token in (muscles.canonical(group, fallback="") for group in data.secondary_muscle_groups)
+        if token and token not in {exercise.primary_muscle_group, "Other", "Full Body"}
+    ))
 
     if data.machine_profile_ids is not None:
         requested_ids = list(dict.fromkeys(data.machine_profile_ids))
@@ -1365,11 +1368,19 @@ def _session_coaching_context(
     def session_day(value: ForgeWorkoutSession) -> date:
         return (value.completed_at or value.started_at).date()
 
-    muscle_names = {item.primary_muscle_group for item in selected}
+    # Evidence per counted muscle group: a part ("Triceps Long Head") belongs to its group, so
+    # yesterday's pushdowns count as triceps volume for today's overhead extensions.
+    def groups_of(primary: object, secondaries: object) -> tuple[str, set[str]]:
+        main = muscles.group_of(muscles.canonical(primary, fallback=""))
+        helpers = {muscles.group_of(muscles.canonical(item, fallback="")) for item in (secondaries or [])} - {main}
+        return main, helpers
+
+    muscle_names: set[str] = set()
     for item in selected:
-        muscle_names.update(item.secondary_muscle_groups or [])
+        main, helpers = groups_of(item.primary_muscle_group, item.secondary_muscle_groups)
+        muscle_names.update({main, *helpers})
     muscle_evidence: dict[str, dict] = {}
-    for muscle in sorted(name for name in muscle_names if name):
+    for muscle in sorted(name for name in muscle_names if muscles.counted(name)):
         direct_rows: list[tuple[date, UUID, int]] = []
         indirect_rows: list[tuple[date, UUID, int]] = []
         for completed in completed_sessions:
@@ -1378,9 +1389,10 @@ def _session_coaching_context(
                 valid_sets = [set_data for set_data in historical_exercise.sets if set_data.set_type == "working" and set_data.completed and isinstance(set_data.actual_reps, int) and set_data.actual_reps >= 1 and (historical_exercise.equipment == "none" or isinstance(set_data.actual_weight_kg, (int, float)) and set_data.actual_weight_kg > 0)]
                 if not valid_sets:
                     continue
-                if historical_exercise.primary_muscle_group == muscle:
+                main, helpers = groups_of(historical_exercise.primary_muscle_group, historical_exercise.secondary_muscle_groups)
+                if main == muscle:
                     direct_rows.append((day, completed.id, len(valid_sets)))
-                elif muscle in (historical_exercise.secondary_muscle_groups or []):
+                elif muscle in helpers:
                     indirect_rows.append((day, completed.id, len(valid_sets)))
 
         def volume(rows: list[tuple[date, UUID, int]], days: int) -> tuple[int, int]:
@@ -1467,9 +1479,11 @@ def _session_coaching_context(
                     or isinstance(set_data.actual_weight_kg, (int, float)) and set_data.actual_weight_kg > 0
                 )
             )
-            if prior.primary_muscle_group == exercise.primary_muscle_group:
+            prior_main, prior_helpers = groups_of(prior.primary_muscle_group, prior.secondary_muscle_groups)
+            current_main = muscles.group_of(muscles.canonical(exercise.primary_muscle_group, fallback=""))
+            if prior_main == current_main:
                 prefatigue_direct += count
-            elif exercise.primary_muscle_group in (prior.secondary_muscle_groups or []):
+            elif current_main in prior_helpers:
                 prefatigue_indirect += count
         profile_weights = (profile_by_exercise.get(exercise.id) or {}).get("available_weights_kg") or []
         exercise_evidence.append({

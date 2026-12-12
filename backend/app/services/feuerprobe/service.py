@@ -191,7 +191,7 @@ def update_lead_days(db: Session, duel: FeuerprobeDuel, settled: date) -> None:
     sums_a = duel_sums(db, duel, duel.user_a_id)
     sums_b = duel_sums(db, duel, duel.user_b_id)
     for day in days:
-        share = rules.front_share(ledger.heat_at(sums_a, day), ledger.heat_at(sums_b, day))
+        share = rules.front_share(ledger.window_at(sums_a, day), ledger.window_at(sums_b, day))
         db.add(FeuerprobeLeadDay(duel_id=duel.id, day=day, share_a=round(share, 4), leader=rules.leader(share)))
     db.flush()
 
@@ -501,9 +501,9 @@ def state(db: Session, user: User, *, full: bool = True, moment: datetime | None
         mine_is_a = is_a(duel, user.id)
         counts = lead_counts(db, duel)
         leads = {"me": counts["a" if mine_is_a else "b"], "rival": counts["b" if mine_is_a else "a"]}
-        heat_me = ledger.heat_at(duel_sums(db, duel, user.id), today)
-        heat_rival = ledger.heat_at(duel_sums(db, duel, rival.id), today)
-        share = rules.front_share(heat_me, heat_rival)
+        week_me = ledger.window_at(duel_sums(db, duel, user.id), today)
+        week_rival = ledger.window_at(duel_sums(db, duel, rival.id), today)
+        share = rules.front_share(week_me, week_rival)
         history = front_history(db, duel)
         zunder = latest_zunder(db, duel, user.id)
         sent_today = (db.query(FeuerprobeZunder).filter(FeuerprobeZunder.duel_id == duel.id, FeuerprobeZunder.from_user_id == user.id,
@@ -512,7 +512,7 @@ def state(db: Session, user: User, *, full: bool = True, moment: datetime | None
         result["duel"] = {
             "id": str(duel.id), "started_on": duel.started_on.isoformat(), "stake": duel.stake, "running": today >= duel.started_on,
             "rival": other, "share": round(share, 4), "leader": {"a": "me", "b": "rival", None: None}[leader_side],
-            "lead_days": leads,
+            "lead_days": leads, "front_funken": {"me": round(week_me, 1), "rival": round(week_rival, 1)},
             "history": [{"day": h["day"], "share": h["share_a"] if mine_is_a else round(1 - h["share_a"], 4)} for h in history],
             "open_cards": {"mine": duel.open_cards_a if mine_is_a else duel.open_cards_b,
                            "theirs": duel.open_cards_b if mine_is_a else duel.open_cards_a},
@@ -535,6 +535,14 @@ def state(db: Session, user: User, *, full: bool = True, moment: datetime | None
             result["duel"]["next_court"] = _next_court(duel, today)
             result["duel"]["rival_orders"] = orders_view(db, rival.id, snap_rival, own=False)
     if full and me_member is not None:
+        monday = today - timedelta(days=today.weekday())
+        result["muscle_week"] = {
+            "week": monday.isoformat(),
+            "mine": engine.week_muscles(snap_me, monday, today) if snap_me is not None else [],
+            # The rival's sets only with open cards on both sides, like the details in the Zunftbuch.
+            "theirs": (engine.week_muscles(snap_rival, monday, today)
+                       if duel is not None and snap_rival is not None and open_cards(duel) else None),
+        }
         result["orders"] = orders_view(db, user.id, snap_me, own=True)
         result["chronicle"] = chronicle(db, user)
     return result

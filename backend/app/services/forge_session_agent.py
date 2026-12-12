@@ -18,6 +18,7 @@ from openai import AsyncOpenAI
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.services import muscles as muscle_catalogue
 from app.models import (
     ForgeExercise,
     ForgeMachineProfile,
@@ -56,7 +57,7 @@ TOOLS = [
     _function("get_session_state", "Read the live session: exercises in order, sets with IDs, targets, logged values, machine profile with available weights, user notes and the coach recommendation.", {}),
     _function("search_exercises", "Search the user's exercise library. All filters are optional; without filters the whole library is returned (max 60).", {
         "query": {"type": "string", "description": "Part of the exercise name"},
-        "muscle_group": {"type": "string", "description": "Primary or secondary muscle group, e.g. Chest, Back, Lats"},
+        "muscle_group": {"type": "string", "description": "Muscle group or part, e.g. Chest, Back, Lats, Triceps Long Head; a group also finds its parts"},
         "equipment": {"type": "string", "description": "e.g. machine, cable, barbell, dumbbell, none"},
     }),
     _function("list_machine_profiles", "List the user's machine profiles with loading system, load basis, available weights and linked exercises.", {}),
@@ -233,15 +234,23 @@ class SessionAgentTools:
 
     def search_exercises(self, args: dict) -> dict:
         query = str(args.get("query") or "").strip().casefold()
-        muscle = str(args.get("muscle_group") or "").strip().casefold()
+        wanted = str(args.get("muscle_group") or "").strip()
+        wanted_token = muscle_catalogue.canonical(wanted, fallback="") if wanted else ""
         equipment = str(args.get("equipment") or "").strip().casefold()
         rows = self.db.query(ForgeExercise).filter(ForgeExercise.user_id == self.user.id).order_by(ForgeExercise.name).all()
         results = []
         for exercise in rows:
-            muscles = [exercise.primary_muscle_group or "", *(exercise.secondary_muscle_groups or [])]
+            tokens = [muscle_catalogue.canonical(item, fallback="") for item in
+                      (exercise.primary_muscle_group, *(exercise.secondary_muscle_groups or []))]
             if query and query not in exercise.name.casefold():
                 continue
-            if muscle and not any(muscle in item.casefold() for item in muscles):
+            # A group matches its parts ("Back" finds Lats rows), a part matches itself and its bare group.
+            if wanted_token and not any(
+                token == wanted_token or muscle_catalogue.group_of(token) == wanted_token
+                or (muscle_catalogue.group_of(wanted_token) == token) for token in tokens
+            ):
+                continue
+            if wanted and not wanted_token and not any(wanted.casefold() in str(item).casefold() for item in tokens):
                 continue
             if equipment and equipment != (exercise.equipment or "").casefold():
                 continue

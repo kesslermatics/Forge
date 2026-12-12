@@ -19,12 +19,19 @@ export interface StoryExercise {
 
 export interface StoryMuscle {
   muscle: string;
-  /** Effective sets today and this week so far, today included (primary 1, secondary 0.5). */
+  /** Effective sets today and this week so far, today included (primary muscle's group 1, other named groups ½). */
   today: number;
   week: number;
-  mev: number;
-  mav_low: number;
-  mav_high: number;
+  /** Since the volume curve: group token, the week's point on the curve, the next set's gain, zone and parts. */
+  group?: string;
+  share?: number;
+  next_gain?: number;
+  zone?: 'wenig' | 'wirksam' | 'stark' | 'gesättigt';
+  parts?: { part: string; label: string; sets: number }[];
+  /** Before the curve (older stories). */
+  mev?: number;
+  mav_low?: number;
+  mav_high?: number;
 }
 
 /** The story after a workout, as `GET /api/forge/sessions/{id}/story` delivers it. */

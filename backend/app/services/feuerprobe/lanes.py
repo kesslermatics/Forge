@@ -1,7 +1,7 @@
 """R-BAHN v1: the Zweikampf on comparable free-weight exercises.
 
 1. ``candidates``: exercises with a barbell (EZ bar included) or dumbbells and without a machine
-   profile that both did in a month, paired by kind and primary muscle. No LLM.
+   profile that both did in a month, paired by kind and primary muscle group. No LLM.
 2. ``classify``: at the month close the Zunftmeister decides for each new pair whether it is the
    same movement and how dumbbell weights are entered (per hand or as the sum). Pairs are
    remembered, so every pair is classified once.
@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.models import FeuerprobeDuel, FeuerprobeLane
+from app.services import muscles as muscle_catalogue
 from app.services.feuerprobe import llm, rules
 from app.services.feuerprobe.engine import Body, Expected, Snapshot, session_flags
 from app.services.feuerprobe.format import de
@@ -101,7 +102,9 @@ def movements(snapshot: Snapshot, start: date, end: date) -> dict[str, Movement]
 def candidates(snap_a: Snapshot, snap_b: Snapshot, start: date, end: date, known: set[tuple[str, str]]) -> list[tuple[Movement, Movement]]:
     a, b = movements(snap_a, start, end), movements(snap_b, start, end)
     pairs = [(ma, mb) for ma in a.values() for mb in b.values()
-             if ma.kind == mb.kind and ma.primary and ma.primary == mb.primary and (ma.identity, mb.identity) not in known]
+             if ma.kind == mb.kind and ma.primary
+             and muscle_catalogue.group_of(ma.primary) == muscle_catalogue.group_of(mb.primary)
+             and (ma.identity, mb.identity) not in known]
     pairs.sort(key=lambda p: (p[0].name, p[1].name))
     return pairs[:MAX_PAIRS]
 

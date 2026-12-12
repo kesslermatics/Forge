@@ -44,7 +44,7 @@ class Card:
 CARDS: tuple[Card, ...] = (
     Card("durchzug", "Esse", "Durchzug", "Geplante Sätze wirklich gemacht, keine Einheit abgebrochen"),
     Card("vorgluehen", "Esse", "Vorglühen", "Aufwärmsätze vor den schweren Übungen"),
-    Card("ebenmass", "Esse", "Ebenmaß", "Kein Muskel unter dem Minimum"),
+    Card("ebenmass", "Esse", "Ebenmaß", "Keine Muskelgruppe im Bereich „wenig“ (unter 4 Sätzen pro Woche)"),
     Card("fundament", "Esse", "Fundament", "Beine und Rumpf nicht vernachlässigt"),
     Card("zielgenau", "Esse", "Zielgenau", "Wiederholungen im geplanten Zielbereich, also das Gewicht passend gewählt"),
     Card("takt", "Takt", "Takt", "Trainings gleichmäßig verteilt, keine Lücke über 3 Tage"),

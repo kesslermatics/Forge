@@ -19,14 +19,11 @@ from typing import Any
 
 from app.services.energy_balance import Day as EnergyDay
 from app.services.energy_balance import weight_trend
+from app.services import muscles as muscle_catalogue
 from app.services.feuerprobe import rules
 from app.services.feuerprobe.format import de, num, pct, short_day, signed
 
-MUSCLE_LABELS = {
-    "Chest": "Brust", "Back": "Rücken", "Lats": "Latissimus", "Traps": "Nacken", "Shoulders": "Schultern",
-    "Biceps": "Bizeps", "Triceps": "Trizeps", "Quadriceps": "Quadrizeps", "Hamstrings": "Beinbeuger",
-    "Glutes": "Gesäß", "Calves": "Waden", "Abs": "Bauch",
-}
+MUSCLE_LABELS = dict(muscle_catalogue.GROUPS)
 
 # R-PLAUS v2 thresholds
 PLAUS_E1RM_JUMP = 0.30
@@ -224,6 +221,23 @@ def d_for_day(snapshot: "Snapshot", body: "Body", day: date) -> float:
     return rules.difficulty(tdee_for(snapshot.tdee_points, day), goal.kcal, kg, phase_for(snapshot.weight_goal, kg))
 
 
+def p_for_day(snapshot: "Snapshot", body: "Body", day: date) -> tuple[float, str]:
+    """The PR phase factor P of a day and the phase it comes from (1 without a calorie goal).
+
+    Without an expenditure estimate yet (the first 2 to 3 weeks of tracking) the gap comes from the pace
+    of the weight goal, so a fresh bulk is not counted as holding.
+    """
+    kg = body.body_kg(day)
+    phase = phase_for(snapshot.weight_goal, kg)
+    goal = goal_for(snapshot.goals, day)
+    if goal is None:
+        return 1.0, phase
+    tdee = tdee_for(snapshot.tdee_points, day)
+    if tdee is None and snapshot.weight_goal is not None and snapshot.weight_goal.target_date is not None:
+        tdee = rules.implied_tdee(goal.kcal, kg, snapshot.weight_goal.target_kg, (snapshot.weight_goal.target_date - day).days)
+    return rules.pr_phase_factor(tdee, goal.kcal, kg, phase), phase
+
+
 def mean_d(snapshot: "Snapshot", body: "Body", start: date, end: date) -> float:
     values, day = [], start
     while day <= end:
@@ -257,51 +271,42 @@ def _session_flags(sessions: list[SessionRow]) -> dict[str, list[str]]:
 
 
 def set_bookings(snapshot: Snapshot, flags: dict[str, list[str]]) -> list[Expected]:
-    """R-SATZ: one booking per completed session; counters run per muscle and calendar week."""
+    """R-SATZ: one booking per completed session; a weekly counter per muscle group runs along its curve."""
     out: list[Expected] = []
     counters: dict[tuple[date, str], float] = defaultdict(float)
     for session in sorted(snapshot.sessions, key=lambda s: s.started_at):
         week = _monday(session.day)
         suspended = "doppelt" in flags.get(session.id, [])
-        per_muscle: dict[str, dict[str, Any]] = {}
+        per_group: dict[str, dict[str, Any]] = {}
         total = 0.0
         for exercise in session.exercises:
-            targets = []
-            if exercise.primary in rules.LANDMARKS:
-                targets.append((exercise.primary, 1.0))
-            targets += [(m, rules.SECONDARY_WEIGHT) for m in exercise.secondaries
-                        if m in rules.LANDMARKS and m != exercise.primary]
+            targets = muscle_catalogue.group_contributions(exercise.primary, exercise.secondaries)
             for _ in exercise.sets:
-                for muscle, weight in targets:
-                    if suspended:
-                        continue
-                    result = rules.set_funken(counters[(week, muscle)], weight, muscle)
-                    counters[(week, muscle)] = result.counter_after
-                    item = per_muscle.setdefault(muscle, {"from": result.counter_before, "to": 0.0, "funken": 0.0,
-                                                          "sets": 0.0, "minimum": False, "optimal": False})
-                    item["to"] = result.counter_after
-                    item["funken"] += result.funken
+                if suspended:
+                    continue
+                for group, weight in targets.items():
+                    before = counters[(week, group)]
+                    funken = rules.set_funken(before, weight)
+                    counters[(week, group)] = before + weight
+                    item = per_group.setdefault(group, {"from": before, "to": before, "funken": 0.0, "sets": 0.0})
+                    item["to"] = before + weight
+                    item["funken"] += funken
                     item["sets"] += weight
-                    item["minimum"] |= result.bonus_mev
-                    item["optimal"] |= result.bonus_mav
-                    total += result.funken
+                    total += funken
         if session.day < snapshot.start_on:
             continue
-        muscles = [
-            {"muscle": MUSCLE_LABELS.get(m, m), "sets": round(v["sets"], 1), "from": round(v["from"], 1),
-             "to": round(v["to"], 1), "funken": round(v["funken"], 1), "minimum": v["minimum"], "optimal": v["optimal"]}
-            for m, v in sorted(per_muscle.items(), key=lambda kv: -kv[1]["funken"])
+        groups = [
+            {"muscle": MUSCLE_LABELS.get(g, g), "sets": round(v["sets"], 1), "from": round(v["from"], 1),
+             "to": round(v["to"], 1), "funken": round(v["funken"], 1)}
+            for g, v in sorted(per_group.items(), key=lambda kv: -kv[1]["funken"])
         ]
-        parts = []
-        for m in muscles:
-            bonus = (" + Minimum" if m["minimum"] else "") + (" + Optimalbereich" if m["optimal"] else "")
-            parts.append(f"{m['muscle']} {num(m['from'])}→{num(m['to'])}{bonus}: {num(m['funken'])}")
+        parts = [f"{g['muscle']} {num(g['from'])}→{num(g['to'])}: {num(g['funken'])}" for g in groups]
         expected = Expected(
             key=f"satz:{session.id}", rule="R-SATZ", day=session.day, funken=0.0 if suspended else total,
             source_type="einheit", source_id=session.id, title=f"Sätze · {session.name}",
-            inputs={"sets": session.set_count, "muscles": muscles, "week": week.isoformat()},
+            inputs={"sets": session.set_count, "muscles": groups, "week": week.isoformat()},
             calc="; ".join(parts) if parts else "keine Arbeitssätze mit bekanntem Muskel",
-            reason="Wochenzähler pro Muskel, Sätze bis zum Optimalbereich à 5, bis zum Maximum à 2",
+            reason="Wochenzähler pro Muskelgruppe auf der Kurve 60 · (1 − e^(−Sätze : 8)); Hauptmuskel 1, andere Gruppen ½ Satz",
             flags=list(flags.get(session.id, [])),
         )
         if suspended:
@@ -312,7 +317,7 @@ def set_bookings(snapshot: Snapshot, flags: dict[str, list[str]]) -> list[Expect
     return out
 
 
-def pr_bookings(snapshot: Snapshot, flags: dict[str, list[str]]) -> list[Expected]:
+def pr_bookings(snapshot: Snapshot, flags: dict[str, list[str]], body: Body | None = None) -> list[Expected]:
     """R-PR: one booking per exercise identity and training day (the best set of that day)."""
     best: dict[str, dict[date, tuple[float, str, str, str]]] = defaultdict(dict)
     for session in snapshot.sessions:
@@ -328,6 +333,7 @@ def pr_bookings(snapshot: Snapshot, flags: dict[str, list[str]]) -> list[Expecte
             if current is None or top > current[0]:
                 label = f"{de(top_set.weight or 0, 1)} kg × {top_set.reps}"
                 best[exercise.identity][session.day] = (top, exercise.name, session.id, label)
+    body = body or Body(snapshot.weights)
     out: list[Expected] = []
     for identity, by_day in best.items():
         days = sorted(by_day)
@@ -338,7 +344,8 @@ def pr_bookings(snapshot: Snapshot, flags: dict[str, list[str]]) -> list[Expecte
             base = max((by_day[d][0] for d in days[:index]), default=None)
             gap = (day - days[index - 1]).days if index else None
             n_month = sum(1 for d in days[:index] if d.year == day.year and d.month == day.month)
-            result = rules.pr_funken(value, base, lifetime_index=index, gap_days=gap, n_month=n_month)
+            p, phase = p_for_day(snapshot, body, day)
+            result = rules.pr_funken(value, base, lifetime_index=index, gap_days=gap, n_month=n_month, p=p)
             if result.reason == "kein_rekord":
                 continue
             expected = Expected(
@@ -346,7 +353,7 @@ def pr_bookings(snapshot: Snapshot, flags: dict[str, list[str]]) -> list[Expecte
                 source_type="einheit", source_id=session_id, title=f"Rekord · {name}",
                 inputs={"exercise": name, "best_set": label, "e1rm": round(value, 1),
                         "base": round(base, 1) if base else None, "delta_pct": round(result.delta * 100, 1) if result.delta is not None else None,
-                        "training_day": index + 1, "n_month": n_month, "gap_days": gap},
+                        "training_day": index + 1, "n_month": n_month, "gap_days": gap, "p": round(p, 3), "phase": phase},
             )
             if result.reason == "rekord":
                 if result.delta is not None and result.delta > PLAUS_E1RM_JUMP:
@@ -357,7 +364,8 @@ def pr_bookings(snapshot: Snapshot, flags: dict[str, list[str]]) -> list[Expecte
                     expected.calc = f"{label} = e1RM {de(value, 1)} gegen {de(base, 1)}"
                 else:
                     expected.calc = (f"{label} = e1RM {de(value, 1)} gegen {de(base, 1)} ({signed(result.delta * 100, 1)} %) · "
-                                     f"E {de(result.e, 2)} ({n_month + 1}. Mal im Monat) · M {de(result.m, 2)} → 20 · {de(result.e, 2)} · {de(result.m, 2)}")
+                                     f"E {de(result.e, 2)} ({n_month + 1}. Mal im Monat) · M {de(result.m, 2)} · P {de(p, 2)} ({PHASE_LABEL[phase]}) "
+                                     f"→ 20 · {de(result.e, 2)} · {de(result.m, 2)} · {de(p, 2)}")
                     expected.reason = "neuer Bestwert"
             elif result.reason == "einbrennen":
                 if base is None or value <= base:
@@ -529,12 +537,27 @@ def milestone_bookings(snapshot: Snapshot, body: Body) -> list[Expected]:
 
 # ── all together ─────────────────────────────────────────────────────────────────
 
+def week_muscles(snapshot: Snapshot, monday: date, until: date) -> list[dict]:
+    """This week's sets per muscle group on the curve, with the Funken the curve gives them (R-SATZ)."""
+    flags = _session_flags(snapshot.sessions)
+    tally = muscle_catalogue.Tally()
+    for session in snapshot.sessions:
+        if monday <= session.day <= until and "doppelt" not in flags.get(session.id, []):
+            for exercise in session.exercises:
+                tally.add(exercise.primary, exercise.secondaries, len(exercise.sets))
+    rows = muscle_catalogue.group_rows(tally)
+    for row in rows:
+        row["funken"] = round(rules.set_curve(tally.groups.get(row["group"], 0.0)), 1)
+        row["next_funken"] = round(rules.set_funken(tally.groups.get(row["group"], 0.0), 1.0), 1)
+    return rows
+
+
 def expected_bookings(snapshot: Snapshot) -> list[Expected]:
     body = Body(snapshot.weights)
     flags = _session_flags(snapshot.sessions)
     from app.services.feuerprobe import orders   # orders builds on this module
 
-    prs = pr_bookings(snapshot, flags)
+    prs = pr_bookings(snapshot, flags, body)
     items = (set_bookings(snapshot, flags) + prs + nutrition_bookings(snapshot, body)
              + weigh_bookings(snapshot, body) + trend_bookings(snapshot, body) + milestone_bookings(snapshot, body)
              + orders.order_bookings(snapshot, body, flags, prs))
@@ -548,4 +571,4 @@ def session_flags(snapshot: Snapshot) -> dict[str, list[str]]:
 
 
 __all__ = ["Snapshot", "SessionRow", "ExerciseRow", "SetRow", "NutritionDayRow", "GoalRow", "WeightGoalRow", "OrderRow",
-           "Expected", "Body", "expected_bookings", "goal_for", "tdee_for", "phase_for", "d_for_day", "mean_d", "MUSCLE_LABELS"]
+           "Expected", "Body", "expected_bookings", "goal_for", "tdee_for", "phase_for", "d_for_day", "p_for_day", "mean_d", "MUSCLE_LABELS"]

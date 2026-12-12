@@ -1,15 +1,15 @@
 import { muscleLabel } from './labels';
+import { groupContributions } from './muscles';
 import { EMBER, EMBER_LIGHT, TEXT } from './workshop';
 
 /**
- * Where a day's working sets go, as slim bars instead of chips: primary muscle counts 1, a secondary
- * one 0.5 per set, the strongest group fills the bar.
+ * Where a day's working sets go per muscle group, as slim bars instead of chips: the primary muscle's group
+ * counts 1, every other named group 0.5 per set (./muscles), the strongest group fills the bar.
  */
 export default function MuscleBars({ entries, limit = 5 }: { entries: { primary: string; secondary: string[]; sets: number }[]; limit?: number }) {
   const totals = new Map<string, number>();
   entries.forEach((entry) => {
-    totals.set(entry.primary, (totals.get(entry.primary) ?? 0) + entry.sets);
-    entry.secondary.forEach((muscle) => { if (muscle !== entry.primary) totals.set(muscle, (totals.get(muscle) ?? 0) + entry.sets * 0.5); });
+    groupContributions(entry.primary, entry.secondary).forEach((weight, group) => totals.set(group, (totals.get(group) ?? 0) + entry.sets * weight));
   });
   const rows = [...totals].sort((a, b) => b[1] - a[1]).slice(0, limit);
   if (!rows.length) return null;

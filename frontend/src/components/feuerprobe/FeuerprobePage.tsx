@@ -8,7 +8,9 @@ import {
   createFeuerprobeInvite, endFeuerprobeDuel, getFeuerprobe, markFeuerprobeZunderSeen, revokeFeuerprobeInvite,
   sendFeuerprobeZunder, setFeuerprobeOpenCards, startFeuerprobe,
 } from '../../api/api';
-import type { FpCourt, FpDuel, FpLane, FpLanes, FpLine, FpMonthSummary, FpOrder, FpOrders, FpState } from '../../api/api';
+import type { FpCourt, FpDuel, FpLane, FpLanes, FpLine, FpMonthSummary, FpMuscleWeekRow, FpOrder, FpOrders, FpState } from '../../api/api';
+import { partsText } from '../forge/muscles';
+import VolumeCurve from '../forge/VolumeCurve';
 import { useGoBack } from '../navigation';
 import ConfirmDialog from '../ConfirmDialog';
 import ForgeSheet from '../ForgeSheet';
@@ -128,6 +130,7 @@ export default function FeuerprobePage() {
       {duel.history.length > 1 && <FrontHistory history={duel.history} onExplain={() => explain('glutfront')} />}
       <Court duel={duel} today={state.today} onOpen={setCourtId} onExplain={explain} />
       <Week mine={state.orders} theirs={duel.rival_orders} rival={duel.rival.name} onExplain={explain} />
+      {state.muscle_week && <MuscleWeek mine={state.muscle_week.mine} theirs={state.muscle_week.theirs} rival={duel.rival.name} onExplain={explain} />}
       {duel.lanes && <Lanes lanes={duel.lanes} rival={duel.rival.name} onExplain={explain} />}
     </>}
     {state.member && !!state.chronicle?.length && <FightLog lines={state.chronicle} rival={duel?.rival.name ?? 'Gegner'} seenNr={seenNr} onOpen={setLine} onAll={() => navigate('/feuerprobe/zunftbuch')} onExplain={explain} />}
@@ -351,6 +354,46 @@ const progressOf = (order: FpOrder) => {
   const [done, total] = [Number(match[1].replace(',', '.')), Number(match[2].replace(',', '.'))];
   return total > 0 ? Math.min(1, done / total) : null;
 };
+
+/**
+ * This week's sets per muscle group on the curve: steep where the next set still brings a lot, flat
+ * where it hardly adds anything. With open cards the rival's sets stand beside. Below, where the next
+ * set is worth the most.
+ */
+function MuscleWeek({ mine, theirs, rival, onExplain }: { mine: FpMuscleWeekRow[]; theirs: FpMuscleWeekRow[] | null; rival: string; onExplain: (c: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const total = mine.reduce((sum, row) => sum + row.funken, 0);
+  const best = [...mine].sort((a, b) => b.next_funken - a.next_funken).slice(0, 2);
+  const theirsBy = new Map((theirs ?? []).map((row) => [row.group, row]));
+  return <section>
+    <Heading title="Sätze der Woche" chapter="saetze" onExplain={onExplain}
+      right={<span className="text-[13px] font-semibold tabular-nums" style={{ color: ME_HOT }}>{de(total, 0)} Funken</span>} />
+    <div className="rounded-2xl px-3.5 py-3" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${LINE}` }}>
+      <p className="text-[12.5px] leading-snug" style={{ color: DIM }}>
+        Der nächste Satz bringt am meisten bei {best.map((row) => `${row.muscle} (+${de(row.next_funken, 1)})`).join(' und ')}.
+      </p>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="tap mt-1.5 flex items-center gap-1 text-[12px] font-medium" style={{ color: ME }}>
+        {open ? 'Weniger' : 'Alle Muskelgruppen'}<ChevronDown size={14} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+      </button>
+      {open && <ul className="forge-expand mt-2 flex flex-col gap-2">
+        {theirs && <li className="grid items-center gap-x-2.5 text-[10.5px]" style={{ gridTemplateColumns: '88px 1fr 34px 34px', color: FAINT }}>
+          <span /><span /><span className="text-right">du</span><span className="truncate text-right" style={{ color: RIVAL_HOT }}>{rival}</span>
+        </li>}
+        {mine.map((row) => {
+          const other = theirsBy.get(row.group);
+          return <li key={row.group} className="grid items-center gap-x-2.5" style={{ gridTemplateColumns: theirs ? '88px 1fr 34px 34px' : '88px 1fr 34px' }}
+            aria-label={`${row.muscle}: ${de(row.sets, 1)} Sätze, ${de(row.funken, 1)} Funken, nächster Satz plus ${de(row.next_funken, 1)}${other ? `; ${rival} ${de(other.sets, 1)} Sätze` : ''}`}>
+            <span className="truncate text-[12.5px]" style={{ color: row.sets ? TEXT : DIM }}>{row.muscle}</span>
+            <VolumeCurve sets={row.sets} width={140} height={24} animate={false} />
+            <span className="text-right text-[12px] font-semibold tabular-nums" style={{ color: row.sets ? ME_HOT : FAINT }}>{de(row.sets, 1)}</span>
+            {theirs && <span className="text-right text-[12px] tabular-nums" style={{ color: other?.sets ? RIVAL_HOT : FAINT }}>{de(other?.sets ?? 0, 1)}</span>}
+            {row.parts.length > 0 && <span className="col-start-2 col-end-5 truncate text-[10.5px]" style={{ color: FAINT }}>{partsText(row.parts)}</span>}
+          </li>;
+        })}
+      </ul>}
+    </div>
+  </section>;
+}
 
 /** This week's Aufträge with their progress; the rival's week as one line of dots. */
 function Week({ mine, theirs, rival, onExplain }: { mine?: FpOrders; theirs?: FpOrders; rival: string; onExplain: (c: string) => void }) {

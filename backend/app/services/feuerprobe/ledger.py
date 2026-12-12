@@ -82,6 +82,9 @@ def reconcile(db: Session, user_id, expected: list[Expected], *, rules_scope: tu
                 reason = f"freigegeben: {item.reason}"
             elif previous.provisional and not item.provisional:
                 reason = f"Abstich: {item.reason}"
+            elif previous.version != rules.RULES.get(item.rule, 1):
+                reason = (f"Regeländerung {rules.rule_label(item.rule)}, Korrektur zu #{previous.id}: "
+                          f"neu {de(target, 1)} statt {de(booked, 1)} · {item.reason}")
             else:
                 reason = f"Korrektur zu #{previous.id}: neu {de(target, 1)} statt {de(booked, 1)} · {item.reason}"
             new.append(_new_line(user_id, item, kind="korrektur", funken=target - booked, corrects=previous, reason=reason))
@@ -162,6 +165,11 @@ def day_sums(db: Session, user_id, settled: date | None = None) -> list[tuple[da
 
 def heat_at(sums: list[tuple[date, float, bool]], day: date) -> float:
     return sum(value * rules.decay((day - d).days) for d, value, _ in sums if d <= day)
+
+
+def window_at(sums: list[tuple[date, float, bool]], day: date) -> float:
+    """The Funken of the ``FRONT_WINDOW_DAYS`` days up to ``day``, undecayed: what the Glutfront compares."""
+    return sum(value for d, value, _ in sums if 0 <= (day - d).days < rules.FRONT_WINDOW_DAYS)
 
 
 def standing(db: Session, user_id, today: date, settled: date) -> Standing:

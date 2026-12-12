@@ -1,6 +1,8 @@
 import { Check } from 'lucide-react';
 import { motion } from 'motion/react';
-import type { RecapRecord, WeeklyRecap } from './types';
+import type { RecapMuscle, RecapRecord, WeeklyRecap } from './types';
+import { ZONE_COLORS, partsText, rowFrom } from '../forge/muscles';
+import VolumeCurve from '../forge/VolumeCurve';
 import { CountUp } from './CountUp';
 import { WEEKDAYS, fmt, formatMinutes, signed } from './format';
 
@@ -84,60 +86,46 @@ export function RecordsSlide({ recap }: { recap: { records: RecapRecord[] } }) {
   </div>;
 }
 
-const STATUS = {
-  under: { color: '#ff9f6e', label: 'unter dem Minimum' },
-  working: { color: 'rgba(227,237,243,0.55)', label: 'wirksam' },
-  optimal: { color: '#8fe0b5', label: 'optimaler Bereich' },
-} as const;
-
-const statusOf = (muscle: WeeklyRecap['muscles'][number]): keyof typeof STATUS =>
-  muscle.sets < muscle.mev ? 'under' : muscle.sets >= muscle.mav_low && muscle.sets > 0 ? 'optimal' : 'working';
+const CURVE_TRACK = 'rgba(227,237,243,0.22)';
+const pctText = (share: number) => `${Math.round(share * 100)} %`;
 
 /**
- * Every muscle group, most-trained first, coloured by where its weekly sets land: under the minimum
- * for growth, working, or in the productive range. The biggest gap is called out below.
+ * Every muscle group on its volume curve, most-trained first: the curve flattens, so the first sets of
+ * a group bring the most and beyond about 16 a week hardly anything. Below each group the parts that
+ * were trained. The group lowest on its curve is called out against the most saturated one.
  */
-export function MusclesSlide({ recap, title = 'Wo deine Sätze hingingen' }: { recap: { muscles: WeeklyRecap['muscles'] }; title?: string }) {
-  const muscles = [...recap.muscles].sort((a, b) => b.sets - a.sets || b.mev - a.mev);
-  const scale = Math.max(10, ...muscles.map((muscle) => muscle.sets)) * 1.12;
-  const below = muscles.filter((muscle) => muscle.sets < muscle.mev).sort((a, b) => (a.sets - a.mev) - (b.sets - b.mev));
-  const worst = below[0];
-  const revealAt = 0.5 + muscles.length * 0.07 + 0.5;
+export function MusclesSlide({ recap, title = 'Wo deine Sätze hingingen' }: { recap: { muscles: RecapMuscle[] }; title?: string }) {
+  const rows = recap.muscles.map(rowFrom).sort((a, b) => b.sets - a.sets);
+  const low = rows.filter((row) => row.zone === 'wenig').sort((a, b) => a.sets - b.sets);
+  const top = rows[0];
+  const worst = low[0];
+  const revealAt = 0.5 + rows.length * 0.07 + 0.5;
   return <div className="recap-slide">
     <h2 className="text-[32px] font-semibold leading-[1.08] tracking-tight">{title}</h2>
     <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium" aria-label="Legende">
-      {Object.values(STATUS).map((status) => <li key={status.label} className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: status.color }} />{status.label}
+      {(Object.keys(ZONE_COLORS) as (keyof typeof ZONE_COLORS)[]).map((zone) => <li key={zone} className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: ZONE_COLORS[zone] }} />{zone}
       </li>)}
     </ul>
-    <ul className="mt-5 flex flex-col gap-[7px]">
-      {muscles.map((muscle, index) => {
-        const status = statusOf(muscle);
-        return <li key={muscle.muscle} className="grid items-center gap-3" style={{ gridTemplateColumns: '96px 1fr' }}>
-          <span className="truncate text-[15px] font-medium" style={{ opacity: muscle.sets ? 1 : 0.65 }}>{muscle.muscle}</span>
-          <div className="flex h-[25px] items-center gap-2" aria-label={`${muscle.sets} Sätze, ${STATUS[status].label}`}>
-            {muscle.sets > 0 && <motion.span
-              className="h-full rounded-r-[5px] rounded-l-[2px]"
-              style={{ background: STATUS[status].color }}
-              initial={{ width: 0 }}
-              animate={{ width: `${(muscle.sets / scale) * 100}%` }}
-              transition={{ delay: 0.5 + index * 0.07, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            />}
-            <motion.span
-              className="text-[14px] font-bold tabular-nums"
-              style={{ color: status === 'under' ? STATUS.under.color : 'var(--recap-fg)' }}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 + index * 0.07 }}
-            >{fmt(muscle.sets, muscle.sets % 1 ? 1 : 0)}</motion.span>
-          </div>
-        </li>;
-      })}
+    <ul className="mt-4 flex flex-col gap-[6px]">
+      {rows.map((row, index) => <motion.li
+        key={row.muscle}
+        className="grid items-center gap-x-3"
+        style={{ gridTemplateColumns: '96px 1fr 36px' }}
+        initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + index * 0.07, duration: 0.4 }}
+        aria-label={`${row.muscle}: ${fmt(row.sets, row.sets % 1 ? 1 : 0)} Sätze, ${row.zone}${row.parts.length ? `, ${partsText(row.parts)}` : ''}`}
+      >
+        <span className="truncate text-[15px] font-medium" style={{ opacity: row.sets ? 1 : 0.65 }}>{row.muscle}</span>
+        <VolumeCurve sets={row.sets} width={170} height={26} track={CURVE_TRACK} />
+        <span className="text-right text-[14px] font-bold tabular-nums" style={{ color: ZONE_COLORS[row.zone] }}>{fmt(row.sets, row.sets % 1 ? 1 : 0)}</span>
+        {row.parts.length > 0 && <span className="recap-dim col-start-1 col-end-4 -mt-0.5 truncate text-[11.5px]">{partsText(row.parts)}</span>}
+      </motion.li>)}
     </ul>
-    <div className="mt-auto pt-5">
-      {worst && <motion.p className="text-[19px] font-semibold leading-snug" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: revealAt }}>
-        {worst.sets === 0
-          ? <>{worst.muscle}: diese Woche kein einziger Satz, für Muskelaufbau braucht es mindestens {fmt(worst.mev)}. </>
-          : <>{worst.muscle}: {fmt(worst.sets, worst.sets % 1 ? 1 : 0)} {worst.sets === 1 ? 'Satz' : 'Sätze'}, für Muskelaufbau braucht es mindestens {fmt(worst.mev)}. </>}
-        {below.length > 1 && <span className="recap-dim font-normal">{below.length - 1 === 1 ? 'Eine weitere Gruppe liegt' : `${below.length - 1} weitere Gruppen liegen`} unter dem Minimum.</span>}
+    <div className="mt-auto pt-4">
+      {worst && top && worst !== top && <motion.p className="text-[19px] font-semibold leading-snug" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: revealAt }}>
+        {worst.muscle}: {worst.sets === 0 ? 'diese Woche kein Satz' : `${fmt(worst.sets, worst.sets % 1 ? 1 : 0)} ${worst.sets === 1 ? 'Satz' : 'Sätze'}`}.
+        {' '}Ein Satz mehr bringt hier {pctText(worst.next_gain)}, bei {top.muscle} nur noch {pctText(top.next_gain)}.
+        {low.length > 1 && <span className="recap-dim font-normal"> {low.length - 1 === 1 ? 'Eine weitere Gruppe hat' : `${low.length - 1} weitere Gruppen haben`} kaum Sätze.</span>}
       </motion.p>}
     </div>
   </div>;

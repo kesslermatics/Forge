@@ -16,7 +16,6 @@ import asyncio
 import hashlib
 import json
 import logging
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -25,10 +24,10 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import ForgeSessionStory, ForgeWorkoutSession, User
-from app.services.ai_service import _canonical_forge_muscle, _clean_json, _openai_client
-from app.services.analytics_tools import LANDMARKS
+from app.services import muscles
+from app.services.ai_service import _clean_json, _openai_client
 from app.services.forge_session_adapter import LOCAL_TZ, completed_forge_workouts
-from app.services.weekly_recap import MUSCLE_LABELS, _comparison, _text
+from app.services.weekly_recap import _comparison, _text
 
 log = logging.getLogger(__name__)
 
@@ -100,28 +99,23 @@ def _verdict(best: dict | None, last: dict | None) -> tuple[str, float | None]:
 
 
 def _muscles(today: dict, week: list[dict]) -> list[dict]:
-    """Muscles hit today: effective sets today and this week so far (primary 1, secondary 0.5)."""
-    def count(workouts: list[dict]) -> dict[str, float]:
-        sets: dict[str, float] = defaultdict(float)
+    """Muscle groups hit today: sets today and this week so far, the week's point on the volume curve and its parts."""
+    def tally(workouts: list[dict]) -> muscles.Tally:
+        out = muscles.Tally()
         for workout in workouts:
             for exercise in workout.get("exercises", []):
-                number = len(_working(exercise))
-                if not number:
-                    continue
-                primary = _canonical_forge_muscle(exercise.get("muscle_group"), fallback="Other")
-                sets[primary] += number
-                for secondary in exercise.get("secondary_muscle_groups") or []:
-                    name = _canonical_forge_muscle(secondary, fallback="")
-                    if name and name != primary:
-                        sets[name] += 0.5 * number
-        return sets
+                out.add(exercise.get("muscle_group"), exercise.get("secondary_muscle_groups") or [], len(_working(exercise)))
+        return out
 
-    today_sets, week_sets = count([today]), count(week)
-    rows = [
-        {"muscle": MUSCLE_LABELS.get(muscle, muscle), "today": round(today_sets[muscle] * 2) / 2,
-         "week": round(week_sets[muscle] * 2) / 2, "mev": mev, "mav_low": mav_low, "mav_high": mav_high}
-        for muscle, (mev, mav_low, mav_high, _mrv) in LANDMARKS.items() if today_sets.get(muscle)
-    ]
+    today_tally, week_tally = tally([today]), tally(week)
+    rows = []
+    for group in muscles.GROUPS:
+        if not today_tally.groups.get(group):
+            continue
+        row = muscles.group_row(group, week_tally.groups.get(group, 0.0), week_tally)
+        row["today"] = round(today_tally.groups[group] * 2) / 2
+        row["week"] = row.pop("sets")
+        rows.append(row)
     rows.sort(key=lambda row: (-row["today"], -row["week"]))
     return rows
 
@@ -250,7 +244,7 @@ SYSTEM_PROMPT = """You write the short story Forge, a personal training coach ap
 You get the numbers of the workout that just ended; they are correct and final. Return JSON only:
 {
   "headline": "max 60 characters, a punchy line about THIS workout (e.g. the record, the comeback, the grind). No emoji, no exclamation spam.",
-  "coach": "1-2 sentences, max 220 characters. One concrete observation from the data (an exercise that moved, a stall, a muscle close to its weekly range, a note the user wrote) and what to take into the next session. Never invent numbers; only use numbers from the input.",
+  "coach": "1-2 sentences, max 220 characters. One concrete observation from the data (an exercise that moved, a stall, a muscle group still low on its weekly volume curve or already saturated, a note the user wrote) and what to take into the next session. Never invent numbers; only use numbers from the input.",
   "comparison": {"singular": "Elefantenbaby", "plural": "Elefantenbabys", "unit_kg": 100}
 }
 comparison: an everyday object, animal or thing whose typical weight makes the moved volume tangible; fun and surprising, not a car every time.

@@ -908,8 +908,19 @@ export interface ForgePlanOverview {
     mode: ForgeProgramMode;
     /** Sessions per week the check assumes (weekly plan: scheduled days; rotation: trained over four weeks). */
     sessions_per_week: number;
-    muscles: { muscle: string; sets: number; mev: number; mav_low: number; mav_high: number }[];
+    /** Every counted muscle group: sets per week, the point on the volume curve and the parts trained. */
+    muscles: ForgeMuscleRow[];
   };
+}
+/** One muscle group's week (see components/forge/muscles.ts): sets, curve share, the next set's gain, zone, parts. */
+export interface ForgeMuscleRow {
+  group: string;
+  muscle: string;
+  sets: number;
+  share: number;
+  next_gain: number;
+  zone: 'wenig' | 'wirksam' | 'stark' | 'gesättigt';
+  parts: { part: string; label: string; sets: number }[];
 }
 export const getForgePlanOverview = () => apiRequest<ForgePlanOverview>('/api/forge/plan-overview', { cache: 'no-store' });
 
@@ -1414,7 +1425,7 @@ export interface FpCourt {
 }
 export interface FpDuel {
   id: string; started_on: string; stake: string | null; running: boolean; rival: FpPerson; share: number;
-  leader: 'me' | 'rival' | null; lead_days: { me: number; rival: number }; history: { day: string; share: number }[];
+  leader: 'me' | 'rival' | null; lead_days: { me: number; rival: number }; front_funken?: { me: number; rival: number }; history: { day: string; share: number }[];
   open_cards: { mine: boolean; theirs: boolean };
   zunder: { received: { message: string; day: string; seen: boolean } | null; sent_today: boolean; options: string[] };
   lanes?: FpLanes; courts?: FpCourt[]; next_court?: { zwischen: string; monat: string }; rival_orders?: FpOrders;
@@ -1437,7 +1448,10 @@ export interface FpState {
   member: boolean; today: string; settled_until: string; first_scoring_day: string; me: FpPerson; duel: FpDuel | null;
   invite: { token: string; stake: string | null; expires_at: string } | null; courts_unseen: number;
   orders?: FpOrders; chronicle?: FpLine[];
+  /** This week's sets per muscle group on the curve (R-SATZ); the rival's only with open cards on both sides. */
+  muscle_week?: { week: string; mine: FpMuscleWeekRow[]; theirs: FpMuscleWeekRow[] | null };
 }
+export type FpMuscleWeekRow = ForgeMuscleRow & { funken: number; next_funken: number };
 export interface FpInvitePreview { from: string; stake: string | null; expires_at: string; state: 'offen' | 'zurueckgezogen' | 'angenommen' | 'abgelaufen' | 'eigene' | 'schon_im_duell' }
 export interface FpLineDetail { line: FpLine; history: FpLine[]; net: number }
 

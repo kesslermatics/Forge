@@ -26,32 +26,41 @@ def close(a: float, b: float, tol: float = 0.05) -> bool:
     return abs(a - b) <= tol
 
 
-def week(muscle: str, n: int, weight: float = 1.0) -> float:
+def week(n: float, weight: float = 1.0) -> float:
     counter, total = 0.0, 0.0
-    for _ in range(n):
-        result = rules.set_funken(counter, weight, muscle)
-        counter, total = result.counter_after, total + result.funken
+    while counter + weight <= n + 1e-9:
+        total += rules.set_funken(counter, weight)
+        counter += weight
     return total
 
 
-# ── R-SATZ ───────────────────────────────────────────────────────────────────────
+# ── R-SATZ v2: the curve per muscle group ────────────────────────────────────────
 
-def test_sets_chest_example_90():
-    assert week("Chest", 12) == 90
-
-
-def test_sets_more_never_less_and_zero_above_maximum():
-    totals = [week("Chest", n) for n in range(30)]
-    assert all(b >= a for a, b in zip(totals, totals[1:]))
-    assert week("Chest", 23) - week("Chest", 22) == 0
+def test_sets_curve_values():
+    assert close(week(8), 37.9) and close(week(10), 42.8) and close(week(16), 51.9) and close(week(20), 55.1)
+    assert week(100) < rules.SET_MAX
 
 
-def test_sets_no_free_minimum_bonus_when_minimum_is_zero():
-    assert rules.set_funken(0, 0.5, "Glutes").funken == 2.5
+def test_sets_more_never_less_and_each_set_worth_less():
+    gains = [rules.set_funken(n, 1) for n in range(30)]
+    assert all(g > 0 for g in gains) and all(b < a for a, b in zip(gains, gains[1:]))
 
 
-def test_sets_half_sets_cross_thresholds():
-    assert rules.set_funken(7.5, 1, "Chest").funken == 15
+def test_sets_balance_beats_piling():
+    assert 2 * week(10) > week(20) + week(0) + 30
+
+
+def test_sets_half_sets_sum_to_whole_sets():
+    assert close(week(6, 0.5), week(6), 0.01)
+
+
+def test_set_bookings_count_groups_not_parts():
+    """Pulldowns name Lats (Back) with Upper Back and Biceps: Back gets 1 per set, never 1.5; Biceps ½."""
+    s = session("s1", date(2026, 12, 2), [("Latzug", "Lats", [(60, 10)] * 4)], secondaries=("Upper Back", "Biceps Short Head"))
+    item = by_rule(engine.set_bookings(snapshot(sessions=[s]), {}), "R-SATZ")[0]
+    sets = {m["muscle"]: m["sets"] for m in item.inputs["muscles"]}
+    assert sets == {"Rücken": 4.0, "Bizeps": 2.0}
+    assert close(item.funken, week(4) + week(2), 0.1)
 
 
 # ── R-PR ─────────────────────────────────────────────────────────────────────────
@@ -73,7 +82,17 @@ def test_pr_examples():
 def test_pr_burn_in_reentry_cap():
     assert rules.pr_funken(117, 111, lifetime_index=1, gap_days=4, n_month=1).reason == "einbrennen"
     assert rules.pr_funken(113.5, 110.2, lifetime_index=5, gap_days=96, n_month=0).reason == "wiedereinstieg"
-    assert rules.pr_funken(200, 100, lifetime_index=9, gap_days=1, n_month=9).funken == 40
+    assert rules.pr_funken(106, 100, lifetime_index=9, gap_days=1, n_month=9).funken == 40
+    assert rules.pr_funken(200, 100, lifetime_index=9, gap_days=1, n_month=9).funken == 20   # far beyond: half
+
+
+def test_pr_bell_beyond_eight_percent():
+    def funken(delta: float) -> float:
+        return rules.pr_funken(100 * (1 + delta), 100, lifetime_index=9, gap_days=3, n_month=3).funken
+    assert close(funken(0.025), 20.0) and funken(0.05) == funken(0.08) == 40
+    assert close(funken(0.167), 26.1) and close(funken(0.19), 23.0, 0.1)
+    values = [funken(d / 100) for d in range(8, 31)]
+    assert all(a >= b for a, b in zip(values, values[1:])) and min(values) >= 20
 
 
 def test_pr_splitting_below_cap_is_neutral():
@@ -98,6 +117,21 @@ def test_difficulty_guards():
     assert rules.difficulty(2000, 2000, 70, "halten") == 1.0
     capped = rules.difficulty(2000, 800, 63.4, "defizit")
     assert capped == rules.difficulty(2000, 2000 - 63.4 * 11, 63.4, "defizit")
+
+
+def test_pr_phase_factor():
+    assert rules.pr_phase_factor(2000, 1500, 63.4, "defizit") == rules.difficulty(2000, 1500, 63.4, "defizit")
+    assert rules.pr_phase_factor(2000, 2000, 70, "halten") == 1.0
+    assert rules.pr_phase_factor(None, 2300, 70, "ueberschuss") == 1.0
+    assert rules.pr_phase_factor(3000, 2900, 70, "ueberschuss") == 1.0              # goal against the phase
+    small, big, dirty = (rules.pr_phase_factor(3000, 3000 + gap, 80, "ueberschuss") for gap in (200, 500, 1000))
+    assert round(small, 2) == 0.80 and round(big, 2) == 0.66 and dirty < big < small < 1   # no healthy-pace cap
+    # without an estimate the weight goal's pace stands in: 75.7 → 82 kg in 112 days at 2850 kcal ≈ +433 kcal
+    implied = rules.implied_tdee(2850, 75.7, 82.0, 112)
+    assert close(implied, 2850 - 433.1, 0.5) and round(rules.pr_phase_factor(implied, 2850, 75.7, "ueberschuss"), 2) == 0.65
+    assert rules.implied_tdee(2850, 75.7, 82.0, 0) is None and rules.implied_tdee(None, 75.7, 82.0, 30) is None
+    assert rules.pr_funken(102, 100, lifetime_index=9, gap_days=3, n_month=3, p=0.5).funken == \
+        0.5 * rules.pr_funken(102, 100, lifetime_index=9, gap_days=3, n_month=3).funken
 
 
 # ── R-KCAL / R-PROT ──────────────────────────────────────────────────────────────
@@ -163,12 +197,31 @@ def test_temperature_scale():
 
 
 def test_sick_week_recovers():
-    def heat(skip: bool, day: int) -> float:
-        bookings = [(d, 600 / 7) for d in range(-200, 40) if not (skip and 0 <= d < 7)]
-        return sum(f * rules.decay(day - d) for d, f in bookings if d <= day)
-    shares = [round(100 * rules.front_share(heat(True, t), heat(False, t))) for t in (6, 13, 20, 27)]
-    assert shares == [33, 43, 47, 48]
+    # The front compares the last 7 days: a week off empties it, a week back fills it again.
+    def window(skip: bool, day: int) -> float:
+        return sum(600 / 7 for d in range(day - 6, day + 1) if not (skip and 0 <= d < 7))
+    shares = [round(100 * rules.front_share(window(True, t), window(False, t))) for t in (3, 6, 10, 13)]
+    assert shares == [30, 0, 36, 50]
     assert rules.leader(0.519) is None and rules.leader(0.52) == "a" and rules.leader(0.48) == "b" and rules.leader(0.49) is None
+
+
+def test_front_ignores_the_training_rhythm():
+    """Same Funken per week, different days and frequency: the 7-day window always stands at 50 %."""
+    from app.services.feuerprobe import ledger
+
+    def sums(weekdays: set[int], funken: float) -> list[tuple[date, float, bool]]:
+        start = date(2026, 1, 5)   # a Monday
+        return [(start + timedelta(days=i), funken, False) for i in range(70) if i % 7 in weekdays]
+
+    pairs = [(sums({0, 2, 4}, 100), sums({1, 3, 5}, 100)), (sums({0, 2, 4}, 100), sums({2, 4, 6}, 100)),
+             (sums({0}, 300), sums({0, 2, 4}, 100)), (sums({0}, 300), sums({3}, 300))]
+    for a, b in pairs:
+        for i in range(14, 70):
+            day = date(2026, 1, 5) + timedelta(days=i)
+            assert rules.leader(rules.front_share(ledger.window_at(a, day), ledger.window_at(b, day))) is None
+    more = sums({0, 2, 4}, 110)
+    day = date(2026, 2, 20)
+    assert rules.leader(rules.front_share(ledger.window_at(more, day), ledger.window_at(sums({1, 3, 5}, 100), day))) == "a"
 
 
 def test_lane_examples():

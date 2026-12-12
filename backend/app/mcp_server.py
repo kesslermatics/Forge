@@ -278,9 +278,10 @@ async def get_volume_and_frequency_analysis(
     weeks: Annotated[int, Field(ge=1, le=26, description="Complete weeks to analyse (default 8)")] = 8,
     end_date: Annotated[str | None, Field(description="YYYY-MM-DD; default today")] = None,
 ) -> dict[str, Any]:
-    """Weekly effective hard sets and frequency per muscle group, compared with MEV/MAV/MRV landmarks.
+    """Weekly effective hard sets and frequency per muscle group, with the parts trained and the volume curve.
 
-    Secondary muscles count 0.5 set. Flags neglected muscles and overreaching risk.
+    Sets count per group (primary 1, each other group named as secondary 0.5, never more than 1 per set). Each group sits
+    on a curve with diminishing returns (share = 1 − e^(−sets/8)): zones wenig < 4, wirksam < 10, stark < 16, gesättigt.
     """
     return await _call("get_volume_and_frequency_analysis", _range_args(weeks=weeks, end_date=end_date))
 
@@ -535,10 +536,10 @@ async def list_exercises() -> dict[str, Any]:
 @mcp.tool()
 async def create_exercise(
     name: Annotated[str, Field(min_length=1, max_length=255)],
-    primary_muscle_group: Annotated[str, Field(description="One of the muscle_groups from list_exercises options (e.g. Chest, Lats, Quadriceps)")],
+    primary_muscle_group: Annotated[str, Field(description="One of the muscle_groups from list_exercises options, preferably the precise part (e.g. Upper Chest, Lats, Triceps Long Head); follow muscle_rules")],
     equipment: Literal["none", "barbell", "dumbbell", "kettlebell", "cable", "machine", "other"] = "other",
     icon: Annotated[str, Field(description="One of the icons from list_exercises options")] = "Dumbbell",
-    secondary_muscle_groups: Annotated[list[str], Field(max_length=8)] = [],
+    secondary_muscle_groups: Annotated[list[str], Field(max_length=3, description="At most 3 textbook synergists, see muscle_rules")] = [],
     machine_profile_ids: Annotated[list[UUID] | None, Field(max_length=20, description="Machine/cable exercises only")] = None,
 ) -> dict[str, Any]:
     """Create a new exercise in the library."""
@@ -556,7 +557,7 @@ async def update_exercise(
     primary_muscle_group: str | None = None,
     equipment: Literal["none", "barbell", "dumbbell", "kettlebell", "cable", "machine", "other"] | None = None,
     icon: str | None = None,
-    secondary_muscle_groups: Annotated[list[str] | None, Field(max_length=8, description="Replaces the whole list")] = None,
+    secondary_muscle_groups: Annotated[list[str] | None, Field(max_length=3, description="Replaces the whole list; at most 3 textbook synergists, see muscle_rules")] = None,
     machine_profile_ids: Annotated[list[UUID] | None, Field(max_length=20, description="Replaces the linked profiles")] = None,
 ) -> dict[str, Any]:
     """Edit an exercise. Only the fields you pass change. Past workouts keep their original snapshot."""
