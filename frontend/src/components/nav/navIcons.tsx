@@ -49,3 +49,12 @@ export function ApertureIcon(props: IconProps) {
     <path d="M9.69 16 3.95 6.06" /><path d="M14.31 16H2.83" /><path d="m16.62 12-5.74 9.94" />
   </Frame>;
 }
+
+/** Ragnarök: the Schmiedestadt's skyline with the forge's glow behind it. */
+export function RagnarokIcon(props: IconProps) {
+  return <Frame {...props} size={props.size ?? 26}>
+    <circle cx="12" cy="10.5" r="5.2" fill="currentColor" fillOpacity={props.active ? 0.32 : 0.16} stroke="none" />
+    <path d="M2.5 20.5v-5l2.2-1.6 2.2 1.6v-3.6l2.6-2.2 2.6 2.2V9.2L12 7.6l-.1 1.6h.2v2.7l2.6-2.2 2.6 2.2v3.6l2.2-1.6 2.2 1.6v5Z" style={fill(props.active)} />
+    <path d="M10.6 20.5v-2.6a1.4 1.4 0 0 1 2.8 0v2.6" />
+  </Frame>;
+}

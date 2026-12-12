@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     openai_reasoning_effort: str = Field(default=os.getenv("OPENROUTER_REASONING_EFFORT", "medium"), validation_alias="OPENROUTER_REASONING_EFFORT")
     # The weekly recap runs once a week, so it may use a stronger model; empty = OPENROUTER_MODEL.
     recap_model: str = os.getenv("RECAP_MODEL", "")
+    # Ragnarök while it is being built: comma-separated usernames that see the game ("*" = everyone).
+    ragnarok_users: str = os.getenv("RAGNAROK_USERS", "")
 
     # Google Health API OAuth (optional until the integration is enabled in Google Cloud)
     google_health_client_id: str = os.getenv("GOOGLE_HEALTH_CLIENT_ID", "")

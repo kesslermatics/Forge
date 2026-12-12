@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { haptic } from '../navigation';
 import { hasLeaveGuard, requestLeave } from '../forge/leaveGuard';
-import { AnvilIcon, CoachIcon, FuelIcon, HearthIcon } from './navIcons';
+import { AnvilIcon, CoachIcon, FuelIcon, HearthIcon, RagnarokIcon } from './navIcons';
 import QuickMenu from './QuickMenu';
 import { TABS, markTabSwitch, rememberPath, rememberedPath, tabOf } from './tabs';
 import type { TabDef, TabId } from './tabs';
@@ -16,7 +16,7 @@ const IDLE = 'rgba(255,247,235,0.38)';
 const LIVE = '#ffb35c';
 
 const ICONS: Record<TabId, (props: { active: boolean }) => React.ReactNode> = {
-  home: HearthIcon, plan: AnvilIcon, coach: CoachIcon, fuel: FuelIcon,
+  home: HearthIcon, plan: AnvilIcon, game: RagnarokIcon, coach: CoachIcon, fuel: FuelIcon,
 };
 
 function elapsed(startedAt: string, now: number) {
@@ -76,12 +76,13 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   return <>
     <nav className="fixed bottom-0 left-0 right-0 z-40" aria-label="Hauptnavigation" aria-hidden={hidden || undefined}
       style={{ background: 'rgba(16,14,11,0.94)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(255,255,255,0.06)', transform: hidden ? 'translateY(110%)' : 'none', transition: 'transform 0.2s ease' }}>
-      <div className="mx-auto grid h-16 max-w-2xl grid-cols-4">
+      <div className="mx-auto grid h-16 max-w-2xl grid-cols-5">
         {TABS.map((tab) => {
           const live = tab.id === 'plan' && status.session !== null;
           const active = current?.id === tab.id;
           const color = live ? LIVE : tab.color;
           const dot = !active && tab.id === 'home' && (status.recapNew || status.photoDue);
+          if (tab.id === 'game') return <GameEmblem key={tab.id} active={active} color={tab.color} onPress={() => press(tab)} />;
           return <TabButton key={tab.id} tab={tab} active={active} live={live} color={color} dot={dot} reduce={Boolean(reduce)}
             label={live && status.session ? <LiveClock startedAt={status.session.startedAt} /> : tab.label}
             ariaLabel={`${live ? 'Training läuft, zurück zum Training' : tab.label}${dot ? ', neu' : ''}`}
@@ -133,5 +134,26 @@ function TabButton({ tab, active, live, color, dot, reduce, label, ariaLabel, on
       {dot && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full" style={{ background: tab.color, boxShadow: `0 0 6px ${tab.color}`, border: '1.5px solid #100e0b' }} />}
     </span>
     <span className={`relative text-[10px] font-medium tracking-wide ${live ? 'forge-number' : ''}`} style={{ color: lit ? color : 'rgba(255,247,235,0.32)', transition: 'color 0.25s' }}>{label}</span>
+  </button>;
+}
+
+/**
+ * Ragnarök in the middle of the bar: a raised round emblem in night blue with the city's skyline and the
+ * forge glow, so the game reads as its own place. It has no quick menu.
+ */
+function GameEmblem({ active, color, onPress }: { active: boolean; color: string; onPress: () => void }) {
+  return <button type="button" aria-label="Ragnarök" aria-current={active ? 'page' : undefined} onClick={onPress}
+    className="relative flex select-none flex-col items-center justify-end gap-1 pb-[7px]" style={{ WebkitTapHighlightColor: 'transparent' }}>
+    <span className={`absolute left-1/2 top-[-17px] flex h-[54px] w-[54px] -translate-x-1/2 items-center justify-center rounded-full ${active ? '' : 'rg-emblem-idle'}`}
+      style={{
+        background: 'radial-gradient(circle at 50% 35%, #1a2a4a 0%, #0b1324 70%)',
+        border: `1.5px solid ${active ? 'rgba(255,179,92,0.75)' : 'rgba(156,195,255,0.35)'}`,
+        boxShadow: active ? '0 0 0 4px rgba(16,14,11,0.94), 0 0 22px rgba(255,154,60,0.55), inset 0 0 14px rgba(255,154,60,0.25)'
+          : '0 0 0 4px rgba(16,14,11,0.94), 0 6px 18px rgba(0,0,0,0.5), inset 0 0 10px rgba(156,195,255,0.12)',
+        color: active ? '#ffb35c' : '#c9dbff', transition: 'box-shadow 0.25s, border-color 0.25s, color 0.25s',
+      }}>
+      <RagnarokIcon active={active} />
+    </span>
+    <span className="relative text-[10px] font-medium tracking-wide" style={{ color: active ? color : 'rgba(255,247,235,0.32)', transition: 'color 0.25s' }}>Ragnarök</span>
   </button>;
 }

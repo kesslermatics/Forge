@@ -16,7 +16,8 @@ from app.models import User
 from app.services import muscles
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.nutrition_native import berlin_today
-from app.services.session_story import _best, _e1rm, _key, _volume, _working
+from app.services.records import best as _best, e1rm as _e1rm, identity as _key, working as _working
+from app.services.session_story import _volume
 
 # Fatigue per muscle group: every effective set adds load that fades exponentially. A hard session for
 # one muscle (about ten sets) fills the capacity; after a day about 45 % of it is left, after two days

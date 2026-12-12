@@ -1,0 +1,115 @@
+import type { RagnarokDistrict, RagnarokLine, RagnarokState, RagnarokTrial } from '../components/ragnarok/types';
+
+/** Invented data only; /preview/ragnarok never touches the API. */
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+export const day = (offset: number) => {
+  const date = new Date(`${TODAY}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+};
+const weekday = (iso: string) => ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][new Date(`${iso}T12:00:00Z`).getUTCDay()];
+
+const stone = (name: string, sessions: number, best: string, e1rm: number | null, group: string, machine: string | null = null) =>
+  ({ id: `${name}|${machine ?? ''}`, name, machine, sessions, last: day(-(sessions % 6) - 1), best, e1rm, group });
+
+export const DISTRICTS: RagnarokDistrict[] = [
+  { key: 'brust', name: 'Brust', groups: ['Brust'], stones: [
+    stone('Bankdrücken', 14, '62,5 kg × 8', 79.2, 'Brust'), stone('Schrägbankdrücken mit Kurzhanteln', 11, '24,0 kg × 10', 32, 'Brust'),
+    stone('Butterfly', 6, '45,0 kg × 12', 63, 'Brust', 'Butterfly-Maschine')] },
+  { key: 'ruecken', name: 'Rücken', groups: ['Rücken'], stones: [
+    stone('Latzug', 13, '57,5 kg × 10', 76.7, 'Rücken'), stone('Rudern am Kabel', 12, '50,0 kg × 11', 68.3, 'Rücken'),
+    stone('Klimmzüge', 7, '9 Wiederholungen', null, 'Rücken')] },
+  { key: 'schultern', name: 'Schultern', groups: ['Schultern'], stones: [
+    stone('Seitheben am Kabel', 10, '7,5 kg × 14', 11, 'Schultern'), stone('Schulterdrücken an der Maschine', 9, '45,0 kg × 9', 58.5, 'Schultern')] },
+  { key: 'arme', name: 'Arme', groups: ['Bizeps', 'Trizeps'], stones: [
+    stone('Bizepscurls mit Kurzhanteln', 8, '14,0 kg × 10', 18.7, 'Bizeps'), stone('Trizepsdrücken am Kabel', 9, '27,5 kg × 12', 38.5, 'Trizeps')] },
+  { key: 'beine', name: 'Beine', groups: ['Quadrizeps', 'Beinbeuger', 'Gesäß & Hüfte', 'Waden'], stones: [
+    stone('Beinpresse', 12, '140 kg × 10', 186.7, 'Quadrizeps'), stone('Beinbeuger liegend', 10, '40,0 kg × 12', 56, 'Beinbeuger'),
+    stone('Wadenheben', 5, '80,0 kg × 15', 120, 'Waden')] },
+  { key: 'rumpf', name: 'Rumpf', groups: ['Bauch'], stones: [] },
+];
+
+const line = (id: number, offset: number, rule: string, rule_name: string, title: string, xp: number, calc: string, reason: string, kind: RagnarokLine['kind'] = 'regel', flags: string[] = []): RagnarokLine =>
+  ({ id, day: day(offset), rule, rule_name, title, xp, kind, calc, reason, flags });
+
+export const CHRONICLE: RagnarokLine[] = [
+  line(31, 0, 'R-WIEG', 'Wiegen', 'Wiegen', 7.1, 'Serie 9 Tage → 5 · (1 + 0,5 · ln(1 + 9 : 7)) = 7,1', 'einmal pro Tag, ein Joker pro Woche'),
+  line(30, 0, 'R-PR', 'Bestwert', 'Bestwert · Bankdrücken', 40, '62,5 kg × 8 = e1RM 79,2 gegen 76,7 (+3,3 %) · M 1,30 → 20 · 2,00', 'neuer Bestwert'),
+  line(29, 0, 'R-SATZ', 'Sätze', 'Sätze · Push A', 112.4, 'Brust 0→9: 40,3; Schultern 0→6: 31,1; Trizeps 0→6: 31,1; Bizeps 0→1,5: 10,3', 'Wochenzähler je Muskelgruppe auf der Kurve 60 · (1 − e^(−Sätze : 8))'),
+  line(28, -1, 'R-PROT', 'Protein', 'Protein', 30, '148 / 131,2 g erreicht → 30', 'Ziel zählt zwischen 1,6 und 2,2 g pro kg'),
+  line(27, -1, 'R-KCAL', 'Kalorien', 'Kalorien', 30, '1.742 / 1.800 kcal (−3,2 %), im Band → 30', 'Band Diät: −10 bis +5 %'),
+  line(26, -1, 'R-TRACK', 'Tracken', 'Tracken', 5, '1.742 kcal ≥ 1.000 → 5', 'Tag vollständig getrackt'),
+  line(25, -1, 'R-SATZ', 'Sätze', 'Korrektur · Sätze · Pull A', -4.2, 'bisher 88,0 → 83,8', 'Korrektur zu #19: neu 83,8 statt 88,0', 'korrektur'),
+  line(24, -2, 'R-TREND', 'Wochentrend', 'Wochentrend', 41.8, 'Soll −0,38 kg/Woche, Ist −0,31 → Treffer 0,92 · Sicherheit 0,76 → 60 · 0,92 · 0,76', 'Woche 07.12.–13.12.'),
+  line(23, -2, 'R-PR', 'Bestwert', 'Bestwert · Klimmzüge', 34.6, '9 Wiederholungen = Wdh. 9 gegen 8 (+12,5 %) · M 1,73 → 20 · 1,73', 'neuer Bestwert'),
+];
+
+const STAGE = (stage: number, name: string, xp: number, floor: number, next: number | null, nextName: string | null, extra: Partial<RagnarokState['stage']> = {}) => ({
+  stage, name, title: name.split(' ')[0], image: `schmiede-${String(stage).padStart(2, '0')}`, xp, floor, next, next_name: nextName,
+  next_title: false, waiting: next !== null && xp >= next, max: stage >= 24, ...extra,
+});
+
+const trial = (overrides: Partial<RagnarokTrial>): RagnarokTrial => ({
+  id: 7, stage: 3, stage_name: 'Knecht III', title_trial: false, new_title: null, attempt: 1, area: 'ernaehrung', area_label: 'Ernährung',
+  template: 'protein_tage', task: 'An 5 Tagen das Proteinziel', hint: 'Ein Tag zählt, wenn er vollständig getrackt ist und das Proteinziel erreicht; entschieden um 4 Uhr früh.',
+  instant: false, starts_at: `${day(-3)}T19:12:00+01:00`, starts_on: day(-3), starts_weekday: weekday(day(-3)), due_on: day(4), due_weekday: weekday(day(4)),
+  days_left: 4, pending_start: false, status: 'offen',
+  progress: { done: false, have: 2, need: 5, text: '2 von 5 Tagen', missing: '3 Tage mit Proteinziel', seen: null,
+    days: [-3, -2, -1, 0, 1, 2, 3, 4].map((offset) => ({ date: day(offset), state: offset < 0 ? (offset === -2 ? 'miss' : 'ok') : offset === 0 ? 'open' : 'future' })) },
+  decided_on: null, ...overrides,
+});
+
+const base = (overrides: Partial<RagnarokState>): RagnarokState => ({
+  access: true, player: { name: 'Robert' }, started_on: day(-9), today: day(0), welcome: false,
+  stage: STAGE(3, 'Knecht III', 1012, 868, 2119, 'Bonde I', { next_title: true }),
+  arrived: { xp_before: 1012, xp: 0, last_id: 31, groups: [] }, week_xp: 432, ceremony: null, trial: null, last_trial: null,
+  heid: { pose: 'wartet', text: 'Sammle Taten, Schmied. Wenn die Glut reicht, ritze ich dir die nächste Prüfung in den Stein.', pending: false, trial_id: null },
+  districts: DISTRICTS, chronicle: CHRONICLE, ...overrides,
+});
+
+export const SCENARIOS: Record<string, { label: string; state: RagnarokState }> = {
+  welcome: { label: 'Erster Besuch', state: base({
+    welcome: true, started_on: day(0), stage: STAGE(1, 'Knecht I', 0, 0, 189, 'Knecht II'), week_xp: 0, chronicle: [],
+    heid: { pose: 'gruesst', text: 'Willkommen in der Schmiedestadt. Ich bin Heid, ich lese die Runen. Jede Tat von heute an nährt die Glut deiner Schmiede: Sätze, Bestwerte, Essen, die Waage.', pending: false, trial_id: null },
+  }) },
+  arrive: { label: 'XP kommen an', state: base({
+    stage: STAGE(3, 'Knecht III', 1171, 868, 2119, 'Bonde I', { next_title: true }),
+    arrived: { xp_before: 1012, xp: 159.5, last_id: 31, groups: [{ rule: 'R-SATZ', label: 'Sätze', xp: 112.4, lines: 1 }, { rule: 'R-PR', label: 'Bestwert', xp: 40, lines: 1 }, { rule: 'R-WIEG', label: 'Wiegen', xp: 7.1, lines: 1 }] },
+  }) },
+  days: { label: 'Prüfung: Tage', state: base({
+    stage: STAGE(2, 'Knecht II', 912, 189, 868, 'Knecht III'), trial: trial({}),
+    heid: { pose: 'zeigt', text: 'Muskeln wachsen nicht aus Rauch, Schmied. Nähre dich an mehreren Tagen so, wie der Stein es verlangt, und er wird nachgeben.', pending: false, trial_id: 7 },
+  }) },
+  sets: { label: 'Prüfung: Sätze', state: base({
+    stage: STAGE(5, 'Bonde II', 4410, 3449, 4204, 'Bonde III'),
+    trial: trial({ id: 8, stage: 6, stage_name: 'Bonde III', area: 'training', area_label: 'Training', template: 'saetze_gruppe', task: '10 Sätze Waden',
+      hint: 'Hauptmuskel zählt ganz, Hilfsmuskel halb. Nur Training ab jetzt.', instant: true, progress: { done: false, have: 4, need: 10, text: '4 von 10 Sätzen', days: null, missing: '6 Sätze Waden' } }),
+    heid: { pose: 'zeigt', text: 'Die Runen zeigen mir eine Lücke in deiner Rüstung: die Waden. Schließ sie, ehe der Stein dich weiterlässt.', pending: false, trial_id: 8 },
+  }) },
+  title: { label: 'Titelprüfung', state: base({
+    stage: STAGE(3, 'Knecht III', 2240, 868, 2119, 'Bonde I', { next_title: true }),
+    trial: trial({ id: 9, stage: 4, stage_name: 'Bonde I', title_trial: true, new_title: 'Bonde', template: 'protein_serie', task: '7 Tage in Folge das Proteinziel',
+      progress: { done: false, have: 3, need: 7, text: '3 in Folge', missing: 'die Serie beim Protein',
+        days: [-3, -2, -1, 0, 1, 2, 3, 4].map((offset) => ({ date: day(offset), state: offset < 0 ? 'ok' : offset === 0 ? 'open' : 'future' })) } }),
+    heid: { pose: 'prophezeit', text: 'Der Titel Bonde ruft. Eine Kette ohne Lücke verlangt er, Glied um Glied beim Protein. Reißt sie, knüpfst du neu.', pending: false, trial_id: 9 },
+  }) },
+  record: { label: 'Prüfung: Bestwert', state: base({
+    stage: STAGE(7, 'Drengr I', 7300, 6806, 8869, 'Drengr II'),
+    trial: trial({ id: 10, stage: 8, stage_name: 'Drengr II', area: 'training', area_label: 'Training', template: 'bestwert', task: 'Neuer Bestwert: Latzug',
+      hint: 'Zu schlagen: geschätztes Maximum 76,7 kg.', instant: true, progress: { done: false, have: 74.7, need: 76.7, text: 'noch nicht übertroffen', days: null, missing: 'der Bestwert', seen: '55,0 kg × 11' } }),
+    heid: { pose: 'zeigt', text: 'Der Stein verlangt einen neuen Bestwert am Latzug. Zieh, was du nie gezogen hast, und die Runen glühen.', pending: false, trial_id: 10 },
+  }) },
+  retry: { label: 'Nachprüfung wartet', state: base({
+    trial: trial({ id: 11, attempt: 2, pending_start: true, starts_on: day(2), starts_weekday: weekday(day(2)), due_on: day(9), due_weekday: weekday(day(9)), days_left: 9, progress: {} }),
+    last_trial: trial({ id: 7, status: 'verfehlt', decided_on: day(-1) }),
+    heid: { pose: 'liest', text: `Ruh dich aus. Bald ritze ich die Nachprüfung in den Stein. Ab ${weekday(day(2))} steht sie dort.`, pending: false, trial_id: null },
+  }) },
+  ceremony: { label: 'Aufstieg', state: base({
+    stage: STAGE(4, 'Bonde I', 2290, 2119, 3449, 'Bonde II'),
+    ceremony: { from: 3, to: 4, name: 'Bonde I', title: 'Bonde', new_title: true, from_image: 'schmiede-03', to_image: 'schmiede-04', task: '7 Tage in Folge das Proteinziel' },
+    heid: { pose: 'jubelt', text: 'Der Stein hat sich geneigt. Deine Schmiede wächst, und mit ihr dein Name.', pending: false, trial_id: null },
+  }) },
+  late: { label: 'König I', state: base({ stage: STAGE(16, 'König I', 76800, 76220, 87102, 'König II'), week_xp: 811 }) },
+  divine: { label: 'Ase III', state: base({ stage: STAGE(24, 'Ase III', 190200, 187229, null, null), week_xp: 640,
+    heid: { pose: 'verneigt', text: 'Du hast die Schmiede der Götter errichtet. Ich verneige mich, Schmied.', pending: false, trial_id: null } }) },
+};

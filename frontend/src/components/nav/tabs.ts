@@ -1,10 +1,10 @@
-export type TabId = 'home' | 'plan' | 'coach' | 'fuel';
+export type TabId = 'home' | 'plan' | 'game' | 'coach' | 'fuel';
 
 export interface TabDef {
   id: TabId;
   label: string;
   root: string;
-  /** The mood of the area: fire for training, gold for nutrition. */
+  /** The mood of the area: fire for training, gold for nutrition, night blue for the game. */
   color: string;
   owns: (path: string) => boolean;
 }
@@ -15,6 +15,8 @@ export const TABS: TabDef[] = [
   // Home also holds the progress photos (they have no tab of their own).
   { id: 'home', label: 'Home', root: '/dashboard', color: '#ff9a3c', owns: (path) => under(path, '/dashboard') || under(path, '/settings') || under(path, '/forge/progress') },
   { id: 'plan', label: 'Plan', root: '/forge', color: '#ff8a2a', owns: (path) => under(path, '/forge') && !under(path, '/forge/progress') },
+  // Ragnarök sits in the middle as a raised emblem; everyone sees the tab, only the allowlist sees the game.
+  { id: 'game', label: 'Ragnarök', root: '/ragnarok', color: '#9cc3ff', owns: (path) => under(path, '/ragnarok') },
   { id: 'coach', label: 'Coach', root: '/chat', color: '#ffbf73', owns: (path) => under(path, '/chat') },
   { id: 'fuel', label: 'Ernährung', root: '/nutrition/track', color: '#efc062', owns: (path) => under(path, '/nutrition') },
 ];

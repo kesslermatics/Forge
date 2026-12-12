@@ -571,3 +571,37 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 @keyframes coach-ember { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255,150,50,0.3)); opacity: 0.75; } 50% { filter: drop-shadow(0 0 10px rgba(255,150,50,0.9)); opacity: 1; } }
 .coach-ember { animation: coach-ember 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .coach-ember { animation: none; } }
+
+/* ── Ragnarök (night blue; components/ragnarok) ───────────── */
+.rg-building { position: absolute; display: block; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rg-building:focus-visible { outline: 3px solid #9cc3ff; outline-offset: 6px; border-radius: 18px; }
+.rg-stars {
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,0.8), transparent 60%),
+    radial-gradient(1px 1px at 27% 42%, rgba(255,255,255,0.55), transparent 60%),
+    radial-gradient(1.4px 1.4px at 44% 12%, rgba(255,255,255,0.9), transparent 60%),
+    radial-gradient(1px 1px at 63% 30%, rgba(255,255,255,0.6), transparent 60%),
+    radial-gradient(1.2px 1.2px at 78% 9%, rgba(214,230,255,0.85), transparent 60%),
+    radial-gradient(1px 1px at 88% 36%, rgba(255,255,255,0.5), transparent 60%),
+    radial-gradient(1px 1px at 6% 56%, rgba(255,255,255,0.45), transparent 60%),
+    radial-gradient(1.3px 1.3px at 54% 58%, rgba(214,230,255,0.6), transparent 60%);
+  animation: rg-twinkle 6s ease-in-out infinite alternate;
+}
+@keyframes rg-twinkle { from { opacity: 0.55; } to { opacity: 1; } }
+.rg-rune-glow { animation: rg-rune 2.6s ease-in-out infinite; }
+@keyframes rg-rune {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(255,154,60,0.35)) drop-shadow(0 10px 10px rgba(0,0,0,0.5)); }
+  50% { filter: drop-shadow(0 0 22px rgba(255,154,60,0.85)) drop-shadow(0 10px 10px rgba(0,0,0,0.5)); }
+}
+.rg-bob { animation: rg-bob 1.8s ease-in-out infinite; }
+@keyframes rg-bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -10px); } }
+.rg-sheen { background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,0.55) 50%, transparent 80%); background-size: 220% 100%; animation: rg-sheen 2.2s linear infinite; }
+@keyframes rg-sheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.rg-breathe { animation: rg-breathe 2.4s ease-in-out infinite; }
+@keyframes rg-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(156,195,255,0); } 50% { box-shadow: 0 0 14px 0 rgba(156,195,255,0.28); } }
+.rg-quill { border-radius: 2px; background: linear-gradient(90deg, rgba(156,195,255,0.15), rgba(156,195,255,0.7), rgba(156,195,255,0.15)); background-size: 200% 100%; animation: rg-sheen 1.2s linear infinite; }
+.rg-emblem-idle { animation: rg-emblem 3.2s ease-in-out infinite; }
+@keyframes rg-emblem { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 8px rgba(255,154,60,0.35)); } }
+@media (prefers-reduced-motion: reduce) {
+  .rg-stars, .rg-rune-glow, .rg-bob, .rg-sheen, .rg-breathe, .rg-quill, .rg-emblem-idle { animation: none; }
+}

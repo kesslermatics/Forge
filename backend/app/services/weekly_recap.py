@@ -36,6 +36,7 @@ from app.models import (
     WeeklyRecap, WeightEntry,
 )
 from app.services import day_notes, energy_balance, nutrition_native, profile_goals
+from app.services.records import e1rm as _e1rm, identity as _identity
 from app.services.ai_service import _canonical_forge_muscle, _clean_json, _openai_client
 from app.services import muscles
 from app.services.analytics_tools import _corridor
@@ -98,12 +99,6 @@ def _working_sets(exercise: dict) -> list[dict]:
     return [item for item in exercise.get("sets", []) if item.get("type") != "warmup"]
 
 
-def _e1rm(weight: Any, reps: Any) -> float | None:
-    if not isinstance(weight, (int, float)) or not isinstance(reps, int) or weight <= 0 or not 1 <= reps <= 12:
-        return None
-    return float(weight) if reps == 1 else weight * (1 + reps / 30)
-
-
 def _volume(workouts: list[dict]) -> float:
     return sum(
         item["weight_kg"] * item["reps"]
@@ -150,7 +145,7 @@ def _training(db: Session, user: User, start: date, end: date) -> tuple[dict, li
 
 def _records(db: Session, user: User, start: date, workouts: list[dict]) -> list[dict]:
     """Exercises whose best estimated 1RM this week beats every earlier session (same machine profile)."""
-    key = lambda exercise: (exercise.get("exercise_id") or str(exercise.get("title", "")).casefold(), exercise.get("machine_profile") or "")  # noqa: E731
+    key = _identity
     before: dict[tuple, float] = {}
     for workout in completed_forge_workouts(db, user.id, until=start - timedelta(days=1), newest_first=False):
         for exercise in workout.get("exercises", []):

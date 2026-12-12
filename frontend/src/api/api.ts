@@ -1,5 +1,6 @@
 import type { MonthlyRecap, WeeklyRecap } from '../components/recap/types';
 import type { SessionStory, SessionStoryTexts } from '../components/sessionStory/types';
+import type { HeidPose, RagnarokLine, RagnarokResponse } from '../components/ragnarok/types';
 
 /**
  * API utility for communicating with the FastAPI backend.
@@ -1396,3 +1397,14 @@ export interface UiPreferences { photo_card_due_first: boolean; weigh_in_first_m
 export const getUiPreferences = () => apiRequest<UiPreferences>('/api/preferences', { cache: 'no-store' });
 export const updateUiPreferences = (data: Partial<UiPreferences>) =>
   apiRequest<UiPreferences>('/api/preferences', { method: 'PATCH', body: JSON.stringify(data) });
+
+/* ── Ragnarök (docs/spiel-konzept.md) ───────────────────── */
+
+export const getRagnarok = () =>
+  apiRequest<RagnarokResponse>('/api/ragnarok', { cache: 'no-store' });
+export const markRagnarokSeen = (body: { booking_id?: number; stage?: number; welcomed?: boolean }) =>
+  apiRequest<{ ok: boolean }>('/api/ragnarok/seen', { method: 'POST', body: JSON.stringify(body) });
+export const getRagnarokChronicle = (beforeId?: number) =>
+  apiRequest<{ lines: RagnarokLine[] }>(`/api/ragnarok/chronicle${beforeId ? `?before_id=${beforeId}` : ''}`);
+export const getRagnarokHeid = (trialId: number) =>
+  apiRequest<{ text: string; pose: HeidPose; model: string | null }>(`/api/ragnarok/trials/${trialId}/heid`);

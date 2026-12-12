@@ -17,7 +17,6 @@ import hashlib
 import json
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import ForgeSessionStory, ForgeWorkoutSession, User
 from app.services import muscles
+from app.services.records import best as _best, e1rm as _e1rm, identity as _key, working as _working
 from app.services.ai_service import _clean_json, _openai_client
 from app.services.forge_session_adapter import LOCAL_TZ, completed_forge_workouts
 from app.services.weekly_recap import _comparison, _text
@@ -43,36 +43,6 @@ MAX_RECORDS = 3
 
 class StoryError(Exception):
     pass
-
-
-def _e1rm(weight: Any, reps: Any) -> float | None:
-    """Epley, as the app shows it live during the workout."""
-    if not isinstance(weight, (int, float)) or not isinstance(reps, int) or weight <= 0 or reps < 1:
-        return None
-    return round(weight * (1 + reps / 30), 1)
-
-
-def _working(exercise: dict) -> list[dict]:
-    return [
-        item for item in exercise.get("sets", [])
-        if item.get("type") != "warmup" and isinstance(item.get("reps"), int) and item["reps"] > 0
-    ]
-
-
-def _key(exercise: dict) -> tuple[str, str]:
-    return (exercise.get("exercise_id") or str(exercise.get("title", "")).casefold(), exercise.get("machine_profile") or "")
-
-
-def _best(sets: list[dict]) -> dict | None:
-    """Heaviest set by estimated 1RM; for bodyweight sets the one with most reps."""
-    weighted = [(value, item) for item in sets if (value := _e1rm(item.get("weight_kg"), item.get("reps")))]
-    if weighted:
-        value, item = max(weighted, key=lambda pair: pair[0])
-        return {"weight_kg": item["weight_kg"], "reps": item["reps"], "e1rm_kg": value}
-    if sets:
-        item = max(sets, key=lambda entry: entry["reps"])
-        return {"weight_kg": None, "reps": item["reps"], "e1rm_kg": None}
-    return None
 
 
 def _volume(workout: dict) -> float:

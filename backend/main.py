@@ -17,6 +17,7 @@ from app.routes import nutrition_tracking as nutrition_tracking_router
 from app.routes import goals as goals_router
 from app.routes import recaps as recaps_router
 from app.routes import preferences as preferences_router
+from app.routes import ragnarok as ragnarok_router
 from app.mcp_server import mcp, mcp_http_app
 from app.config import settings
 
@@ -187,6 +188,7 @@ app.include_router(nutrition_tracking_router.router)
 app.include_router(goals_router.router)
 app.include_router(recaps_router.router)
 app.include_router(preferences_router.router)
+app.include_router(ragnarok_router.router)
 
 
 @app.get("/", tags=["Health"])

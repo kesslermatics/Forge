@@ -1,0 +1,268 @@
+"""Ragnarök service: who may play, the city's founding, the sync on every visit, and the state for the app.
+
+Every visit reconciles the Spielprotokoll with the player's data, judges the open trial and puts up the next one
+(``sync``). The state then carries what the city shows: the Schmiede stage and XP bar, the XP that arrived since
+the last visit, the Runenstein, Heid, the districts with their Grundsteine and the Chronik.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models import RagnarokBooking, RagnarokProfile, RagnarokTrial, User
+from app.services import muscles
+from app.services.ragnarok import data, engine, heid, ledger, rules, trials
+from app.services.ragnarok.format import de, num
+
+CHRONICLE_LIMIT = 40
+RECENT_RESULT_DAYS = 3
+WEEKDAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+DISTRICTS = (
+    ("brust", "Brust", ("Chest",)),
+    ("ruecken", "Rücken", ("Back",)),
+    ("schultern", "Schultern", ("Shoulders",)),
+    ("arme", "Arme", ("Biceps", "Triceps")),
+    ("beine", "Beine", ("Quadriceps", "Hamstrings", "Glutes", "Calves")),
+    ("rumpf", "Rumpf", ("Abs",)),
+)
+GRUNDSTEIN_SESSIONS = 3
+
+
+class RagnarokError(ValueError):
+    """A user-facing error (shown as the message)."""
+
+
+def allowed(user: User) -> bool:
+    """While Ragnarök is being built only the accounts in RAGNAROK_USERS see it ("*" opens it for everyone)."""
+    names = {name.strip().casefold() for name in (settings.ragnarok_users or "").split(",") if name.strip()}
+    return "*" in names or (user.username or "").casefold() in names
+
+
+def ensure_profile(db: Session, user_id, today: date) -> RagnarokProfile:
+    profile = db.get(RagnarokProfile, user_id)
+    if profile is None:
+        profile = RagnarokProfile(user_id=user_id, started_on=today, stage=1, seen_booking_id=0, seen_stage=1, welcomed=False)
+        db.add(profile)
+        db.flush()
+    return profile
+
+
+def sync(db: Session, user: User, *, moment: datetime | None = None) -> tuple[RagnarokProfile, engine.Snapshot, trials.Ctx, trials.Advance, float]:
+    moment = (moment or data.now_berlin()).astimezone(data.BERLIN)
+    profile = ensure_profile(db, user.id, moment.date())
+    snapshot = data.load_snapshot(db, user.id, profile.started_on, moment=moment)
+    ledger.reconcile(db, user.id, engine.expected_bookings(snapshot))
+    total = ledger.total(db, user.id)
+    ctx = trials.Ctx.of(snapshot)
+    advance = trials.advance(db, profile, ctx, total)
+    db.commit()
+    return profile, snapshot, ctx, advance, total
+
+
+# ── pieces of the state ──────────────────────────────────────────────────────────
+
+def _stage(profile: RagnarokProfile, total: float, trial: RagnarokTrial | None) -> dict:
+    stage = profile.stage
+    following = stage + 1 if stage < rules.MAX_STAGE else None
+    return {
+        "stage": stage, "name": rules.stage_name(stage), "title": rules.stage_title(stage), "image": f"schmiede-{stage:02d}",
+        "xp": round(total), "floor": rules.stage_xp(stage), "next": rules.stage_xp(following) if following else None,
+        "next_name": rules.stage_name(following) if following else None,
+        "next_title": rules.is_title_boundary(following) if following else False,
+        "waiting": bool(following and total >= rules.stage_xp(following)),
+        "max": stage >= rules.MAX_STAGE,
+    }
+
+
+def _line(line: RagnarokBooking) -> dict:
+    return {
+        "id": line.id, "day": line.day.isoformat(), "rule": line.rule, "rule_name": rules.RULE_NAMES.get(line.rule, line.rule),
+        "title": line.title, "xp": round(line.xp, 1), "kind": line.kind, "calc": line.calc, "reason": line.reason,
+        "flags": list(line.flags or []),
+    }
+
+
+def chronicle(db: Session, user_id, *, before_id: int | None = None, limit: int = CHRONICLE_LIMIT) -> list[dict]:
+    """The newest lines first. Zero lines stay out unless they explain something (suspended, a base set)."""
+    query = db.query(RagnarokBooking).filter(RagnarokBooking.user_id == user_id)
+    if before_id:
+        query = query.filter(RagnarokBooking.id < before_id)
+    out = []
+    for line in query.order_by(RagnarokBooking.id.desc()).limit(limit * 3):
+        if abs(line.xp) < ledger.EPSILON and line.kind == "info":
+            continue
+        out.append(_line(line))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _arrived(db: Session, user_id, seen_id: int) -> dict:
+    """XP since the last visit, per rule, for the flight into the bar."""
+    lines = (db.query(RagnarokBooking).filter(RagnarokBooking.user_id == user_id, RagnarokBooking.id > seen_id)
+             .order_by(RagnarokBooking.id.asc()).all())
+    per_rule: dict[str, dict] = {}
+    for line in lines:
+        if abs(line.xp) < ledger.EPSILON:
+            continue
+        item = per_rule.setdefault(line.rule, {"rule": line.rule, "label": rules.RULE_NAMES.get(line.rule, line.rule), "xp": 0.0, "lines": 0})
+        item["xp"] += line.xp
+        item["lines"] += 1
+    groups = [{**item, "xp": round(item["xp"], 1)} for item in per_rule.values() if abs(item["xp"]) >= ledger.EPSILON]
+    groups.sort(key=lambda item: -item["xp"])
+    return {"xp_before": ledger.total_until(db, user_id, seen_id), "groups": groups,
+            "last_id": lines[-1].id if lines else seen_id, "xp": round(sum(item["xp"] for item in groups), 1)}
+
+
+def _week_xp(db: Session, user_id, today: date) -> float:
+    monday = engine.monday(today)
+    rows = db.query(RagnarokBooking.xp).filter(RagnarokBooking.user_id == user_id, RagnarokBooking.day >= monday,
+                                              RagnarokBooking.day <= today).all()
+    return round(sum(row[0] for row in rows), 1)
+
+
+def districts(ctx: trials.Ctx) -> list[dict]:
+    """The six districts with a Grundstein for every lift trained on at least three days."""
+    days: dict[tuple, set[date]] = defaultdict(set)
+    info: dict[tuple, dict] = {}
+    for session in ctx.sessions:
+        for exercise in session.exercises:
+            top = exercise.top()
+            if top is None:
+                continue
+            days[exercise.identity].add(session.day)
+            entry = info.setdefault(exercise.identity, {"name": exercise.name, "machine": exercise.machine, "primary": exercise.primary,
+                                                         "best": None, "last": session.day})
+            entry["name"], entry["machine"], entry["primary"], entry["last"] = exercise.name, exercise.machine, exercise.primary, session.day
+            kind, value, item = top
+            if entry["best"] is None or (kind == entry["best"][0] and value > entry["best"][1]) or (kind == "kg" and entry["best"][0] == "reps"):
+                label = f"{num(value)} Wiederholungen" if kind == "reps" else f"{de(item.weight or 0, 1)} kg × {item.reps}"
+                entry["best"] = (kind, value, label)
+    names_count: dict[str, int] = defaultdict(int)
+    for identity, entry in info.items():
+        if len(days[identity]) >= GRUNDSTEIN_SESSIONS:
+            names_count[entry["name"]] += 1
+    out = []
+    for key, label, groups in DISTRICTS:
+        stones = []
+        for identity, entry in info.items():
+            if len(days[identity]) < GRUNDSTEIN_SESSIONS or muscles.group_of(entry["primary"]) not in groups:
+                continue
+            best = entry["best"]
+            stones.append({
+                "id": "|".join(identity), "name": entry["name"],
+                "machine": entry["machine"] if names_count[entry["name"]] > 1 or entry["machine"] else None,
+                "sessions": len(days[identity]), "last": entry["last"].isoformat(),
+                "best": best[2] if best else None, "e1rm": round(best[1], 1) if best and best[0] == "kg" else None,
+                "group": muscles.GROUPS.get(muscles.group_of(entry["primary"]), ""),
+            })
+        stones.sort(key=lambda stone: (-stone["sessions"], stone["name"]))
+        out.append({"key": key, "name": label, "groups": [muscles.GROUPS[g] for g in groups], "stones": stones})
+    return out
+
+
+def _trial(trial: RagnarokTrial, snapshot: engine.Snapshot) -> dict:
+    starts = data.aware(trial.starts_at).astimezone(data.BERLIN)
+    now = snapshot.now or data.now_berlin()
+    return {
+        "id": trial.id, "stage": trial.stage, "stage_name": rules.stage_name(trial.stage), "title_trial": trial.title_trial,
+        "new_title": rules.stage_title(trial.stage) if trial.title_trial else None, "attempt": trial.attempt,
+        "area": trial.area, "area_label": trials.AREA_LABEL.get(trial.area, trial.area), "template": trial.template,
+        "task": trial.task, "hint": trials.task_hint(trial.template, trial.params or {}),
+        "instant": trials.TEMPLATES[trial.template].instant if trial.template in trials.TEMPLATES else True,
+        "starts_at": starts.isoformat(), "starts_on": starts.date().isoformat(),
+        "starts_weekday": WEEKDAYS[starts.weekday()], "due_on": trial.due_on.isoformat(),
+        "due_weekday": WEEKDAYS[trial.due_on.weekday()], "days_left": max(0, (trial.due_on - snapshot.today).days),
+        "pending_start": starts > now, "status": trial.status, "progress": trial.progress or {},
+        "decided_on": trial.decided_on.isoformat() if trial.decided_on else None,
+    }
+
+
+def _heid(profile: RagnarokProfile, trial: RagnarokTrial | None, stage: dict, snapshot: engine.Snapshot,
+          recent: RagnarokTrial | None) -> dict:
+    if not profile.welcomed:
+        return {"pose": "gruesst", "text": heid.WELCOME, "pending": False, "trial_id": None}
+    if trial is not None:
+        starts = data.aware(trial.starts_at).astimezone(data.BERLIN)
+        if starts > (snapshot.now or data.now_berlin()):
+            return {"pose": "liest", "text": f"{heid.PENDING_RETRY} Ab {WEEKDAYS[starts.weekday()]} steht sie dort.",
+                    "pending": False, "trial_id": None}
+        written = (trial.heid or {}).get("text")
+        return {"pose": (trial.heid or {}).get("pose") or heid.announce_pose(trial), "text": written or heid.fallback(trial),
+                "pending": not written, "trial_id": trial.id}
+    if stage["max"]:
+        return {"pose": "verneigt", "text": "Du hast die Schmiede der Götter errichtet. Ich verneige mich, Schmied.",
+                "pending": False, "trial_id": None}
+    if recent is not None and recent.status == "bestanden":
+        return {"pose": "jubelt", "text": heid.passed_line(f"{recent.id}"), "pending": False, "trial_id": None}
+    return {"pose": "wartet", "text": heid.waiting_line(f"{profile.user_id}:{profile.stage}:{snapshot.today}"),
+            "pending": False, "trial_id": None}
+
+
+def state(db: Session, user: User, *, moment: datetime | None = None) -> dict[str, Any]:
+    if not allowed(user):
+        return {"access": False}
+    profile, snapshot, ctx, advance, total = sync(db, user, moment=moment)
+    trial = trials.open_trial(db, user.id)
+    decided = (db.query(RagnarokTrial).filter(RagnarokTrial.user_id == user.id, RagnarokTrial.status != "offen")
+               .order_by(RagnarokTrial.id.desc()).first())
+    recent = decided if decided and decided.decided_on and (snapshot.today - decided.decided_on).days <= RECENT_RESULT_DAYS else None
+    stage = _stage(profile, total, trial)
+    ceremony = None
+    if profile.stage > profile.seen_stage:
+        ceremony = {"from": profile.seen_stage, "to": profile.stage, "name": rules.stage_name(profile.stage),
+                    "title": rules.stage_title(profile.stage), "new_title": rules.is_title_boundary(profile.stage),
+                    "from_image": f"schmiede-{profile.seen_stage:02d}", "to_image": f"schmiede-{profile.stage:02d}",
+                    "task": decided.task if decided and decided.status == "bestanden" else None}
+    return {
+        "access": True,
+        "player": {"name": (user.first_name or user.username or "Schmied").strip()},
+        "started_on": profile.started_on.isoformat(),
+        "today": snapshot.today.isoformat(),
+        "welcome": not profile.welcomed,
+        "stage": stage,
+        "arrived": _arrived(db, user.id, profile.seen_booking_id),
+        "week_xp": _week_xp(db, user.id, snapshot.today),
+        "ceremony": ceremony,
+        "trial": _trial(trial, snapshot) if trial else None,
+        "last_trial": _trial(recent, snapshot) if recent else None,
+        "heid": _heid(profile, trial, stage, snapshot, recent),
+        "districts": districts(ctx),
+        "chronicle": chronicle(db, user.id),
+    }
+
+
+def mark_seen(db: Session, user: User, *, booking_id: int | None, stage: int | None, welcomed: bool | None) -> None:
+    profile = db.get(RagnarokProfile, user.id)
+    if profile is None:
+        raise RagnarokError("Noch keine Stadt.")
+    if booking_id is not None:
+        profile.seen_booking_id = max(profile.seen_booking_id or 0, min(int(booking_id), ledger.last_id(db, user.id)))
+    if stage is not None:
+        profile.seen_stage = max(profile.seen_stage or 1, min(int(stage), profile.stage))
+    if welcomed:
+        profile.welcomed = True
+    db.commit()
+
+
+async def heid_for_trial(db: Session, user: User, trial_id: int) -> dict:
+    """Heid's announcement of a trial, written once by the LLM and kept; her own line when it fails."""
+    trial = db.get(RagnarokTrial, trial_id)
+    if trial is None or trial.user_id != user.id:
+        raise RagnarokError("Prüfung nicht gefunden.")
+    if (trial.heid or {}).get("text"):
+        return trial.heid
+    text = await heid.write_announcement(trial, user.first_name, (trial.params or {}).get("missing_before"))
+    pose = heid.announce_pose(trial)
+    if text is None:
+        return {"text": heid.fallback(trial), "pose": pose, "model": None}
+    trial.heid = {"text": text, "pose": pose, "model": settings.openai_model}
+    db.commit()
+    return trial.heid
+
+
+__all__ = ["allowed", "state", "mark_seen", "heid_for_trial", "chronicle", "RagnarokError"]

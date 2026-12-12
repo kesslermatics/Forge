@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import CoachDossier, ForgeProgressPhoto, MonthlyRecap, NutritionGoal, ProfileGoal, User, WeeklyRecap
-from app.services import analytics_tools, day_notes, energy_balance, nutrition_native, profile_goals
+from app.services import analytics_tools, day_notes, energy_balance, nutrition_native, profile_goals, records
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.nutrition_native import berlin_today
 from app.services.weekly_recap import (
@@ -68,7 +68,7 @@ def _strength_curves(workouts: list[dict], limit: int = 4) -> list[dict]:
             values = [_e1rm(item.get("weight_kg"), item.get("reps")) for item in _working_sets(exercise)]
             values = [value for value in values if value]
             if values:
-                key = (exercise.get("exercise_id") or str(exercise.get("title", "")).casefold(), exercise.get("machine_profile") or "")
+                key = records.identity(exercise)
                 sessions[key].append((day, max(values)))
                 titles[key] = exercise["title"]
     curves = []

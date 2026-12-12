@@ -17,7 +17,8 @@ from app.models import ForgeTrainingPlan, ForgeTrainingProgram, User
 from app.services import muscles
 from app.services.forge_session_adapter import completed_forge_workouts
 from app.services.nutrition_native import berlin_today
-from app.services.session_story import _best, _key, _volume, _working
+from app.services.records import best as _best, identity as _key, working as _working
+from app.services.session_story import _volume
 
 TREND_SESSIONS = 8
 RECORD_WINDOW_DAYS = 28

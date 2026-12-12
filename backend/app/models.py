@@ -794,3 +794,80 @@ class UserUiPreference(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     data = Column(JSON, nullable=False, default=dict)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+# ── Ragnarök (docs/spiel-konzept.md) ──────────────────────────────────────────────────
+
+class RagnarokProfile(Base):
+    """A player's city: when it was founded and how far the Schmiede has been raised.
+
+    XP themselves are never stored here; they are the sum of the Spielprotokoll (``ragnarok_bookings``).
+    """
+
+    __tablename__ = "ragnarok_profiles"
+
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    started_on = Column(Date, nullable=False)                       # first day that earns XP
+    stage = Column(Integer, nullable=False, default=1)              # Schmiede stage reached by passed trials (1–24)
+    seen_booking_id = Column(Integer, nullable=False, default=0)    # the city has shown every booking up to this one
+    seen_stage = Column(Integer, nullable=False, default=1)         # the last stage-up ceremony shown
+    welcomed = Column(Boolean, nullable=False, default=False)       # Heid's greeting on the first visit
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokBooking(Base):
+    """One line of the Spielprotokoll. Append-only: corrections are new lines that point to the one they correct.
+
+    ``key`` identifies what a line is about (rule + source + period); the sum of all lines with the same key
+    is what that source is currently worth.
+    """
+
+    __tablename__ = "ragnarok_bookings"
+    __table_args__ = (
+        Index("ix_ragnarok_bookings_user_key", "user_id", "key"),
+        Index("ix_ragnarok_bookings_user_day", "user_id", "day"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    key = Column(String(240), nullable=False)
+    rule = Column(String(16), nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    day = Column(Date, nullable=False)
+    xp = Column(Float, nullable=False, default=0.0)
+    kind = Column(String(16), nullable=False, default="regel")     # regel | korrektur | storno | info
+    source_type = Column(String(24), nullable=True)
+    source_id = Column(String(120), nullable=True)
+    title = Column(String(200), nullable=False, default="")
+    inputs = Column(JSON, nullable=False, default=dict)
+    calc = Column(Text, nullable=False, default="")
+    reason = Column(Text, nullable=False, default="")
+    flags = Column(JSON, nullable=False, default=list)
+    corrects_id = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class RagnarokTrial(Base):
+    """The task on the Runenstein that opens the next Schmiede stage. Python sets template and numbers; Heid
+    (the LLM) only writes the announcement."""
+
+    __tablename__ = "ragnarok_trials"
+    __table_args__ = (Index("ix_ragnarok_trials_user_status", "user_id", "status"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    stage = Column(Integer, nullable=False)                         # the stage this trial opens
+    title_trial = Column(Boolean, nullable=False, default=False)    # the harder trial at a title boundary
+    attempt = Column(Integer, nullable=False, default=1)
+    retry_of = Column(Integer, nullable=True)
+    area = Column(String(16), nullable=False)                       # training | ernaehrung | waage
+    template = Column(String(32), nullable=False)
+    params = Column(JSON, nullable=False, default=dict)
+    task = Column(Text, nullable=False)                             # the task with its numbers, written by Python
+    heid = Column(JSON, nullable=True)                              # {"text", "pose", "model"}: Heid's announcement
+    starts_at = Column(DateTime(timezone=True), nullable=False)     # only deeds from here on count
+    due_on = Column(Date, nullable=False)                           # last day of the window
+    status = Column(String(16), nullable=False, default="offen")    # offen | bestanden | verfehlt
+    progress = Column(JSON, nullable=False, default=dict)           # the last evaluation
+    decided_on = Column(Date, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

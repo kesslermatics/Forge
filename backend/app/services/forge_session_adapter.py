@@ -205,6 +205,8 @@ def _serialize_completed_session(
                 # Written by the user during the workout (pain, form, machine occupied, ...).
                 "session_note": exercise.session_note or "",
                 "machine_profile": exercise.machine_profile_name or "",
+                "machine_profile_id": str(exercise.source_machine_profile_id) if exercise.source_machine_profile_id else None,
+                "equipment": exercise.equipment or "other",
                 "sets": [
                     {
                         "type": set_data.set_type,

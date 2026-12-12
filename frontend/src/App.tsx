@@ -20,6 +20,8 @@ import RecapPreview from './preview/RecapPreview';
 import SessionPreview from './preview/SessionPreview';
 import HomePreview from './preview/HomePreview';
 import PlanPreview from './preview/PlanPreview';
+import RagnarokPreview from './preview/RagnarokPreview';
+import RagnarokPage from './components/ragnarok/RagnarokPage';
 import TrackDayPage from './components/track/TrackDayPage';
 import TrackSlotPage from './components/track/TrackSlotPage';
 import FoodDetailPage from './components/track/FoodDetailPage';
@@ -37,6 +39,7 @@ function App() {
     <Route path="/preview/session" element={<SessionPreview />} />
     <Route path="/preview/home" element={<HomePreview />} />
     <Route path="/preview/plan" element={<PlanPreview />} />
+    <Route path="/preview/ragnarok" element={<RagnarokPreview />} />
     <Route element={<AppLayout />}>
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/chat" element={<ChatPage />} />
@@ -56,6 +59,7 @@ function App() {
       <Route path="/forge/progress" element={<ForgeProgressPhotosPage />} />
       <Route path="/forge/session/:sessionId" element={<ForgeSessionPage />} />
       <Route path="/forge/exercises/:exerciseId/history" element={<ForgeExerciseHistoryPage />} />
+      <Route path="/ragnarok" element={<RagnarokPage />} />
       <Route path="/settings" element={<SettingsPage />} />
     </Route>
     <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.models import User
 from app.services.forge_session_adapter import completed_forge_workouts
-from app.services.session_story import _best, _key, _volume, _working
+from app.services.records import best as _best, identity as _key, working as _working
+from app.services.session_story import _volume
 
 MAX_SESSIONS = 500
 

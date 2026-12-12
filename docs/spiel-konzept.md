@@ -1,6 +1,6 @@
 # Ragnarök – Spielkonzept für Forge (Entwurf)
 
-Stand: 12.12.2026, Entwurf v4. v1 bis v3 hat Robert durchgesprochen; seine Entscheidungen sind eingearbeitet und in Abschnitt 11 aufgelistet. Das Spiel heißt **Ragnarök**. Ersetzt die Feuerprobe (ihr Konzept und Code liegen in der Git-Geschichte, Commit 280daef und Folgende). Alle Zahlen stammen aus den echten Daten bis 12.12.2026.
+Stand: 12.12.2026, Entwurf v5. v1 bis v3 hat Robert durchgesprochen; seine Entscheidungen sind eingearbeitet und in Abschnitt 12 aufgelistet. Das Spiel heißt **Ragnarök**. Ersetzt die Feuerprobe (ihr Konzept und Code liegen in der Git-Geschichte, Commit 280daef und Folgende). Alle Zahlen stammen aus den echten Daten bis 12.12.2026.
 
 ---
 
@@ -33,7 +33,7 @@ Bestwerte fallen noch oft, später seltener und in einer Diät besonders selten.
 
 ## 3. Die Stadt
 
-- **Die Schmiede** steht in der Mitte, wie das Rathaus in Clash of Clans. Ihre Stufe ist dein Rang aus XP.
+- **Die Schmiede** steht in der Mitte, wie das Rathaus in Clash of Clans. Ihre Stufe (24 Stufen in 8 Titeln, jeder Aufstieg mit einer Prüfung) ist dein Rang aus XP (Abschnitt 11).
 - **Gym-Plätze kommen langsam dazu, fast bodenlos:**
   - Man startet mit **einem** Gym für die Lieblingsübung.
   - Der zweite Platz kommt nach etwa 2 Wochen Fortschritt, der dritte nach etwa einem Monat. Danach kommt einer bei jeder oder jeder zweiten Schmiede-Stufe, mit immer größeren Abständen.
@@ -53,7 +53,7 @@ Bestwerte fallen noch oft, später seltener und in einer Diät besonders selten.
 **Stufen, fast unendlich:**
 - **+1 Stufe für jede volle +2,5 %** auf das Fundament.
 - Bei etwa 10 Wiederholungen ist das fast genau **eine Wiederholung mehr bei gleichem Gewicht** (Epley). Das ist leicht zu verstehen und leicht zu spüren.
-- Es zählen nur Arbeitssätze mit höchstens 12 Wiederholungen, weil Epley darüber überschätzt.
+- Jeder Satz zählt, auch bei 20 Wiederholungen: Jede Übung wird nur mit sich selbst verglichen, und Sprünge durch einen Wechsel des Wiederholungsbereichs fängt die Glocke ab. Übungen ohne Gewicht steigen über Wiederholungen.
 - Jeder Bestwert baut sichtbar weiter: Ein Gerüst wächst, die nächste Stufe wird fertig.
 - **Beispiele** (vom ersten Wert gerechnet; mit Fundament etwas weniger): Robert Schrägbank +11 % → Stufe 5, Latzug +20 % → Stufe 8; Matti Latzug +8,5 % → Stufe 4.
 - Angeben ist fair: Stufe 12 heißt 12 × 2,5 % eigener Fortschritt, egal wie schwer.
@@ -94,7 +94,7 @@ Bestwerte fallen noch oft, später seltener und in einer Diät besonders selten.
 - **Gewonnen** (es fällt bis Sonntag 24:00): Gold, Beute und ein goldener Eintrag im Bestiarium.
 - **Verloren:** Das angekündigte **Viertel wird zerstört**.
   - Seine Gyms liegen in Trümmern, sie bringen kein Gold und keinen passiven Schaden. Die Stufen bleiben.
-  - Jedes Gym wird einzeln mit einem **Maximalversuch** wieder aufgebaut: Ein Satz muss den bisherigen Bestwert der Übung (e1RM) erreichen oder schlagen. Ob mit 1 oder 10 Wiederholungen, entscheidet man selbst; es zählen Sätze bis 12 Wiederholungen. Das hat echte Fallhöhe, gerade in einer Diät.
+  - Jedes Gym wird einzeln mit einem **Maximalversuch** wieder aufgebaut: Ein Satz muss den bisherigen Bestwert der Übung (e1RM) erreichen oder schlagen. Ob mit 1 oder 10 Wiederholungen, entscheidet man selbst. Das hat echte Fallhöhe, gerade in einer Diät.
   - Weil die Lebenspunkte dem eigenen Mittel folgen, wird der nächste Gegner nach einer schwachen Phase auch schwächer. Es gibt keine Abwärtsspirale.
 - **Darstellung:**
   - Der Lebensbalken über der Stadt.
@@ -125,12 +125,12 @@ Bestwerte fallen noch oft, später seltener und in einer Diät besonders selten.
   - Neu ist eine **Plankurve**, linear von Startgewicht und -datum bis Zielgewicht und -datum. Heute gibt es keine; das Diagramm zeigt nur Start- und Ziellinie.
   - Darum liegt ein **Korridor von ±1 % des Körpergewichts**.
 - **Bewertet wird der geglättete Trend**, nie die einzelne Waage. Der Kalman-Trend läuft heute nur im Frontend, das Backend braucht dieselbe Rechnung.
-- Im Korridor gibt es den vollen Treffer zum Wochenende, auf dem Weg dorthin die Hälfte. **Schneller als geplant bringt nie einen Bonus**, ebenso wenig ein größeres Defizit oder ein größerer Überschuss.
+- Belohnt wird montags das **Tempo** des Trends gegenüber dem Soll-Tempo (Glocke, Sicherheit des Trends, Abschnitt 11.3); der Korridor ist die Anzeige dazu. **Schneller als geplant bringt nie einen Bonus**, ebenso wenig ein größeres Defizit oder ein größerer Überschuss.
 - „Tag im Ziel“ (±10 % Kalorien, Protein ≥ 90 %) gibt es heute nur im Frontend. Das Backend braucht dieselbe Definition.
 
 ## 8. Rang und Währung
 
-- **XP** gibt es für alle Handlungen. Der Rang ist die Schmiede-Stufe (die Ränge Lehrling bis Altmeister der Feuerprobe lassen sich übernehmen).
+- **XP** gibt es für alle Handlungen (Regeln in Abschnitt 11.3). Der Rang ist die Schmiede-Stufe: Knecht · Bonde · Drengr · Hersir · Jarl · König · Einherjer · Ase, je I–III.
 - **Gold** kommt aus Gyms (wöchentlich nach Stufe), vom Koloss und aus Raids. Es fließt in:
   - Deko für Stadt und Gyms
   - den Einsatz für Raids
@@ -166,22 +166,23 @@ Jede Phase wird vor dem Bau einzeln komplett durchgesprochen, wie bei der Reise 
 
 **Phase 0 – Feuerprobe bereinigen.** Frontend (Seite, Banner, Zunftbuch, Einladung, Gericht, Pakt, Schnellmenü-Einträge, „+N Funken“ am Home-Symbol), Backend (Services, Route, Nachtlauf, Tests, `FEUERPROBE_MODEL`), die 4 MCP-Tools, die Coach-Tools im App-Chat, die 10 `feuerprobe_*`-Tabellen und das Feuerprobe-Konzept. Es bleiben: 4 Tabs ohne Progress-Tab, die Fotokarte auf Home, die Home-Schalter in den Einstellungen.
 
-**Phase 1 – Fundament**
-- **1a Der Ragnarök-Tab:** ein Tab in der Mitte der Navigation (5 Tabs). Darin die leere Stadt bei Nacht, die Schmiede in der Mitte und das Raster der Viertel. Dazu eine Vorschau-Seite mit erfundenen Daten. Home bleibt vorerst unberührt.
-- **1b Spielprotokoll, XP und Schmiede-Stufe:** das Protokoll nach dem Zunftbuch-Muster, XP aus Training, Essen und Wiegen, die Schmiede-Stufe mit einem Aufstiegs-Moment.
-- **1c Bestwerte vereinheitlichen:** ein Schlüssel (Übungs-ID mit Maschinen-ID), Sätze bis 12 Wiederholungen, die Schrittweite pro Übung und Maschine.
-- **1d Bildpipeline:** Generierung über OpenRouter, Freistellen mit rembg im Backend, Speicher in R2, Stil-Vorbild C und eine einheitliche Rautenplatte für Gebäude.
+**Phase 1 – Fundament** (im Detail besprochen am 12.12.2026, siehe Abschnitt 11)
+- **1a Der Ragnarök-Tab und die Stadt:** ein Tab in der Mitte, die Stadt als verschiebbare, zoombare Karte, Schmiede, Viertel, Grundsteine, Vorschau-Seite. Während der Entwicklung sieht nur Roberts Konto Inhalte, alle anderen „Ragnarök – im Bau“.
+- **1b Spielprotokoll und XP:** XP-Regeln, Abgleich beim Öffnen, die neuen XP fliegen beim Öffnen in die Leiste.
+- **1c Bestwerte vereinheitlichen:** ein Schlüssel, jeder Satz zählt, Schrittweite, Übungen ohne Gewicht über Wiederholungen.
+- **1d Schmiede-Stufen und Prüfungen:** 24 Stufen in 8 Titeln, eine Aufgabe pro Aufstieg, Aufstiegs-Moment.
+- **1e Bilder und Heid:** 24 Schmiede-Bilder und Kulisse (fest, für alle gleich), die Völva Heid in mehreren Posen.
 
 **Phase 2 – Gebäude**
 - **2a Das erste Gym:** Grundstein nach 3 Einheiten, Fundament, Gym gründen (die Übung wählt man selbst), Stufen mit +2,5 %, Gym-Seite.
-- **2b Wachsen sehen:** ein neues Bild alle 3 Stufen mit dem alten als Vorlage, Gerüst und Bau-Animation, dazwischen Stufenschild, Fahnen und Glut.
+- **2b Wachsen sehen:** die Bildpipeline (Generierung über OpenRouter, Freistellen mit rembg im Backend, Speicher in R2, Stil-Vorbild C, einheitliche Rautenplatte fürs Raster), ein neues Bild alle 3 Stufen mit dem alten als Vorlage, Gerüst und Bau-Animation, dazwischen Stufenschild, Fahnen und Glut.
 - **2c Mehr Plätze, die Viertel:** die Freischaltkurve, Gyms nach Muskelgruppen in ihren Vierteln, Platzierung im Raster.
-- **2d Pflege:** aktiv, staubig und gehalten, die Pause der Stadt.
+- **2d Pflege:** aktiv, staubig und gehalten.
 
 **Phase 3 – Währung**
 - **3a Gold:** Einkommen der Gyms und die Anzeige.
 - **3b Ausgaben:** Deko für Stadt und Gyms, Kosmetik für den Schmied.
-- **3c Essen und Gewicht im Spiel:** „Tag im Ziel“ im Backend, die Plankurve mit Korridor, Belohnung dafür.
+- **3c Gewicht im Bild:** die Plankurve mit Korridor als Anzeige (die XP dafür kommen schon in Phase 1).
 
 **Phase 4 – Bosse**
 - **4a Bestiarium und Wesen der Woche:** Ein Scheduler lässt jeden Montag das LLM ein neues Wesen aus einer echten Mythologie wählen, das es noch nicht gab. Es schreibt einen Steckbrief mit Herkunft, Beschreibung, Sage, ein paar Fakten und einem Spruch. Danach entsteht das Bild (Stil C, hochkant, Blick nach unten, freigestellt), etwa 3–4 Cent pro Woche. Ein Wesen der Woche für alle, die Bestiarium-Seite.
@@ -200,8 +201,110 @@ Jede Phase wird vor dem Bau einzeln komplett durchgesprochen, wie bei der Reise 
 - **6a Ragnarök auf Home**, sobald klar ist, wie es sich einfügt.
 - **6b Wochen- und Monats-Recap** zeigen die Stadt und die Kämpfe.
 - **6c Saisons und Ereignisse**, Günther, falls es bis dahin eine gute Idee gibt.
+- **6d Heid als Erklärerin:** Tutorials wie Muskat in Crave, mit ihren Posen.
 
-## 11. Entschieden und offen
+**Phase 7 – Pause:** Die eigene Stadt jederzeit pausieren (Krankheit, Urlaub). Das friert Wesen, Verfall, Trümmer und Prüfungen ein; ein laufender Raid zu zweit läuft weiter.
+
+## 11. Phase 1 im Detail
+
+Besprochen am 12.12.2026. Diese Spezifikation wird gebaut.
+
+### 11.1 Zugang während der Entwicklung
+- Ragnarök ist ab Phase 1 ein Tab in der Mitte: Home · Plan · **Ragnarök** · Coach · Ernährung. Er ist ein leicht erhabenes, glühendes Emblem (Stadtsilhouette mit Glut). Ragnarök ist der einzige Bereich in **Nachtblau**, als Kontrast: Hier ist das Spiel.
+- Inhalte sieht nur ein Konto auf der Freigabeliste (Robert). Alle anderen sehen „Ragnarök – im Bau“, und das Backend gibt ihnen keine Spieldaten.
+- Jede Phase wird erst lokal getestet und dann mit OK gepusht. Freigabe für alle ganz am Ende.
+
+### 11.2 Die Stadt (1a)
+- **Karte:** Eine isometrische Karte, die man verschieben und zoomen kann, wie bei Clash of Clans. Bei Nacht: Sterne, im Hintergrund Berge (dort steigen ab Phase 4 die Wesen auf).
+- **Mitte:** die Schmiede, mit dem Bild ihrer Stufe.
+- **Sechs Viertel** nach dem Muskel-Katalog: Brust · Rücken · Schultern · Arme (Bizeps, Trizeps) · Beine (Quadrizeps, Beinbeuger, Gesäß & Hüfte, Waden) · Rumpf (Bauch).
+- **Grundsteine:** Jede Übung mit mindestens 3 Einheiten liegt als Grundstein in ihrem Viertel. Das ist der Vorgeschmack auf die Gyms in Phase 2.
+- **Kopf:** Schmiede-Stufe mit Titel und XP-Leiste. Neben der Schmiede steht der **Runenstein** mit der laufenden Prüfung.
+- **Chronik:** die letzten XP-Buchungen, also was wofür gezählt hat.
+- **Vorschau:** `/preview/ragnarok` mit erfundenen Daten in mehreren Zuständen.
+
+### 11.3 XP (1b)
+- **Protokoll und Start:** Jede Buchung wird nach dem Zunftbuch-Muster festgehalten: Regel, Version, Eingaben, Rechnung, Begründung. Beim Öffnen gleicht sich das Protokoll mit den Daten ab; bearbeitete Einheiten und gelöschtes Essen korrigieren sich selbst. XP zählen ab dem Start, alle beginnen bei 0.
+- **Geht nicht ein:** Trainingsplan und Ruhetage. Die Faktoren D und P der Feuerprobe fallen weg; sie waren nur für die Fairness zwischen zwei Spielern da.
+
+| Regel | Was | XP |
+|---|---|---|
+| Sätze | pro Muskelgruppe und Woche `60 × (1 − e^(−Sätze/8))`, jeder Satz bringt den Zuwachs der Kurve; Hauptmuskel 1, Hilfsmuskeln ½ | bis 60 je Gruppe und Woche |
+| Bestwert | `20 × M`, M linear bis +5 %, Glocke ab +8 % (nie unter ½); die ersten 3 Einheiten einer Übung und der Wiedereinstieg nach über 28 Tagen setzen nur die Basis | bis 40 |
+| Tracken | Tag vollständig (ab 1000 kcal) | 5 |
+| Kalorien | Band nach Phase des Gewichtsziels (Diät −10/+5 %, Aufbau −5/+10 %, Halten ±7 %): im Band voll, außerhalb fällt es sanft ab, darunter doppelt so schnell; unter 80 % des Ziels 0 | bis 30 |
+| Protein | erreicht 30, verfehlt `20 × e^(−(x/12 %)²)`; das Ziel zählt zwischen 1,6 und 2,2 g/kg | bis 30 |
+| Wiegen | `5 × (1 + 0,5 × ln(1 + Serie/7))`, ein Joker pro Woche | 5 bis 14 |
+| Wochentrend | montags: Glocke um das Soll-Tempo des Gewichtsziels (zu schnell fällt steiler), falsche Richtung 0, mal Sicherheit des Trends (wer selten wiegt, bekommt weniger); Soll gedeckelt auf 1 %/Woche ab, 0,5 % zu | bis 60 |
+| Meilensteine | 25 / 50 / 75 % des Weges und das Ziel, vom Trendgewicht beim Start aus | 60 / 80 / 100 / 200 |
+
+- **Erwartung:** etwa 500–600 XP pro Woche mit euren echten Wochen, gut 1000, wer alles macht.
+- **Anzeige:** Beim Öffnen des Tabs fliegen die neuen XP seit dem letzten Besuch in die Leiste.
+
+### 11.4 Bestwerte (1c)
+- **Ein Schlüssel** überall (Story, Home, Recaps, Spiel): Übungs-ID mit Maschinen-ID. Heute schlüsselt ein Teil nach Namen.
+- **Jeder Satz zählt** (Epley), auch bei 20 Wiederholungen. Jede Übung wird nur mit sich selbst verglichen; Sprünge durch einen Wechsel des Wiederholungsbereichs fängt die Glocke ab.
+- **Übungen ohne Gewicht** (Klimmzüge, Dips): Bestwert und später Gym-Stufen über die Wiederholungen.
+- **Schrittweite** pro Übung und Maschine aus Maschinenprofil und Verlauf (Kurzhanteln meist 2 kg, Kabel und Maschinen 2,5 kg).
+
+### 11.5 Schmiede-Stufen und Prüfungen (1d)
+- **24 Stufen in 8 Titeln** mit je drei Rängen: Knecht · Bonde · Drengr · Hersir · Jarl · König · Einherjer · Ase (I–III).
+- **Schwellen:** `XP(Stufe s) = 189 × (s − 1)^2,2`. Das ergibt etwa Bonde I nach ~3,5 Wochen, Hersir I nach ~9 Monaten und Ase III nach ~6 Jahren (bei ~600 XP pro Woche).
+- **Jeder Aufstieg braucht eine Prüfung:** Reichen die XP, wartet die Stufe, und eine **Aufgabe** erscheint auf dem Runenstein.
+  - Innerhalb eines Titels ist es eine Aufgabe mit 7 Tagen Zeit. An jeder Titelgrenze ist es eine **schwerere Aufgabe**, zum Beispiel „7 Tage in Folge das Proteinziel“.
+  - Nur Taten, keine Theorie.
+- **Aufgaben** kommen aus einem Katalog von Vorlagen über alle Bereiche: Training (nur Sätze und Bestwerte), Ernährung, Waage, ab Phase 2 Gyms, ab Phase 4 Wesen.
+  - Python wählt die Vorlage dynamisch nach deinem Stand (Schwachstellen bevorzugt, deine Phase, keine Wiederholung) und rechnet die Zahlen aus deinen eigenen Werten.
+  - Ziel: Mit aktivem Einsatz schafft man sie meist im ersten Anlauf (etwa 2 von 3). Nebenbei geschieht es nicht.
+- **Nicht geschafft:** Es geht nichts verloren. Nach 3 Tagen kommt eine Nachprüfung, gebaut um das, was gefehlt hat.
+- **Aufstieg** im Vollbild: Stempel auf dem Runenstein, die Schmiede wächst ins neue Bild, Funken und Haptik.
+
+### 11.6 Bilder und Heid (1e)
+- **Fest, für alle gleich, einmal erzeugt und committet:**
+  - 24 Schmiede-Bilder, jedes mit dem vorigen als Vorlage, damit es dieselbe Schmiede bleibt.
+  - Nachthimmel, Berge, Boden der Viertel, Grundstein.
+  - Zusammen etwa 1 $.
+- **Heid** (Heiðr, die Seherin der Völuspá): eine nordische Völva im Stil C, als wiederkehrende Figur.
+  - Sie kündigt jede Prüfung mit ein paar Sätzen an; die Texte schreibt das LLM, die Zahlen nie.
+  - Später erklärt sie in Tutorials alles (Phase 6d), wie Muskat in Crave.
+  - Etwa 10 Posen (grüßt, zeigt, prophezeit, jubelt, mahnt …), freigestellt, etwa 0,40 $.
+
+### 11.7 Stand der Umsetzung (12.12.2026, lokal getestet)
+
+**Gebaut** wie in 11.1 bis 11.6 beschrieben.
+
+**Bestwerte (1c).** Gemeinsames Modul `backend/app/services/records.py`.
+- Story, Home, Verlauf, Plan, Wochen- und Monats-Recap rechnen jetzt alle damit.
+- Schlüssel ist Übungs-ID mit Maschinen-ID. Eine umbenannte Maschine behält ihre Bestwerte.
+- Der Recap zählt alle Wiederholungen statt nur 1–12.
+- Bestwerte ohne Gewicht (über die Wiederholungen) zählen vorerst nur im Spiel. Story und Recaps zeigen weiter nur Bestwerte mit Gewicht.
+
+**Spielprotokoll und Prüfungen (1b, 1d).** Paket `backend/app/services/ragnarok/` mit den Tabellen `ragnarok_profiles`, `ragnarok_bookings` und `ragnarok_trials`.
+- Abgleich bei jedem Öffnen von `GET /api/ragnarok`.
+- Essen zählt erst, wenn der Tag um 4 Uhr früh abgeschlossen ist. Sätze, Bestwerte und Wiegen zählen sofort.
+- Eine Prüfung läuft den Rest des ersten Tages und sieben weitere.
+- Die Zahlen kommen aus den eigenen letzten 8 Wochen. Was man ohnehin in mehr als 40 % der Fenster schafft, wird angehoben oder fällt weg.
+
+**Vorlagen der Prüfungen:**
+
+| Art | Vorlagen |
+|---|---|
+| Normal | Trainingstage, Sätze einer schwachen Muskelgruppe, Bestwert in einer Übung, Zielsatz, Tage mit Proteinziel, Tage im Kalorienband, vollständig getrackte Tage, Tage gewogen |
+| Titelprüfung (schwerer) | 7 Tage in Folge Protein, 7 Tage in Folge im Band, 7 Tage in Folge wiegen, jede Muskelgruppe mit Mindestsätzen, Bestwerte in mehreren Übungen, viele Trainingstage |
+
+**Zugang.** Umgebungsvariable `RAGNAROK_USERS` mit kommagetrennten Benutzernamen; `*` gibt Ragnarök für alle frei.
+
+**Bilder (1e).**
+- Erzeugt mit `google/gemini-3.1-flash-lite-image`, freigestellt mit rembg (isnet), abgelegt in `frontend/public/ragnarok/`.
+- 38 Bilder, zusammen 1,44 $.
+
+**Frontend.**
+- Seite `/ragnarok` mit der Stadtkarte zum Ziehen und Zoomen.
+- Kopfzeile mit Stufe, XP-Leiste und Wochen-XP.
+- Runenstein mit Tagesrunen, Heid als Dialog, Chronik, Grundstein-Karte, Aufstieg im Vollbild, „Im Bau“ für alle anderen.
+- Vorschau: `/preview/ragnarok`.
+
+## 12. Entschieden und offen
 
 **Entschieden** (Gespräche vom 12.12.2026):
 - Das Spiel heißt **Ragnarök**, die Stadt Schmiedestadt.
@@ -215,9 +318,10 @@ Jede Phase wird vor dem Bau einzeln komplett durchgesprochen, wie bei der Reise 
 - **Wesen der Woche** per Scheduler, vom LLM aus echten Mythologien gewählt, mit Steckbrief im **Bestiarium**. Keine vorab festgelegten Gegner.
 - Das Wesen erscheint montags allein hinter der Stadt. Bei einer Niederlage wird ein Viertel zerstört und Gym für Gym mit einem **Maximalversuch** (Bestwert erreichen oder schlagen) wieder aufgebaut.
 - Raids zu zweit mit Schwierigkeitsstufen.
-- Die Stadt lässt sich pausieren.
+- Die Stadt lässt sich pausieren (Phase 7).
 - „Gehalten“ heißt ein Gewichtsschritt, nicht 97 %.
 - Die Feuerprobe fliegt als Phase 0 komplett raus, auch aus der Datenbank.
 - **Günther** ist geparkt, bis es eine gut durchdachte Idee für ihn gibt.
+- Phase 1 (12.12.2026): 24 Schmiede-Stufen in 8 Titeln, jeder Aufstieg mit einer Aufgabe, XP nach den Feuerprobe-Kurven ohne D und P, jeder Satz zählt, alle starten bei 0, die Völva Heid als Figur, Ragnarök in Nachtblau, Zugang während der Entwicklung nur für Robert, das Pausieren als letzte Phase.
 
 **Offen:** werden in den einzelnen Phasen besprochen.
