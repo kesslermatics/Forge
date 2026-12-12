@@ -12,13 +12,33 @@ import type { Camera } from './useCamera';
  * it, six districts in a ring, mountains and stars behind. Everything is placed in world units; the camera
  * scales the whole world, so the pictures stay sharp up to the largest zoom.
  */
-const WORLD = { w: 1840, h: 1460 };
-const CENTRE = { x: 920, y: 700 };
-const RING = { rx: 680, ry: 470 };
+const WORLD = { w: 1980, h: 1620 };
+const CENTRE = { x: 990, y: 790 };
+const RING = { rx: 740, ry: 540 };
 const ANGLES: Record<string, number> = { brust: -150, ruecken: -90, schultern: -30, arme: 30, beine: 90, rumpf: 150 };
-const PLATE = { w: 350, h: 269 };
-const STONE = 116;
-const SLOTS = [[0, -6], [-86, -44], [86, -44], [-86, 34], [86, 34], [0, -84], [0, 72], [-160, -4], [160, -4]] as const;
+const PLATE = { w: 500, h: 384 };
+const MAX_STONES = 16;
+
+/**
+ * Where the stones stand on a plate: an even isometric grid, 2×2 up to 4×4 depending on how many there are,
+ * spread wide while there is room and closer (and a little smaller) when the district fills up.
+ */
+function stoneGrid(count: number): { slots: [number, number][]; size: number } {
+  const side = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(count))));
+  const ax = side === 1 ? 0 : Math.min(92, 196 / (side - 1));
+  const ay = ax * 0.58;
+  const slots: [number, number][] = [];
+  for (let i = 0; i < side; i += 1) {
+    for (let j = 0; j < side; j += 1) {
+      const ci = i - (side - 1) / 2;
+      const cj = j - (side - 1) / 2;
+      slots.push([(ci - cj) * ax, (ci + cj) * ay - 8]);
+    }
+  }
+  // Fill from the middle outwards, so a few stones stand together in the centre.
+  slots.sort((a, b) => Math.hypot(a[0], a[1] * 1.7) - Math.hypot(b[0], b[1] * 1.7));
+  return { slots: slots.slice(0, count), size: side >= 4 ? 104 : 122 };
+}
 const RUNESTONE = { x: CENTRE.x + 250, y: CENTRE.y + 150 };
 const HEID_SPOT = { x: CENTRE.x + 352, y: CENTRE.y + 150 };
 
@@ -55,7 +75,8 @@ export default function City({ stageImage, stageName, districts, selectedStone, 
     worldWidth: WORLD.w, worldHeight: WORLD.h, focus: { x: CENTRE.x + 60, y: CENTRE.y + 40 }, initialScale, onChange: moveBackdrop,
   });
 
-  return <div ref={viewport} className="absolute inset-0 overflow-hidden" style={{ touchAction: 'none', cursor: 'grab', background: NIGHT.deep }}>
+  return <div ref={viewport} className="absolute inset-0 select-none overflow-hidden"
+    style={{ touchAction: 'none', cursor: 'grab', background: NIGHT.deep, WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>
     {/* sky, stars and mountains */}
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(120% 70% at 50% 0%, #13213d 0%, ${NIGHT.base} 55%, ${NIGHT.deep} 100%)` }} />
     <div aria-hidden="true" className="rg-stars pointer-events-none absolute inset-x-0 top-0 h-[55%]" />
@@ -116,25 +137,27 @@ function District({ district, selectedStone, onStone }: {
   onStone: (stone: RagnarokStone, district: RagnarokDistrict) => void;
 }) {
   const point = districtPoint(district.key);
-  const shown = district.stones.slice(0, SLOTS.length);
+  const shown = district.stones.slice(0, MAX_STONES);
   const more = district.stones.length - shown.length;
+  const grid = stoneGrid(shown.length);
+  const stoneSize = grid.size;
   return <>
     <img src={asset('viertel')} alt="" draggable={false} aria-hidden="true" className="pointer-events-none"
       style={{ position: 'absolute', left: point.x - PLATE.w / 2, top: point.y - PLATE.h / 2, width: PLATE.w, height: PLATE.h, zIndex: Math.round(point.y - PLATE.h),
         opacity: district.stones.length ? 1 : 0.55, filter: district.stones.length ? undefined : 'saturate(0.4) brightness(0.8)' }} />
     {shown.map((stone, index) => {
-      const [dx, dy] = SLOTS[index];
+      const [dx, dy] = grid.slots[index];
       const selected = selectedStone === stone.id;
       return <button key={stone.id} type="button" aria-label={`Grundstein ${stone.name}`} onClick={() => { haptic('tap'); onStone(stone, district); }}
-        className="rg-building" style={place(point.x + dx, point.y + dy - STONE * 0.7, STONE, { height: STONE })}>
+        className="rg-building" style={place(point.x + dx, point.y + dy - stoneSize * 0.7, stoneSize, { height: stoneSize })}>
         <span aria-hidden="true" className="pointer-events-none absolute left-[8%] right-[8%] top-[45%] h-[55%] rounded-[50%]"
           style={{ background: `radial-gradient(closest-side, rgba(255,170,80,${selected ? 0.5 : 0.28}), transparent)` }} />
         <img src={asset('grundstein')} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain"
           style={{ filter: selected ? `drop-shadow(0 0 12px ${NIGHT.rune}) brightness(1.35)` : 'brightness(1.25) drop-shadow(0 8px 8px rgba(0,0,0,0.55))', transition: 'filter 0.2s' }} />
       </button>;
     })}
-    <div className="pointer-events-none text-center" style={{ position: 'absolute', left: point.x - 200, top: point.y + PLATE.h / 2 - 6, width: 400, zIndex: 2000 }}>
-      <p className="forge-display uppercase" style={{ fontSize: 34, letterSpacing: '0.14em', color: district.stones.length ? NIGHT.text : NIGHT.faint,
+    <div className="pointer-events-none text-center" style={{ position: 'absolute', left: point.x - 220, top: point.y + PLATE.h / 2 - 10, width: 440, zIndex: 2000 }}>
+      <p className="forge-display uppercase" style={{ fontSize: 38, letterSpacing: '0.14em', color: district.stones.length ? NIGHT.text : NIGHT.faint,
         textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>{district.name}</p>
       <p style={{ fontSize: 19, color: NIGHT.faint, marginTop: 2, textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>
         {district.stones.length ? `${district.stones.length} Grundstein${district.stones.length === 1 ? '' : 'e'}${more > 0 ? `, ${more} weitere` : ''}` : 'noch unbebaut'}

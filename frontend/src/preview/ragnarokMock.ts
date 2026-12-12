@@ -22,7 +22,10 @@ export const DISTRICTS: RagnarokDistrict[] = [
   { key: 'schultern', name: 'Schultern', groups: ['Schultern'], stones: [
     stone('Seitheben am Kabel', 10, '7,5 kg × 14', 11, 'Schultern'), stone('Schulterdrücken an der Maschine', 9, '45,0 kg × 9', 58.5, 'Schultern')] },
   { key: 'arme', name: 'Arme', groups: ['Bizeps', 'Trizeps'], stones: [
-    stone('Bizepscurls mit Kurzhanteln', 8, '14,0 kg × 10', 18.7, 'Bizeps'), stone('Trizepsdrücken am Kabel', 9, '27,5 kg × 12', 38.5, 'Trizeps')] },
+    stone('Bizepscurls mit Kurzhanteln', 8, '14,0 kg × 10', 18.7, 'Bizeps'), stone('Trizepsdrücken am Kabel', 9, '27,5 kg × 12', 38.5, 'Trizeps'),
+    stone('Hammercurls', 7, '16,0 kg × 9', 20.8, 'Bizeps'), stone('Scottcurls an der Maschine', 6, '30,0 kg × 10', 40, 'Bizeps'),
+    stone('Überkopf-Trizepsstrecken', 6, '20,0 kg × 12', 28, 'Trizeps'), stone('Dips', 5, '14 Wiederholungen', null, 'Trizeps'),
+    stone('Bizepscurls am Kabel', 4, '25,0 kg × 11', 34.2, 'Bizeps')] },
   { key: 'beine', name: 'Beine', groups: ['Quadrizeps', 'Beinbeuger', 'Gesäß & Hüfte', 'Waden'], stones: [
     stone('Beinpresse', 12, '140 kg × 10', 186.7, 'Quadrizeps'), stone('Beinbeuger liegend', 10, '40,0 kg × 12', 56, 'Beinbeuger'),
     stone('Wadenheben', 5, '80,0 kg × 15', 120, 'Waden')] },
