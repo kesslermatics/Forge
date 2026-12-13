@@ -242,6 +242,7 @@ class ForgeExerciseResponse(BaseModel):
     machine_profiles: list[ForgeMachineProfileResponse]
     available_machine_profiles: list[ForgeMachineProfileResponse]
     last_performance: Optional[ForgeLastPerformanceResponse] = None
+    load_reading: Optional[str] = None          # ranks: weight entered for one side/dumbbell or both together
 
     class Config:
         from_attributes = True

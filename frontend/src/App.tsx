@@ -21,6 +21,7 @@ import SessionPreview from './preview/SessionPreview';
 import HomePreview from './preview/HomePreview';
 import PlanPreview from './preview/PlanPreview';
 import RagnarokPreview from './preview/RagnarokPreview';
+import RanksPreview from './preview/RanksPreview';
 import RagnarokPage from './components/ragnarok/RagnarokPage';
 import TrackDayPage from './components/track/TrackDayPage';
 import TrackSlotPage from './components/track/TrackSlotPage';
@@ -40,6 +41,7 @@ function App() {
     <Route path="/preview/home" element={<HomePreview />} />
     <Route path="/preview/plan" element={<PlanPreview />} />
     <Route path="/preview/ragnarok" element={<RagnarokPreview />} />
+    <Route path="/preview/raenge" element={<RanksPreview />} />
     <Route element={<AppLayout />}>
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/chat" element={<ChatPage />} />

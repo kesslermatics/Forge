@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Camera, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Repeat, Ruler, Scale, ScrollText, Swords, Target, TrendingUp, UserRound } from 'lucide-react';
+import { ArrowLeft, Camera, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Medal, Repeat, Ruler, Scale, ScrollText, Swords, Target, TrendingUp, UserRound } from 'lucide-react';
 import { publishPreferences } from './uiPreferences';
 import type { ReactNode } from 'react';
 import { getGoals, getGoogleHealthStatus, getUiPreferences, listPersonalApiKeys, logoutUser, updateLanguage, updateUiPreferences, updateUserProfile } from '../api/api';
@@ -187,6 +187,18 @@ export default function SettingsPage() {
             <SwitchRow divider={false} icon={<Swords size={18} />} label="Ragnarök spielen"
                 detail="Aus: kein Ragnarök-Tab, keine Karte auf Home und keine Seite in der Story nach dem Training. Deine Stadt bleibt erhalten."
                 value={preferences?.ragnarok_enabled} onChange={(value) => void changePreference({ ragnarok_enabled: value })} />
+        </Section>
+
+        <Section title="Ränge">
+            <SwitchRow divider={false} icon={<Medal size={18} />} label="Ränge zeigen"
+                detail="Pro Übung ein Rang von Eisen bis Legende, verglichen mit anderen Trainierenden deines Geschlechts und Körpergewichts. Im Training und in der Story."
+                value={preferences?.ranks_enabled} onChange={(value) => void changePreference({ ranks_enabled: value })} />
+            <Row divider icon={<UserRound size={18} />} label="Kraftnormen für" trailing={
+                <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-xl p-0.5" role="radiogroup" aria-label="Kraftnormen für" style={{ background: 'rgba(255,247,235,0.06)' }}>
+                    {([['m', 'Männer'], ['w', 'Frauen']] as const).map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={(preferences?.strength_sex ?? 'm') === value}
+                        onClick={() => void changePreference({ strength_sex: value })}
+                        className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold" style={(preferences?.strength_sex ?? 'm') === value ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{text}</button>)}
+                </span>} />
         </Section>
 
         {user?.is_admin && <PendingAccounts />}

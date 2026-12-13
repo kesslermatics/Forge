@@ -11,10 +11,11 @@ import {
   decideForgeWeightIncrease, generateForgeSessionExerciseAdditionCoaching, generateForgeSessionStartCoaching, getForgeSessionStory, getForgeSessionStoryTexts,
   getForgeExercises, getForgeExerciseHistory, getForgeMachineProfiles, getForgeSession, getForgeSessionPlanChanges, reorderForgeSessionExercises,
   replaceForgeSessionExercise, sendForgeSessionChat, streamForgeSessionStartCoaching, updateForgeSession, updateForgeSessionExercise, updateForgeSessionSet,
+  getRanks, setRankReading,
 } from '../api/api';
 import { applyCoachingEvent, initialCoachingProgress } from './forgeSession/coachingProgress';
 import type { CoachingProgress } from './forgeSession/coachingProgress';
-import type { ForgeExercise, ForgeMachineProfile, ForgePlanChanges, ForgeSession, ForgeSessionExercise, ForgeSessionSet, ForgeSessionSetInput } from '../api/api';
+import type { ForgeExercise, ForgeMachineProfile, ForgePlanChanges, ForgeSession, ForgeSessionExercise, ForgeSessionSet, ForgeSessionSetInput, RankOverview } from '../api/api';
 import ForgeSessionLoader from './ForgeSessionLoader';
 import ExercisePickerSheet from './forge/ExercisePickerSheet';
 import { muscleLabel } from './forge/labels';
@@ -36,6 +37,8 @@ import './recap/recap.css';
 import { refreshNavStatus } from './nav/useNavStatus';
 import { CoachIcon } from './nav/navIcons';
 import IncreasePrompt from './forgeSession/IncreasePrompt';
+import RankStrip from './ranks/RankStrip';
+import { ranksOn, usePreferences } from './uiPreferences';
 import {
   BORDER, DIM, FORGE_BUTTON, ACCENT, SET_ROW_COLUMNS, TEXT, coachDecisionFor, coachIncreaseFor, formatKg, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
   needsCoaching, parseWeightInput, toUpdateInput,
@@ -434,6 +437,14 @@ export default function ForgeSessionPage() {
       setPriorBest((current) => ({ ...current, [key]: best }));
     }).catch(() => { priorRequested.current.delete(key); });
   }, [historyExerciseId, historyProfileId, sessionId]);
+  // Ranks per exercise (docs/raenge-konzept.md): loaded once, today's sets count live in the strip.
+  const rankPreferences = usePreferences();
+  const showRanks = ranksOn(rankPreferences);
+  const [ranks, setRanks] = useState<RankOverview | null>(null);
+  const loadRanks = useCallback(() => getRanks().then(setRanks).catch(() => undefined), []);
+  useEffect(() => { if (showRanks) void loadRanks(); }, [showRanks, loadRanks]);
+  const rankRow = showRanks && ranks?.enabled !== false && activeExercise?.source_exercise_id
+    ? ranks?.exercises.find((row) => row.exercise_id === activeExercise.source_exercise_id) ?? null : null;
   const activeLibraryExercise = useMemo(() => library.find((item) => item.id === activeExercise?.source_exercise_id) ?? null, [library, activeExercise?.source_exercise_id]);
   const expandedSetId = useMemo(() => {
     if (!activeExercise) return null;
@@ -902,6 +913,9 @@ export default function ForgeSessionPage() {
           </div>
           {active && <button type="button" onClick={() => setMenuOpen(true)} aria-label="Übungsoptionen" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><MoreHorizontal size={20} /></button>}
         </div>
+
+        {rankRow && <RankStrip row={rankRow} todaySets={activeExercise.sets} live={session.status === 'active'}
+          onReading={(reading) => { void setRankReading(rankRow.exercise_id, reading).then(loadRanks).catch(() => undefined); }} />}
 
         {(decision || exerciseCoaching || coachingError) && <aside className="forge-coach-detail mx-4 mb-3 rounded-2xl p-3.5" style={{ background: 'rgba(255,160,77,0.075)', border: `1px solid ${ACCENT}33` }} aria-live="polite">
           <div className="flex items-start gap-2.5">

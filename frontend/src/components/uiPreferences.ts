@@ -27,3 +27,4 @@ export function usePreferences(): UiPreferences | null {
 
 /** Ragnarök is on unless it was switched off in the settings. */
 export const ragnarokOn = (preferences: UiPreferences | null) => preferences?.ragnarok_enabled !== false;
+export const ranksOn = (preferences: UiPreferences | null) => preferences?.ranks_enabled !== false;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, Loader2, Plus, Sparkles, X } from 'lucide-react';
-import { createForgeExercise, generateForgeExerciseDraft, getForgeMachineProfiles, updateForgeExercise } from '../../api/api';
+import { createForgeExercise, generateForgeExerciseDraft, getForgeMachineProfiles, setRankReading, updateForgeExercise } from '../../api/api';
 import type { ForgeEquipment, ForgeExercise, ForgeMachineProfile } from '../../api/api';
 import ForgeSheet from '../ForgeSheet';
 import EquipmentIcon from './EquipmentIcon';
@@ -15,6 +15,7 @@ const ACCENT = '#ff9a3c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,
 const PRIMARY_GROUPS = [...Object.keys(GROUPS), 'Forearms', 'Full Body', 'Other'];
 const SECONDARY_GROUPS = [...Object.keys(GROUPS), 'Forearms'];
 const MAX_SECONDARY = 3;
+const READING_EQUIPMENT = new Set<ForgeEquipment>(['dumbbell', 'cable', 'machine']);
 
 interface Props {
   /** Edit this exercise; omit to create a new one. */
@@ -55,6 +56,8 @@ export default function ExerciseFormSheet({ exercise, initialName = '', library,
   const primaryGroup = primary ? muscleGroupOf(primary) : '';
   const choosePrimary = (token: string) => { setPrimary(token); setSecondary((current) => current.filter((item) => item !== token)); };
   const [profileIds, setProfileIds] = useState<string[]>(exercise?.machine_profiles.map((profile) => profile.id) ?? []);
+  // Ranks: how the weight is entered, for dumbbells, two cable handles and machines with two arms.
+  const [reading, setReading] = useState<'single' | 'combined' | null>(exercise?.load_reading ?? null);
   const [profiles, setProfiles] = useState<ForgeMachineProfile[]>([]);
   const [aiOpen, setAiOpen] = useState(!editing && !initialName);
   const [aiText, setAiText] = useState('');
@@ -103,7 +106,12 @@ export default function ExerciseFormSheet({ exercise, initialName = '', library,
         secondary_muscle_groups: secondary.filter((item) => item !== primary),
         machine_profile_ids: machineCapable(equipment) ? profileIds : [],
       };
-      onSaved(exercise ? await updateForgeExercise(exercise.id, payload) : await createForgeExercise(payload));
+      const saved = exercise ? await updateForgeExercise(exercise.id, payload) : await createForgeExercise(payload);
+      if (READING_EQUIPMENT.has(equipment) && reading !== (exercise?.load_reading ?? null)) {
+        await setRankReading(saved.id, reading);
+        saved.load_reading = reading;
+      }
+      onSaved(saved);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Übung konnte nicht gespeichert werden.');
     } finally { setSaving(false); }
@@ -185,6 +193,15 @@ export default function ExerciseFormSheet({ exercise, initialName = '', library,
           </div>;
         })}</div>
       </section>
+
+      {READING_EQUIPMENT.has(equipment) && <section>
+        <span className={sectionLabel} style={{ color: DIM }}>Gewicht eingetragen als</span>
+        <p className="mb-2 text-[11.5px]" style={{ color: DIM }}>Für den Rang: Trägst du das Gewicht einer Hantel oder Seite ein, oder beide zusammen?</p>
+        <div className="grid grid-cols-2 gap-2">
+          {([['single', equipment === 'dumbbell' ? 'Eine Hantel' : 'Eine Seite'], ['combined', 'Beide zusammen']] as const).map(([value, label]) =>
+            <Tile key={value} check selected={reading === value} onClick={() => setReading(reading === value ? null : value)}><span className="truncate text-[14px]">{label}</span></Tile>)}
+        </div>
+      </section>}
 
       {machineCapable(equipment) && <section>
         <span className={sectionLabel} style={{ color: DIM }}>Geräteprofile</span>

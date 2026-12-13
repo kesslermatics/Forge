@@ -1,6 +1,6 @@
 # Ränge pro Übung – Konzept
 
-Stand: 13.12.2026. Entschieden mit Robert und Matti, noch nicht gebaut.
+Stand: 14.12.2026. Entschieden mit Robert und Matti und gebaut (nur Strength Level, keine weiteren Quellen).
 
 ## Ziel
 
@@ -170,3 +170,22 @@ Matti, 76,4 kg:
 - Ein Gesamtrang aus den Hauptübungen, wie ein Konto-Rang.
 - Ob der Abstieg beim Bulk mit der flacheren Kurve gerechnet werden soll.
 - Frauen-Tabellen und Altersanpassung (Strength Level hat beides).
+
+## Umsetzung (14.12.2026)
+
+- **Backend:**
+  - `app/data/strength_standards.json`: 43 Referenzübungen, Männer und Frauen, 10-kg-Zeilen. Die Daten kommen von Strength Level und wurden am 14.12.2026 übernommen.
+  - `app/services/ranks.py`: Tabellen, Leiter, Lesart, Rang, Puffer beim Abstieg, Plausibilität, LLM-Zuordnung und die Werkzeuge.
+  - `app/routes/ranks.py`: `/api/forge/ranks`, `/session/{id}`, `/{exercise}/history`, `/{exercise}/reading`.
+  - Neue Tabellen `forge_exercise_ranks` und `forge_rank_events`, neue Spalten an `forge_exercises`.
+  - Nach jedem abgeschlossenen Training werden die Ränge aktualisiert. Aufstiege landen mit der Session-ID in der Story.
+- **Zuordnung:** Beim ersten Öffnen der Ränge ordnet das LLM alle noch nicht zugeordneten Übungen im Hintergrund zu. Eine umbenannte Übung oder eine Übung mit neuer Ausrüstung wird neu zugeordnet.
+- **Coach und MCP:** `list_ranks`, `get_exercise_rank`, `get_strength_standards`, `get_rank_history`. Der Coach im Training hat `get_exercise_rank`.
+- **Frontend:**
+  - Embleme in `public/raenge/`, mit Kerben im Frontend.
+  - Rangleiste im Training (`components/ranks/RankStrip.tsx`), die mit den heutigen Sätzen live mitrechnet und bei einem neuen Rang aufleuchtet.
+  - Story-Seite „Neuer Rang“ mit Explosion (`sessionStory/RankUpSlide.tsx`).
+  - Einstellungen „Ränge zeigen“ und „Kraftnormen für Männer/Frauen“.
+  - Im Übungs-Editor „Gewicht eingetragen als“.
+  - Vorschau unter `/preview/raenge`.
+- **Einmalig nach dem Deploy:** `tools/set_load_readings.py` trägt die bekannten Angaben ein: Mattis Kurzhantel-Schrägbank zusammen, seine Curls und sein Seitheben einzeln, Roberts Cable Flys zusammen.

@@ -404,6 +404,7 @@ def _serialize_exercise(
             for profile in _available_machine_profiles(db, user_id, exercise.equipment)
         ],
         "last_performance": last_performances.get(exercise.id),
+        "load_reading": exercise.load_reading,
     }
 
 
@@ -494,6 +495,8 @@ def _clear_plan_profile_references(
 def _apply_exercise_input(db: Session, exercise: ForgeExercise, data: ForgeExerciseInput) -> None:
     _validate_exercise_input(data)
     previous_profile_ids = {profile.id for profile in exercise.machine_profiles if profile.id is not None}
+    if exercise.name != data.name.strip() or exercise.equipment != data.equipment:
+        exercise.rank_mapped_at = None            # ranks: a renamed or re-equipped exercise is mapped again
     exercise.name = data.name.strip()
     exercise.icon = data.icon.strip()
     exercise.equipment = data.equipment

@@ -763,6 +763,8 @@ export interface ForgeExercise {
   machine_profiles: ForgeMachineProfile[];
   available_machine_profiles: ForgeMachineProfile[];
   last_performance?: ForgeLastPerformance | null;
+  /** Ranks: the weight is entered for one side/dumbbell or both together. */
+  load_reading?: 'single' | 'combined' | null;
 }
 
 export interface ForgeExerciseInput {
@@ -1403,10 +1405,39 @@ export const decideRecapProposal = (id: string, proposalId: string, accepted: bo
 
 /* ── Home preferences (ordering only, never scoring) ───── */
 
-export interface UiPreferences { photo_card_due_first: boolean; weigh_in_first_morning: boolean; ragnarok_enabled: boolean }
+export interface UiPreferences {
+  photo_card_due_first: boolean; weigh_in_first_morning: boolean; ragnarok_enabled: boolean;
+  /** Ranks per exercise in training and in the story. */
+  ranks_enabled?: boolean;
+  /** Which strength standards the ranks use. */
+  strength_sex?: 'm' | 'w';
+}
 export const getUiPreferences = () => apiRequest<UiPreferences>('/api/preferences', { cache: 'no-store' });
 export const updateUiPreferences = (data: Partial<UiPreferences>) =>
   apiRequest<UiPreferences>('/api/preferences', { method: 'PATCH', body: JSON.stringify(data) });
+
+/* ── Ranks per exercise (docs/raenge-konzept.md) ────────── */
+
+export interface RankStep { division: number; tier: string; tier_name: string; step: number; label: string }
+export interface RankThreshold extends RankStep { value: number }
+export interface RankExercise {
+  exercise_id: string; name: string; equipment: string;
+  reference: string | null; reference_name: string | null; approximate: boolean;
+  kind: 'free' | 'bodyweight' | 'machine' | 'cable' | null; unit: 'total' | 'per_hand' | 'per_side' | 'added' | null;
+  reading: 'single' | 'combined' | null; reason: string | null; suspect: string | null;
+  /** What the user logs becomes the table's unit as (weight + offset) · factor. */
+  scale?: { factor: number; offset: number };
+  thresholds?: RankThreshold[];
+  rank: (RankStep & { percent: number; live_division: number; falling: boolean; below_since: string | null }) | null;
+  best?: { weight: number; reps: number; date: string; e1rm: number };
+  next?: RankStep & { table_value: number; reps_at_weight: { weight: number; reps: number } | null; weight_at_reps: Record<string, number> };
+}
+export interface RankOverview { enabled: boolean; sex: 'm' | 'w'; bodyweight: number | null; source: string; comparison: string; exercises: RankExercise[]; mapping_pending: boolean }
+export interface RankEvent { exercise_id: string; name: string; from: RankStep | null; to: RankStep; percent: number; first: boolean }
+export const getRanks = () => apiRequest<RankOverview>('/api/forge/ranks', { cache: 'no-store' });
+export const getSessionRanks = (sessionId: string) => apiRequest<{ events: RankEvent[] }>(`/api/forge/ranks/session/${sessionId}`, { cache: 'no-store' });
+export const setRankReading = (exerciseId: string, reading: 'single' | 'combined' | null) =>
+  apiRequest<{ ok: boolean }>(`/api/forge/ranks/${exerciseId}/reading`, { method: 'PUT', body: JSON.stringify({ reading }) });
 
 /* ── Ragnarök (docs/spiel-konzept.md) ───────────────────── */
 
