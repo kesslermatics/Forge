@@ -77,10 +77,28 @@ Um Platin II nach dem Bulk zu halten, braucht es etwa 98 kg. Die Tabellen rechne
   - Abstiege stehen ruhig darunter, mit Grund („2 kg mehr auf der Waage“ oder „8 Wochen ohne diese Übung“).
   - Ohne Aufstieg und Abstieg keine Seite.
 
+## MCP und Coach
+
+Der MCP-Server und der Coach im Training bekommen dieselben Werkzeuge, damit man fragen kann, warum man einen Rang hat, wie stark die anderen wirklich sind und was zum nächsten Rang fehlt. Beide rechnen nichts selbst, sie lesen die Werte und Tabellen aus diesen Werkzeugen.
+
+- **`get_exercise_rank(exercise)`:**
+  - Rang, Unterstufe und „stärker als … %“.
+  - Die beste geschätzte 1RM mit dem Satz und Datum, aus dem sie stammt.
+  - Körpergewicht (7-Tage-Schnitt), Geschlecht, Referenzübung, Lesart einzeln/zusammen.
+  - Die Grenzen aller Stufen in Kilogramm beim aktuellen Körpergewicht.
+  - Was zur nächsten Unterstufe fehlt, als 1RM und als Beispielsätze mit Gewichten, die es am Gerät gibt.
+  - Bei einem laufenden Abstieg: seit wann und warum (Körpergewicht oder Kraft).
+- **`list_ranks()`:** alle Übungen mit Rang, und für die ohne Rang der Grund (kein Geräteprofil, keine Tabelle, unsicher, Plausibilitätsprüfung).
+- **`get_strength_standards(reference, sex, bodyweight)`:**
+  - Die Normtabelle selbst: die fünf Grenzen und die daraus gerechneten Ligen und Unterstufen.
+  - Dazu die Datenbasis: Strength Level, Anzahl der Einträge, Definition der Perzentile.
+  - Dazu ein ehrlicher Hinweis: Verglichen wird mit Strength-Level-Nutzern, die ihre Werte selbst eintragen, also eher trainierten Leuten, nicht mit der Gesamtbevölkerung.
+- **`get_rank_history(exercise)`:** Auf- und Abstiege mit Datum, für Fragen wie „Seit wann bin ich Gold?“.
+
 ## Bilder
 
 - **Acht Embleme:** sieben Ligen und Legende, generiert im Forge-Stil. Geschmiedete Wappen aus dem jeweiligen Material, Glut und warme Akzente, freigestellt auf dunklem Grund.
-- **Unterstufen:** als 1 bis 3 geschmiedete, glühende Kerben auf der Platte unten, im Frontend dazugezeichnet, damit alle Stufen einer Liga einheitlich aussehen. Vorschau: `design-vorschau/raenge/kerben-vorschau.png`. Die weiteren Embleme werden aus dem Platin-Emblem als Vorlage gezeichnet, damit die Serie einheitlich bleibt.
+- **Unterstufen:** als 1 bis 3 geschmiedete, glühende Kerben auf der Platte unten, im Frontend dazugezeichnet, damit alle Stufen einer Liga einheitlich aussehen. Vorschau: `design-vorschau/raenge/kerben-vorschau.png` (Kerben mittig auf der Platte). Die weiteren Embleme werden aus dem Platin-Emblem als Vorlage gezeichnet, damit die Serie einheitlich bleibt.
 - **Kosten:** etwa 30 Cent.
 
 ## Datenmodell (Entwurf)
