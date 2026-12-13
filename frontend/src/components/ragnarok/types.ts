@@ -121,6 +121,9 @@ export interface BarProduct {
   fresh: boolean;
   fits: Partial<Record<ResidentType, number>>;
   on_bars?: number[];
+  /** Its own picture, drawn the first time it goes on a bar; until then the category picture. */
+  image?: string | null;
+  image_pending?: boolean;
 }
 
 export interface CatalogueItem { key: string; name: string; price: number; line: string; likes: string[] }

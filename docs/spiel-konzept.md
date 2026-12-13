@@ -386,7 +386,7 @@ Ersetzt die Gym-Teile der Abschnitte 3 und 4. Wie in Crave, wo aus Gerichten Kar
   - Ältere: Ballaststoffe, wenig Zucker.
   - Studenten: Süßes und Schnelles.
   - Händler: Abwechslung (verschiedene Kategorien).
-- **Bilder:** Das Bild kommt aus 12 Kategorien (Shake, Quark, Riegel, Hafer, Obst, Brot, Ei, Fleisch, Nüsse, Käse, Getränk, Teller) per Wortregel.
+- **Bilder:** Jedes Produkt bekommt ein eigenes Bild, sobald es zum ersten Mal auf eine Theke kommt: Ein Textmodell beschreibt auf Englisch, wie eine Portion aussieht (ohne Marke und Schrift), dann zeichnet die Bildpipeline es auf einem Holzbrett im Stil der Theke (etwa 3,5 Cent). Das Bild bleibt für immer und gilt für alle Gyms (Tabelle `ragnarok_product_images`). Bis dahin und im Rezeptbuch steht eines der 12 Kategoriebilder (Shake, Quark, Riegel, Hafer, Obst, Brot, Ei, Fleisch, Nüsse, Käse, Getränk, Teller), per Wortregel; die Regeln vergleichen kleingeschrieben mit „ss“ statt „ß“.
 - **Plätze:** 2, plus 1 je Ausbau.
 
 **Karte:**

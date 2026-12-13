@@ -1,4 +1,5 @@
-"""Pictures made while playing (Phase 2): the house of a gym at its opening and the device of every Herzstück.
+"""Pictures made while playing: the house of a gym at its opening and at every extension, the device of every Herzstück
+and every product the player puts on a bar.
 
 The image model draws on a plain light-grey background, rembg cuts the picture out, the WebP goes to the
 private object storage (R2). The app gets signed links that work in an <img> tag without a login header and
@@ -21,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.config import settings
-from app.models import RagnarokGym, RagnarokHeart
+from app.models import RagnarokGym, RagnarokHeart, RagnarokProductImage
 from app.services import muscles
 from app.services.ragnarok import city
 
@@ -89,6 +90,12 @@ def heart_prompt(name: str, equipment: str, area_label: str, description: str | 
             f"from the front, slightly from above, standing alone on a small round stone base. {STYLE} {CUTOUT}")
 
 
+def product_prompt(description: str) -> str:
+    return ("A single food item as a game icon for a gym bar in a Norse-themed strategy game, seen slightly from above, on a small round "
+            f"wooden board: {description}. Appetising, clearly recognisable, no packaging text, brand names or logos. The background must "
+            f"be a plain, flat, LIGHT grey (#d8d8d8) everywhere around the board, never dark. {STYLE} {CUTOUT}")
+
+
 # ── generation, cut-out, storage (replaceable in tests) ─────────────────────────
 
 DESCRIBE_PROMPT = ("Describe in one short English sentence (max 30 words) the complete gym equipment station on which this exercise is "
@@ -96,22 +103,36 @@ DESCRIBE_PROMPT = ("Describe in one short English sentence (max 30 words) the co
                    "equipment, no person. Exercise: \"{name}\", equipment type: {equipment}. Answer only with the sentence.")
 
 
-async def describe(name: str, equipment: str) -> str | None:
-    """The equipment behind an exercise name in English words, so the image model draws a bench for "Bankdrücken"
-    and not a barbell on a pillar. A cheap text call; without it the prompt falls back to the name."""
+FOOD_PROMPT = ("Describe in one short English sentence (max 30 words) how one portion of this food looks, as an illustrator would need "
+               "it: the food itself with its colour and texture, in or on a fitting bowl, glass, plate, cup or wrapper. No brand names, no "
+               "text on it. Food: \"{name}\"{brand}. Answer only with the sentence.")
+
+
+async def _sentence(prompt: str, what: str) -> str | None:
     from openai import AsyncOpenAI
 
     try:
         client = AsyncOpenAI(api_key=settings.openai_api_key, base_url=settings.openai_base_url)
         response = await asyncio.wait_for(client.chat.completions.create(
-            model=settings.openai_model, messages=[{"role": "user", "content": DESCRIBE_PROMPT.format(name=name, equipment=equipment)}],
+            model=settings.openai_model, messages=[{"role": "user", "content": prompt}],
             extra_body={"reasoning": {"effort": "low"}},
         ), timeout=20)
         text = " ".join((response.choices[0].message.content or "").split())
         return text[:300] if 10 <= len(text) else None
     except Exception:  # noqa: BLE001 - the name alone still works
-        log.exception("Could not describe the equipment of %s", name)
+        log.exception("Could not describe %s", what)
         return None
+
+
+async def describe(name: str, equipment: str) -> str | None:
+    """The equipment behind an exercise name in English words, so the image model draws a bench for "Bankdrücken"
+    and not a barbell on a pillar. A cheap text call; without it the prompt falls back to the name."""
+    return await _sentence(DESCRIBE_PROMPT.format(name=name, equipment=equipment), f"the equipment of {name}")
+
+
+async def describe_food(name: str, brand: str | None) -> str | None:
+    """What a tracked food looks like, in English words: "Skyr Natur" becomes a bowl of thick white skyr."""
+    return await _sentence(FOOD_PROMPT.format(name=name, brand=f" (brand: {brand})" if brand else ""), f"the food {name}")
 
 
 async def generate(prompt: str, reference: bytes | None = None) -> bytes:
@@ -177,7 +198,11 @@ def load(key: str) -> bytes:
 
 # ── jobs ─────────────────────────────────────────────────────────────────────────
 
-def request(row: RagnarokGym | RagnarokHeart, now: datetime) -> None:
+Row = RagnarokGym | RagnarokHeart | RagnarokProductImage
+KINDS = {"gym": RagnarokGym, "heart": RagnarokHeart, "product": RagnarokProductImage}
+
+
+def request(row: Row, now: datetime) -> None:
     row.image_status = "pending"
     row.image_requested_at = now
 
@@ -186,7 +211,7 @@ def _aware(moment: datetime | None) -> datetime | None:
     return moment if moment is None or moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
-def stale(rows: list[RagnarokGym | RagnarokHeart], now: datetime) -> list[RagnarokGym | RagnarokHeart]:
+def stale(rows: list[Row], now: datetime) -> list[Row]:
     """Runs that failed or got lost and may be tried again."""
     out = []
     for row in rows:
@@ -198,8 +223,8 @@ def stale(rows: list[RagnarokGym | RagnarokHeart], now: datetime) -> list[Ragnar
     return out
 
 
-def kind_of(row: RagnarokGym | RagnarokHeart) -> str:
-    return "gym" if isinstance(row, RagnarokGym) else "heart"
+def kind_of(row: Row) -> str:
+    return next(kind for kind, model in KINDS.items() if isinstance(row, model))
 
 
 async def run(kind: str, row_id: int) -> None:
@@ -208,8 +233,7 @@ async def run(kind: str, row_id: int) -> None:
 
     db = SessionLocal()
     try:
-        model = RagnarokGym if kind == "gym" else RagnarokHeart
-        row = db.get(model, row_id)
+        row = db.get(KINDS[kind], row_id)
         if row is None or row.image_status == "ready" or row.image_attempts >= MAX_ATTEMPTS:
             return
         row.image_attempts += 1
@@ -226,6 +250,10 @@ async def run(kind: str, row_id: int) -> None:
                     prompt = gym_prompt(row.district, row.profile or "allround", [heart.name for heart in hearts])
                     raw = await generate(prompt, PLOT_REFERENCE.read_bytes())
                 picture = await asyncio.to_thread(cutout, raw, 900)
+            elif kind == "product":
+                description = await describe_food(row.name, row.brand) or f'a portion of "{row.name}"'
+                raw = await generate(product_prompt(description))
+                picture = await asyncio.to_thread(cutout, raw, 400)
             else:
                 info = _heart_facts(db, row)
                 description = await describe(row.name, info["equipment"])

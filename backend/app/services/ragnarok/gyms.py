@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models import (
-    RagnarokBarItem, RagnarokEquipment, RagnarokGym, RagnarokHeart, RagnarokProfile, RagnarokReview, RagnarokTrial,
+    RagnarokBarItem, RagnarokEquipment, RagnarokGym, RagnarokHeart, RagnarokProductImage, RagnarokProfile, RagnarokReview,
+    RagnarokTrial,
 )
 from app.services.ragnarok import city, economy, images, reviews
 from app.services.ragnarok.economy import Staple
@@ -106,7 +107,8 @@ def take_down(db: Session, user_id, heart_id: int) -> None:
 
 def stale_jobs(db: Session, user_id, now: datetime | None = None) -> list[Job]:
     now = now or datetime.now(timezone.utc)
-    rows = [*gyms_of(db, user_id), *hearts_of(db, user_id)]
+    products = db.query(RagnarokProductImage).filter(RagnarokProductImage.user_id == user_id).all()
+    rows = [*gyms_of(db, user_id), *hearts_of(db, user_id), *products]
     return [(images.kind_of(row), row.id) for row in images.stale(rows, now)]
 
 
@@ -173,7 +175,8 @@ def remove_item(db: Session, user_id, gym_id: int, item_key: str) -> None:
 
 # ── Phase 4: the bar ─────────────────────────────────────────────────────────────
 
-def bar_place(db: Session, user_id, gym_id: int, staple_key: str, staples: list[Staple]) -> None:
+def bar_place(db: Session, user_id, gym_id: int, staple_key: str, staples: list[Staple], now: datetime | None = None) -> list[Job]:
+    """Put a product on the bar. Its picture is drawn the first time it goes on any bar and kept for good."""
     gym = _own_gym(db, user_id, gym_id)
     staple = next((s for s in staples if s.key == staple_key), None)
     if staple is None:
@@ -182,11 +185,20 @@ def bar_place(db: Session, user_id, gym_id: int, staple_key: str, staples: list[
         raise GymError("Die Theke öffnet mit dem Gym.")
     items = db.query(RagnarokBarItem).filter(RagnarokBarItem.gym_id == gym.id).all()
     if any(i.staple_key == staple_key for i in items):
-        return
+        return []
     if len(items) >= economy.bar_capacity(gym.extension or 1):
         raise GymError("Die Theke ist voll. Ein Ausbau bringt einen weiteren Platz.")
     db.add(RagnarokBarItem(user_id=user_id, gym_id=gym.id, staple_key=staple_key, name=staple.name))
+    picture = (db.query(RagnarokProductImage)
+               .filter(RagnarokProductImage.user_id == user_id, RagnarokProductImage.staple_key == staple_key).first())
+    if picture is None:
+        picture = RagnarokProductImage(user_id=user_id, staple_key=staple_key, name=staple.name, brand=staple.brand)
+        images.request(picture, now or datetime.now(timezone.utc))
+        db.add(picture)
+        db.flush()
+        return [("product", picture.id)]
     db.flush()
+    return []
 
 
 def bar_remove(db: Session, user_id, gym_id: int, staple_key: str) -> None:
@@ -210,9 +222,17 @@ def _picture(row: RagnarokGym | RagnarokHeart) -> str | None:
     return images.link(row.image_key) if row.image_key else None
 
 
-def _staple_view(staple: Staple, today_iso: str, on_bars: list[int]) -> dict:
+def _product_picture(row: RagnarokProductImage | None) -> dict:
+    if row is None:
+        return {"image": None, "image_pending": False}
+    ready = row.image_status == "ready"
+    return {"image": images.link(row.image_key) if ready else None,
+            "image_pending": not ready and row.image_attempts < images.MAX_ATTEMPTS}
+
+
+def _staple_view(staple: Staple, today_iso: str, on_bars: list[int], picture: RagnarokProductImage | None = None) -> dict:
     fits = {kind: round(economy.product_fit(kind, staple), 2) for kind in economy.RESIDENT_LABEL}
-    return {
+    return {**_product_picture(picture),
         "key": staple.key, "name": staple.name, "brand": staple.brand, "days": staple.days, "last": staple.last,
         "category": staple.category, "portion": round(staple.portion), "kcal": round(staple.kcal), "protein": round(staple.protein, 1),
         "sugar": round(staple.sugar, 1), "fiber": round(staple.fiber, 1), "line": economy.portion_line(staple),
@@ -242,6 +262,8 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
                 .order_by(RagnarokReview.created_at.desc(), RagnarokReview.id.desc()).all()):
         gym_reviews.setdefault(row.gym_id, []).append(row)
     staples_by_key = {s.key: s for s in staples}
+    pictures = {row.staple_key: row for row in
+                db.query(RagnarokProductImage).filter(RagnarokProductImage.user_id == profile.user_id).all()}
     by_gym: dict[int, list[RagnarokHeart]] = {}
     for heart in hearts:
         by_gym.setdefault(heart.gym_id, []).append(heart)
@@ -296,8 +318,9 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
             "extension": extension, "next_extension": economy.next_extension(extension) if gym.opened_at else None,
             "equipment": [{"key": i, "name": economy.CATALOGUE[i].name, "line": economy.CATALOGUE[i].line} for i in items if i in economy.CATALOGUE],
             "equipment_capacity": economy.equipment_capacity(extension),
-            "bar": [_staple_view(staples_by_key[r.staple_key], today_iso, []) if r.staple_key in staples_by_key else
-                    {"key": r.staple_key, "name": r.name, "category": economy.category(r.name), "line": "", "fresh": False, "fits": {}}
+            "bar": [_staple_view(staples_by_key[r.staple_key], today_iso, [], pictures.get(r.staple_key)) if r.staple_key in staples_by_key else
+                    {"key": r.staple_key, "name": r.name, "category": economy.category(r.name), "line": "", "fresh": False, "fits": {},
+                     **_product_picture(pictures.get(r.staple_key))}
                     for r in bar_rows.get(gym.id, [])],
             "bar_capacity": economy.bar_capacity(extension), "bar_fit": fit,
             "economy": {
@@ -346,7 +369,7 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
         "catalogue": [{"key": i.key, "name": i.name, "price": i.price, "line": i.line,
                        "likes": [economy.RESIDENT_LABEL[k] for k, v in sorted(i.likes.items(), key=lambda kv: -kv[1]) if v >= 0.15]}
                       for i in economy.CATALOGUE.values()],
-        "recipes": [_staple_view(s, today_iso, on_bars.get(s.key, [])) for s in staples],
+        "recipes": [_staple_view(s, today_iso, on_bars.get(s.key, []), pictures.get(s.key)) for s in staples],
         "resident_labels": economy.RESIDENT_LABEL,
     }
 

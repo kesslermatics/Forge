@@ -162,13 +162,13 @@ STAPLE_DAYS = 3
 STAPLE_WINDOW_DAYS = 365
 FRESH_DAYS = 7
 CATEGORIES = (
-    ("shake", r"whey|protein ?(pulver|shake|drink)|isolat|casein|shake"),
+    ("shake", r"whey|(protein|eiweiss) ?(pulver|shake|drink)|isolat|iso ?clear|casein|shake"),
     ("riegel", r"riegel|\bbar\b|protein ?bar"),
     ("quark", r"skyr|quark|joghurt|yogurt|hüttenkäse|cottage"),
     ("hafer", r"hafer|müsli|musli|granola|flocken|porridge|cornflakes"),
     ("obst", r"banane|apfel|beere|obst|orange|kiwi|traube|mango|birne|ananas"),
     ("brot", r"brot|toast|brötchen|semmel|wrap|tortilla"),
-    ("ei", r"\bei(er)?\b|eiklar|eiweiß"),
+    ("ei", r"\bei(er)?\b|eiklar|eiweiss"),
     ("fleisch", r"hähnchen|huhn|pute|rind|lachs|thunfisch|fisch|fleisch|schinken|hack"),
     ("nuesse", r"nuss|nüsse|mandel|erdnuss|cashew|walnuss|peanut"),
     ("kaese", r"käse|mozzarella|gouda|feta|parmesan"),

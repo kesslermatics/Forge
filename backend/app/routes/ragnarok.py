@@ -93,9 +93,10 @@ def delete_equipment(gym_id: int, item: str, current_user: User = Depends(get_cu
 
 
 @router.post("/gyms/{gym_id}/bar")
-def post_bar(gym_id: int, body: StapleBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def post_bar(gym_id: int, body: StapleBody, background: BackgroundTasks, current_user: User = Depends(get_current_user),
+             db: Session = Depends(get_db)):
     _require(current_user)
-    _act(lambda: service.bar_place(db, current_user, gym_id, body.staple_key))
+    _schedule(background, _act(lambda: service.bar_place(db, current_user, gym_id, body.staple_key)))
     return {"ok": True}
 
 

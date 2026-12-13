@@ -43,7 +43,8 @@ export default function RagnarokPage() {
   // While a house or a device is being made, look again every few seconds until it stands.
   useEffect(() => {
     if (!data?.access) return;
-    const pending = data.city.gyms.some((gym) => (gym.opened && gym.image_status === 'pending') || gym.hearts.some((heart) => heart.image_status === 'pending'));
+    const pending = data.city.gyms.some((gym) => (gym.opened && gym.image_status === 'pending')
+      || gym.hearts.some((heart) => heart.image_status === 'pending') || (gym.bar ?? []).some((product) => product.image_pending));
     if (!pending) return;
     const timer = window.setTimeout(() => { void reload().catch(() => undefined); }, 8000);
     return () => window.clearTimeout(timer);

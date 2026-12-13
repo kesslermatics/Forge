@@ -959,3 +959,21 @@ class RagnarokBarItem(Base):
     staple_key = Column(String(100), nullable=False)                # source:source_id of the food
     name = Column(String(300), nullable=False)
     placed_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokProductImage(Base):
+    """The picture of one of the player's products, drawn when it first goes on a bar and kept for every gym."""
+
+    __tablename__ = "ragnarok_product_images"
+    __table_args__ = (UniqueConstraint("user_id", "staple_key", name="uq_ragnarok_product_image"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    staple_key = Column(String(100), nullable=False)
+    name = Column(String(300), nullable=False)
+    brand = Column(String(200), nullable=True)
+    image_key = Column(String(200), nullable=True)
+    image_status = Column(String(12), nullable=False, default="none")
+    image_attempts = Column(Integer, nullable=False, default=0)
+    image_requested_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

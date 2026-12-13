@@ -114,7 +114,9 @@ function Meter({ have, need, icon }: { have: number; need: number; icon: React.R
 }
 
 function ProductImage({ product, size = 56 }: { product: BarProduct; size?: number }) {
-  return <img src={asset(`theke-${product.category}`)} alt="" style={{ width: size, height: size }} className="shrink-0 object-contain" />;
+  const source = product.image ? picture(product.image) : asset(`theke-${product.category}`);
+  return <img src={source} alt="" style={{ width: size, height: size }}
+    className={`shrink-0 object-contain ${!product.image && product.image_pending ? 'rg-building-up' : ''}`} />;
 }
 
 export interface GymActions {

@@ -233,10 +233,11 @@ def remove_item(db: Session, user: User, gym_id: int, item: str) -> None:
     db.commit()
 
 
-def bar_place(db: Session, user: User, gym_id: int, staple_key: str, *, moment: datetime | None = None) -> None:
-    today = (moment or data.now_berlin()).astimezone(data.BERLIN).date()
-    gyms.bar_place(db, user.id, gym_id, staple_key, bar.staples(db, user.id, today))
+def bar_place(db: Session, user: User, gym_id: int, staple_key: str, *, moment: datetime | None = None) -> list[gyms.Job]:
+    moment = (moment or data.now_berlin()).astimezone(data.BERLIN)
+    jobs = gyms.bar_place(db, user.id, gym_id, staple_key, bar.staples(db, user.id, moment.date()), moment)
     db.commit()
+    return jobs
 
 
 def bar_remove(db: Session, user: User, gym_id: int, staple_key: str) -> None:

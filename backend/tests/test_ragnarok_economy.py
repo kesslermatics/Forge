@@ -255,7 +255,8 @@ def test_bar_from_real_staples():
     except gyms.GymError as error:
         check("3 Tage" in str(error), error)
     plain, _ = _view(db, gym, profile, staples=found)
-    gyms.bar_place(db, gym.user.id, house.id, first.key, found)
+    jobs = gyms.bar_place(db, gym.user.id, house.id, first.key, found)
+    check(len(jobs) == 1 and jobs[0][0] == "product", jobs)     # the first time on a bar: a picture is drawn
     gyms.bar_place(db, gym.user.id, house.id, found[1].key, found)
     try:
         gyms.bar_place(db, gym.user.id, house.id, found[2].key, found)
@@ -267,8 +268,12 @@ def test_bar_from_real_staples():
     check(len(gym_view["bar"]) == 2 and gym_view["bar_fit"] > 0, gym_view["bar_fit"])
     check(gym_view["economy"]["gold_per_day"] > plain["gyms"][0]["economy"]["gold_per_day"], "a bar earns")
     check(served["recipes"][0]["on_bars"] == [house.id] and served["recipes"][0]["line"], served["recipes"][0])
+    check(gym_view["bar"][0]["image"] is None and gym_view["bar"][0]["image_pending"], gym_view["bar"][0])
+    check(served["recipes"][2]["image"] is None and not served["recipes"][2]["image_pending"], "not drawn before it is placed")
     gyms.bar_remove(db, gym.user.id, house.id, first.key)
     check(len(_view(db, gym, profile, staples=found)[0]["gyms"][0]["bar"]) == 1, "removed")
+    check(gyms.bar_place(db, gym.user.id, house.id, first.key, found) == [], "the picture is kept, no second one")
+    check(economy.category("Eiweißpulver Vanille") == "shake" and economy.category("Hühnereiweiß") == "ei", "ß is casefolded")
 
 
 def test_api():
@@ -296,20 +301,27 @@ def test_api():
         finally:
             session.close()
 
+    prompts: list[str] = []
+
     async def fake_generate(prompt, reference=None):
+        prompts.append(prompt)
         return b"raw"
 
     async def fake_describe(name, equipment):
         return None
 
+    async def fake_food(name, brand):
+        return f"a bowl of {name}"
+
     async def silent(fact, guest, stars):
         return None
 
-    originals = {name: getattr(images, name) for name in ("describe", "generate", "cutout", "store", "load")}
+    originals = {name: getattr(images, name) for name in ("describe", "describe_food", "generate", "cutout", "store", "load")}
     original_write, original_session = reviews.write, database.SessionLocal
     stored: dict[str, bytes] = {}
     try:
         images.describe, images.generate, images.cutout = fake_describe, fake_generate, (lambda raw, side: b"webp")
+        images.describe_food = fake_food
         images.store, images.load = (lambda key, content: stored.__setitem__(key, content)), (lambda key: stored[key])
         reviews.write = silent
         database.SessionLocal = Session
@@ -329,7 +341,14 @@ def test_api():
         check(client.post(f"/api/ragnarok/gyms/{gym_id}/upgrade").status_code == 400, "no Eisen yet")
         key = state["city"]["recipes"][0]["key"]
         check(client.post(f"/api/ragnarok/gyms/{gym_id}/bar", json={"staple_key": key}).status_code == 200, "bar")
+        check(any("gym bar" in p and "a bowl of" in p for p in prompts), prompts[-1:])
+        product = next(r for r in client.get("/api/ragnarok").json()["city"]["recipes"] if r["key"] == key)
+        check(product["image"] and not product["image_pending"], product)
+        check(client.get(product["image"]).content == b"webp", "the picture is served")
         check(client.delete(f"/api/ragnarok/gyms/{gym_id}/bar", params={"staple_key": key}).status_code == 200, "bar remove")
+        drawn = len(prompts)
+        client.post(f"/api/ragnarok/gyms/{gym_id}/bar", json={"staple_key": key})
+        check(len(prompts) == drawn, "placed again: no new picture")
         check(client.post(f"/api/ragnarok/gyms/{gym_id}/reviews-seen").status_code == 200, "seen")
     finally:
         for name, value in originals.items():
