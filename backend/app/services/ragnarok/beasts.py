@@ -239,7 +239,7 @@ def settle(db: Session, profile: RagnarokProfile, fight: RagnarokFight, total: f
                 gym.ruined_at = gym.gold_collected_at = now        # uncollected gold is lost in the ruins
                 items = db.query(RagnarokEquipment).filter(RagnarokEquipment.gym_id == gym.id).all()
                 if items:                                          # and its most expensive piece of equipment
-                    db.delete(max(items, key=lambda row: economy.CATALOGUE[row.item].price if row.item in economy.CATALOGUE else 0))
+                    db.delete(max(items, key=lambda row: economy.item_value(row.item, city.DISTRICTS[gym.district]["residents"])))
 
 
 def rebuild(gyms: list[RagnarokGym], hearts: list[RagnarokHeart], snapshot: Snapshot, now: datetime) -> list[int]:

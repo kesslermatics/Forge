@@ -444,3 +444,13 @@ Wer krank oder im Urlaub ist, pausiert seine Stadt: über „Frag Heid“ oder d
 - **Prüfung:** Sie ruht (keine Wertung, keine neue Prüfung) und beginnt nach der Pause mit allen acht Tagen von vorn.
 - **Sonst:** XP, Gold und Bestwerte laufen weiter. Die Story-Seite nach dem Training und die Karte auf Home bleiben aus.
 - **Technik:** Tabelle `ragnarok_pauses` (Beginn, letzter Tag), `Snapshot.paused` mit allen pausierten Tagen, `POST /api/ragnarok/pause {on}`; Tests in `tests/test_ragnarok_pause.py`.
+
+## 19. Preis nach Nutzen (13.12.2026, gebaut)
+
+Jede Ausbaustufe und jedes Stück Ausstattung soll sich immer lohnen. Deshalb gibt es keine festen Preise mehr: Alles kostet genau so viel Gold, wie es diesem Gym in sechs Wochen einbringt. Ab November wird das Fenster kürzer (die Hälfte der Tage bis Silvester, mindestens eine Woche), damit sich auch späte Käufe bis Jahresende noch auszahlen.
+
+- **Grundlage des Preises:** das Gym bei voller Pflege, mit neutralem Ruf und ohne Theke. Die Theke kostet nichts und lässt alles nur schneller zurückfließen; verstaubte Geräte oder Trümmer machen nichts billiger.
+- **Ausbau:** Jede Stufe fasst 40 % mehr Gäste als die vorige (Stufe V: ×3,84). Dazu je ein Platz mehr für Gerät, Ausstattung und Theke und +4 % Wehrkraft, die im Preis nicht eingerechnet sind.
+- **Ausstattung:** Was den Bewohnern des Viertels nichts bringt, wird nicht angeboten („Hier wohnt kaum jemand, der das mag“). Der Laden sortiert nach dem, was es bringt. Eine Niederlage nimmt das Stück, das die Leute im Viertel am meisten anzieht.
+- **Folge:** Ausbauen und Ausstatten ist immer richtig; wer alles ausgebaut hat, steckt sein Gold in Walhall. In der Simulation (drei Spielertypen, je 20 Läufe) sind die Gyms eines regulären Spielers etwa im April voll ausgebaut.
+- **Walhall neu:** 20.000 / 30.000 / 42.000 / 55.000 / 70.000 / 90.000 / 160.000 / 280.000 Gold (zusammen 747.000), die letzten beiden Abschnitte sind das große Finale. Ergebnis: regulär fertig Mitte November (Woche 46), stark Anfang September (Woche 38), schwach knapp 6 von 8 Abschnitten. Niederlagen im Jahr: etwa 4,5 / 1,2 / 12,5.

@@ -55,7 +55,8 @@ const CATALOGUE: RagnarokCity['catalogue'] = [
   ['kamin', 'Kaminecke', 300, 'Händler bleiben gern noch auf ein Gespräch.'], ['massage', 'Massagebank', 350, 'Ältere und Händler lassen sich durchkneten.'],
   ['zirkel', 'Zirkelring', 400, 'Der Zirkel, auf den die Älteren warten.'], ['plattform', 'Heberplattform', 450, 'Eine echte Plattform für schwere Lasten.'],
   ['trophaeen', 'Trophäenwand', 500, 'Zeigt allen, was hier geleistet wird.'], ['sauna', 'Sauna', 600, 'Alle kommen ein bisschen lieber.'],
-].map(([key, name, price, line]) => ({ key: key as string, name: name as string, price: price as number, line: line as string, likes: [] }));
+].map(([key, name, , line]) => ({ key: key as string, name: name as string, line: line as string, likes: [] }));
+const OFFERS = { kreide: { price: 380, gain: 9 }, plattform: { price: 590, gain: 14 }, boxsack: { price: 250, gain: 6 }, sauna: { price: 340, gain: 8 } };
 
 const product = (key: string, name: string, category: string, line: string, days: number, fresh: boolean, fits: BarProduct['fits']): BarProduct =>
   ({ key, name, category, line, days, fresh, fits, last: day(fresh ? -1 : -20) });
@@ -79,7 +80,7 @@ const IRON = gym(1, 'hafen', 0, [
   heart(13, 'klimmzug', `${B}/geraet-klimmzuege.webp`, 2, { state: 'ruhend', days: 14 }),
 ], { name: 'Eisenkeller am Hafen', profile: 'eisenkeller', label: 'Eisenkeller', image: `${B}/gym-eisenkeller.webp` });
 Object.assign(IRON, {
-  extension: 2, next_extension: { stage: 3, gold: 3500 }, capacity: 4,
+  extension: 2, next_extension: { stage: 3, gold: 2900, gain: 69 }, offers: OFFERS, capacity: 4,
   equipment: [{ key: 'kreide', name: 'Kreidestation', line: 'Arbeiter und Krieger greifen gern fester zu.' }], equipment_capacity: 3,
   bar: [RECIPES[0], RECIPES[1]], bar_capacity: 3, bar_fit: 0.72,
   economy: { guests_per_day: 41, gold_per_day: 126, stored: 182, capacity: 252, stars: 4.2, shared: false, likes: { arbeiter: 1.25, haendler: 0.4, krieger: 1.2 } },
@@ -91,7 +92,7 @@ const FORMS = gym(2, 'gelehrte', 1, [
   heart(23, 'trizeps', null, 0, { state: 'aktiv', days: 4 }),
 ], { name: 'Halle der Formen im Gelehrtenviertel', profile: 'formen', label: 'Halle der Formen', image: `${B}/gym-formen.webp` });
 Object.assign(FORMS, {
-  extension: 1, next_extension: { stage: 2, gold: 1200 }, equipment: [], equipment_capacity: 2, bar: [], bar_capacity: 2, bar_fit: 0,
+  extension: 1, next_extension: { stage: 2, gold: 1300, gain: 31 }, offers: OFFERS, equipment: [], equipment_capacity: 2, bar: [], bar_capacity: 2, bar_fit: 0,
   economy: { guests_per_day: 19, gold_per_day: 38, stored: 76, capacity: 76, stars: null, shared: false, likes: { studenten: 1.0, aeltere: 0.4, haendler: 0.6 } },
   reviews: [], reviews_new: 0,
 });

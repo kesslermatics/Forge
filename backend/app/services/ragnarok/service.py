@@ -224,10 +224,8 @@ def upgrade_gym(db: Session, user: User, gym_id: int, *, moment: datetime | None
 
 def buy_item(db: Session, user: User, gym_id: int, item: str) -> None:
     ledger.lock_user(db, user.id)
-    profile = db.get(RagnarokProfile, user.id)
-    if profile is None:
-        raise RagnarokError("Noch keine Stadt.")
-    gyms.buy(db, profile, gym_id, item)
+    profile, shown, _moment, _ = _city(db, user)
+    gyms.buy(db, profile, gym_id, item, shown)
     db.commit()
 
 

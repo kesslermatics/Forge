@@ -80,9 +80,10 @@ export const HEID_TOPICS: HeidTopic[] = [
   },
   {
     key: 'ausbau', title: 'Ausbau und Investition',
-    due: (state) => opened(state).length > 0 && (state.city.wallet?.gold ?? 0) >= 1200,
+    due: (state) => opened(state).some((gym) => gym.next_extension && (state.city.wallet?.gold ?? 0) >= gym.next_extension.gold),
     pages: [
-      { pose: 'zeigt', text: 'Gold arbeitet für dich. Jede Ausbaustufe bringt 55 % mehr Gäste, ein weiteres Gym ein ganz neues Einkommen. Was du früh investierst, zahlt sich das ganze Jahr aus.' },
+      { pose: 'zeigt', text: 'Gold arbeitet für dich. Jede Ausbaustufe und jedes Stück Ausstattung kostet genau so viel, wie es deinem Gym in sechs Wochen einbringt. Es lohnt sich also immer, und was du früh baust, zahlt sich am längsten aus.' },
+      { pose: 'liest', text: 'Die Theke kostet nichts und lässt alles schneller zurückfließen. Wenn alles ausgebaut ist, gehört dein Gold Walhall.' },
       { pose: 'prophezeit', text: 'Gold gibt es auch für Taten: für jeden Tag mit neuem Bestwert, jede bestandene Prüfung und jedes besiegte Wesen.' },
     ],
   },

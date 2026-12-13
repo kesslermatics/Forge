@@ -7,7 +7,8 @@
 * Gold also comes from deeds: every training day with a new best, every passed trial, every creature beaten.
 * One currency for the whole year 2027 (docs/spiel-konzept.md section 17): gold founds gyms, extends them and buys
   equipment, an investment that brings more gold, until the empire is big enough to pour the gold into Walhall.
-  The prices are balanced on a simulated year (3 player types, 20 runs each).
+  Extensions and equipment cost what they bring in six weeks (prices by use), so every purchase pays for itself;
+  Walhall is balanced on a simulated year (3 player types, 20 runs each).
 * The bar (Phase 4) sells what the player really eats: a staple is a food tracked on at least three days.
 """
 from __future__ import annotations
@@ -39,32 +40,30 @@ SAME_PROFILE_SHARE = 0.7        # two gyms of the same kind in one neighbourhood
 class Item:
     key: str
     name: str
-    price: int
     likes: dict[str, float]     # resident type → extra appeal
     line: str                   # what it does, in words
 
 
 CATALOGUE: dict[str, Item] = {item.key: item for item in (
-    Item("kreide", "Kreidestation", 500, {"arbeiter": 0.25, "krieger": 0.2}, "Arbeiter und Krieger greifen gern fester zu."),
-    Item("dehnen", "Dehnecke", 500, {"aeltere": 0.2, "studenten": 0.15}, "Ältere und Studenten dehnen sich hier gern."),
-    Item("spiegel", "Spiegelwand", 650, {"studenten": 0.3, "haendler": 0.1}, "Studenten wollen sehen, was wächst."),
-    Item("laufband", "Laufbänder", 800, {"aeltere": 0.3, "haendler": 0.2}, "Ältere und Händler laufen sich warm."),
-    Item("boxsack", "Boxsack", 800, {"krieger": 0.35, "studenten": 0.1}, "Krieger lassen hier Dampf ab."),
-    Item("reck", "Reckgerüst", 1000, {"studenten": 0.2, "krieger": 0.2}, "Klimmzüge und Dips für Studenten und Krieger."),
-    Item("kamin", "Kaminecke", 1000, {"haendler": 0.25, "aeltere": 0.1}, "Händler bleiben gern noch auf ein Gespräch."),
-    Item("massage", "Massagebank", 1150, {"aeltere": 0.2, "haendler": 0.2}, "Ältere und Händler lassen sich durchkneten."),
-    Item("zirkel", "Zirkelring", 1300, {"aeltere": 0.4}, "Der Zirkel, auf den die Älteren warten."),
-    Item("plattform", "Heberplattform", 1500, {"arbeiter": 0.3, "krieger": 0.2}, "Eine echte Plattform für schwere Lasten."),
-    Item("trophaeen", "Trophäenwand", 1650, {"arbeiter": 0.06, "aeltere": 0.06, "studenten": 0.06, "haendler": 0.06, "krieger": 0.06},
+    Item("kreide", "Kreidestation", {"arbeiter": 0.25, "krieger": 0.2}, "Arbeiter und Krieger greifen gern fester zu."),
+    Item("dehnen", "Dehnecke", {"aeltere": 0.2, "studenten": 0.15}, "Ältere und Studenten dehnen sich hier gern."),
+    Item("spiegel", "Spiegelwand", {"studenten": 0.3, "haendler": 0.1}, "Studenten wollen sehen, was wächst."),
+    Item("laufband", "Laufbänder", {"aeltere": 0.3, "haendler": 0.2}, "Ältere und Händler laufen sich warm."),
+    Item("boxsack", "Boxsack", {"krieger": 0.35, "studenten": 0.1}, "Krieger lassen hier Dampf ab."),
+    Item("reck", "Reckgerüst", {"studenten": 0.2, "krieger": 0.2}, "Klimmzüge und Dips für Studenten und Krieger."),
+    Item("kamin", "Kaminecke", {"haendler": 0.25, "aeltere": 0.1}, "Händler bleiben gern noch auf ein Gespräch."),
+    Item("massage", "Massagebank", {"aeltere": 0.2, "haendler": 0.2}, "Ältere und Händler lassen sich durchkneten."),
+    Item("zirkel", "Zirkelring", {"aeltere": 0.4}, "Der Zirkel, auf den die Älteren warten."),
+    Item("plattform", "Heberplattform", {"arbeiter": 0.3, "krieger": 0.2}, "Eine echte Plattform für schwere Lasten."),
+    Item("trophaeen", "Trophäenwand", {"arbeiter": 0.06, "aeltere": 0.06, "studenten": 0.06, "haendler": 0.06, "krieger": 0.06},
          "Zeigt allen, was hier geleistet wird."),
-    Item("sauna", "Sauna", 2000, {"arbeiter": 0.12, "aeltere": 0.12, "studenten": 0.12, "haendler": 0.12, "krieger": 0.12},
+    Item("sauna", "Sauna", {"arbeiter": 0.12, "aeltere": 0.12, "studenten": 0.12, "haendler": 0.12, "krieger": 0.12},
          "Alle kommen ein bisschen lieber."),
 )}
 
-# Extension stages: I is the opening. Each further stage costs gold and brings one more device place, one more
-# equipment place, one more bar place, 55 % more room for guests and a new picture of the house.
-EXTENSIONS = {2: 1200, 3: 3500, 4: 8000, 5: 16000}
-ROOM_PER_STAGE = 0.55
+# Extension stages: I is the opening. Each further stage brings one more device place, one more equipment place, one
+# more bar place, 40 % more room for guests than the stage before and a new picture of the house.
+ROOM_GROWTH = 0.4
 FOUND_COSTS = (0, 1000, 4000, 9000, 16000, 26000, 40000)      # the first gym is free, every further one costs more
 MAX_EXTENSION = 5
 HEARTS_BASE = 3
@@ -84,10 +83,8 @@ def bar_capacity(extension: int) -> int:
     return BAR_BASE + max(0, extension - 1)
 
 
-def next_extension(extension: int) -> dict | None:
-    if extension >= MAX_EXTENSION:
-        return None
-    return {"stage": extension + 1, "gold": EXTENSIONS[extension + 1]}
+def room(extension: int) -> float:
+    return (1.0 + ROOM_GROWTH) ** (max(1, extension) - 1)
 
 
 def found_cost(existing: int) -> int:
@@ -124,8 +121,7 @@ def guests_per_day(*, mix: dict[str, float], profile: str | None, items: list[st
     if profile is None:
         return 0.0
     drawn = sum(share * appeal(kind, profile, items) for kind, share in mix.items())
-    room = 1.0 + ROOM_PER_STAGE * (extension - 1)
-    value = GUESTS_BASE * drawn * quality(levels) * care_factor(states) * reputation_factor(stars) * room
+    value = GUESTS_BASE * drawn * quality(levels) * care_factor(states) * reputation_factor(stars) * room(extension)
     value *= 1.0 + 0.2 * bar_fit                 # a good bar brings a few more guests
     return value * (SAME_PROFILE_SHARE if shared else 1.0)
 
@@ -148,6 +144,61 @@ def stars_for(appeal_value: float, care: float) -> int:
     return max(1, min(5, int(1 + 4 * min(1.0, appeal_value / 1.2) * (0.3 + 0.7 * care) + 0.5)))
 
 
+# ── prices by use ────────────────────────────────────────────────────────────────
+# Every extension stage and every piece of equipment costs as much gold as it brings this gym in six weeks, so every
+# purchase pays for itself; towards the end of the year the window shrinks, so that it still does before New Year's
+# Eve. The basis is the gym at full care, with a neutral reputation and without its bar: the bar costs nothing and only
+# makes a purchase pay back sooner, and dusty devices or ruins cannot make anything cheaper.
+
+PAYBACK_DAYS = 42
+MIN_PAYBACK_DAYS = 7
+MIN_GAIN = 1.0                   # gold a day: anything that brings less is not offered
+
+
+def payback_days(today: date) -> int:
+    return max(MIN_PAYBACK_DAYS, min(PAYBACK_DAYS, (YEAR_END - today).days // 2))
+
+
+def basis_gold(*, mix: dict[str, float], profile: str | None, items: list[str], levels: list[int], extension: int, shared: bool) -> float:
+    guests = guests_per_day(mix=mix, profile=profile, items=items, levels=levels, states=["aktiv"], stars=None,
+                            extension=extension, shared=shared)
+    return gold_per_day(guests)
+
+
+def price_for(gain: float, today: date) -> int | None:
+    if gain < MIN_GAIN:
+        return None
+    return max(10, int(round(gain * payback_days(today) / 10.0)) * 10)
+
+
+def offers(*, mix: dict[str, float], profile: str | None, items: list[str], levels: list[int], extension: int, shared: bool,
+           today: date) -> dict:
+    """What the next extension stage and each piece of equipment would bring this gym a day, and what it costs."""
+    if profile is None:
+        return {"extension": None, "items": {}}
+    common = dict(mix=mix, profile=profile, levels=levels, shared=shared)
+    now = basis_gold(items=items, extension=extension, **common)
+    stage = None
+    if extension < MAX_EXTENSION:
+        gain = basis_gold(items=items, extension=extension + 1, **common) - now
+        stage = {"stage": extension + 1, "gold": price_for(gain, today) or 10, "gain": round(gain)}
+    goods = {}
+    for key in CATALOGUE:
+        if key in items:
+            continue
+        gain = basis_gold(items=[*items, key], extension=extension, **common) - now
+        cost = price_for(gain, today)
+        if cost is not None:
+            goods[key] = {"price": cost, "gain": round(gain)}
+    return {"extension": stage, "items": goods}
+
+
+def item_value(key: str, mix: dict[str, float]) -> float:
+    """How much a piece of equipment draws the people of a district: the one a defeat takes is the most valuable."""
+    item = CATALOGUE.get(key)
+    return sum(share * item.likes.get(kind, 0.0) for kind, share in mix.items()) if item else 0.0
+
+
 def wishes(kind: str, items: list[str]) -> list[str]:
     """The equipment this kind of guest would like most and the gym does not have."""
     missing = [item for item in CATALOGUE.values() if item.key not in items and item.likes.get(kind, 0.0) >= 0.15]
@@ -160,7 +211,7 @@ GOLD_PER_RECORD_DAY = 60
 GOLD_PER_TRIAL = 400
 GOLD_PER_OLD_IRON = 100          # Eisen before the one currency was changed into gold once
 
-WALHALL_COSTS = (13000, 21000, 30000, 38000, 47000, 55000, 64000, 72000)
+WALHALL_COSTS = (20000, 30000, 42000, 55000, 70000, 90000, 160000, 280000)
 WALHALL_STAGES = len(WALHALL_COSTS)
 
 

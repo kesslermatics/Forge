@@ -38,13 +38,25 @@ def test_pure_economy():
     check(economy.guests_per_day(**{**base, "states": ["staubig"] * 3}) == 0.0, "dusty gyms are empty")
     check(economy.guests_per_day(**{**base, "profile": "zirkel"}) < plain * 0.6, "a circuit house in the harbour is quiet")
     check(economy.guests_per_day(**{**base, "shared": True}) == plain * economy.SAME_PROFILE_SHARE, "competition")
-    check(abs(economy.guests_per_day(**{**base, "extension": 3}) - plain * 2.1) < 1e-9, "room: +55 % a stage")
+    check(abs(economy.guests_per_day(**{**base, "extension": 3}) - plain * 1.96) < 1e-9, "room: +40 % a stage")
     check(economy.quality([25]) == 2.1 and economy.quality([100]) > economy.quality([50]) > economy.quality([25]), "levels count all year")
     per_day = economy.gold_per_day(plain)
     check(economy.stored_gold(per_day, 12) == int(per_day / 2) and economy.stored_gold(per_day, 500) == economy.store_capacity(per_day), "store")
     check(economy.stars_for(1.2, 1.0) == 5 and economy.stars_for(0.3, 0.0) == 1, "stars")
     check(economy.wishes("aeltere", []) == ["Zirkelring", "Laufbänder"], economy.wishes("aeltere", []))
-    check(economy.next_extension(1) == {"stage": 2, "gold": 1200} and economy.next_extension(5) is None, "extensions")
+    from datetime import date as day_
+    spring = day_(2027, 3, 1)
+    shop = economy.offers(mix=mix, profile="eisenkeller", items=[], levels=[4, 4, 4], extension=1, shared=False, today=spring)
+    basis = economy.basis_gold(mix=mix, profile="eisenkeller", items=[], levels=[4, 4, 4], extension=1, shared=False)
+    check(shop["extension"]["stage"] == 2 and abs(shop["extension"]["gain"] - 0.4 * basis) <= 0.5, shop["extension"])
+    check(abs(shop["extension"]["gold"] - 42 * 0.4 * basis) <= 10, "an extension costs six weeks of what it brings")
+    check("kreide" in shop["items"] and "zirkel" not in shop["items"] and "dehnen" not in shop["items"], sorted(shop["items"]))
+    check(all(abs(o["price"] - 42 * o["gain"]) <= 21 + 5 for o in shop["items"].values()), shop["items"])
+    check(economy.offers(mix=mix, profile="eisenkeller", items=[], levels=[], extension=5, shared=False, today=spring)["extension"] is None, "full")
+    check(economy.offers(mix=mix, profile=None, items=[], levels=[], extension=1, shared=False, today=spring) == {"extension": None, "items": {}}, "closed")
+    check(economy.payback_days(spring) == 42 and economy.payback_days(day_(2027, 11, 1)) == 30 and economy.payback_days(day_(2027, 12, 28)) == 7,
+          "towards New Year's Eve everything gets cheaper, so it still pays")
+    check(economy.item_value("kreide", mix) > economy.item_value("sauna", mix) > economy.item_value("zirkel", mix) == 0, "value in the district")
     check(economy.found_cost(0) == 0 and economy.found_cost(1) == 1000 and economy.found_cost(2) == 4000, "founding")
     check(economy.hearts_capacity(3) == 5 and economy.equipment_capacity(1) == 2 and economy.bar_capacity(2) == 3, "capacities")
     check(economy.wehrkraft([1], 0) == 1.0 and economy.wehrkraft([4, 4, 3], 8) == 1.9, "Wehrkraft")
@@ -54,7 +66,7 @@ def test_pure_economy():
     check(economy.season(date(2027, 11, 20)) == "ragnarok" and economy.season(date(2027, 12, 24)) == "julfrieden", "no creatures at Christmas")
     check(economy.growth(economy.YEAR_START) == 1.0 and economy.growth(date(2027, 11, 15)) == 1.8, "creatures grow")
     check(economy.wave_on(date(2027, 11, 23))["name"] == "Jörmungandr" and economy.wave_on(date(2027, 12, 6)) is None, "waves")
-    check(sum(economy.WALHALL_COSTS) == 340000 and economy.walhall_next(8) is None, "Walhall")
+    check(sum(economy.WALHALL_COSTS) == 747000 and economy.walhall_next(8) is None, "Walhall")
     check(economy.category("ESN Designer Whey Vanille") == "shake" and economy.category("Skyr natur") == "quark", "categories")
     check(economy.category("Haferflocken zart") == "hafer" and economy.category("Hähnchenbrustfilet") == "fleisch", "categories 2")
     check(economy.category("Gemüsepfanne") == "teller", "fallback")
@@ -112,31 +124,43 @@ def test_gold_deeds_equipment_extension_and_walhall():
     full, _ = _view(db, gym, profile, hours=12 + 200)
     check(full["gyms"][0]["economy"]["stored"] == full["gyms"][0]["economy"]["capacity"], "the store is full after two days")
 
-    # equipment for gold; the harbour's workers like chalk
-    try:
-        gyms.buy(db, profile, first.id, "sauna")
-        raise AssertionError("too expensive")
-    except gyms.GymError as error:
-        check("Gold" in str(error), error)
-    profile.gold = 2000
+    # equipment and extensions cost what they bring this gym in six weeks (prices by use)
+    payback = economy.payback_days(TODAY)
+    offers = again["gyms"][0]["offers"]
+    chalk = offers.get("kreide")
+    check(chalk and "zirkel" not in offers, sorted(offers))             # the harbour's workers like chalk, nobody waits for the circle
+    check(abs(chalk["price"] - chalk["gain"] * payback) <= chalk["gain"] / 2 * payback / 10 + 10, chalk)
+    profile.gold = chalk["price"] - 1
+    for key, words in (("kreide", "Gold"), ("zirkel", "bringt")):
+        try:
+            gyms.buy(db, profile, first.id, key, again)
+            raise AssertionError(key)
+        except gyms.GymError as error:
+            check(words in str(error), error)
+    profile.gold = 100000
     before = again["gyms"][0]["economy"]["likes"]["arbeiter"]
-    gyms.buy(db, profile, first.id, "kreide")
-    check(profile.gold == 1500, profile.gold)
+    gyms.buy(db, profile, first.id, "kreide", again)
+    check(profile.gold == 100000 - chalk["price"], profile.gold)
     after, _ = _view(db, gym, profile, hours=12)
-    check(after["gyms"][0]["economy"]["likes"]["arbeiter"] > before, "chalk draws workers")
+    check(after["gyms"][0]["economy"]["likes"]["arbeiter"] > before and "kreide" not in after["gyms"][0]["offers"], "chalk draws workers")
     try:
-        gyms.buy(db, profile, first.id, "kreide")
+        gyms.buy(db, profile, first.id, "kreide", after)
         raise AssertionError("twice")
     except gyms.GymError:
         pass
-    gyms.buy(db, profile, first.id, "boxsack")
+    second, third = list(after["gyms"][0]["offers"])[:2]
+    gyms.buy(db, profile, first.id, second, after)
     try:
-        gyms.buy(db, profile, first.id, "spiegel")
+        gyms.buy(db, profile, first.id, third, after)
         raise AssertionError("no place left")
     except gyms.GymError as error:
         check("Ausbau" in str(error), error)
 
     # an extension costs gold only; deeds pay gold: the first time old Eisen is changed, then every new record day and trial
+    after, _ = _view(db, gym, profile, hours=12)
+    step = after["gyms"][0]["next_extension"]
+    check(step["stage"] == 2 and step["gain"] > 0 and abs(step["gold"] - step["gain"] * payback) <= payback, step)
+    profile.gold = step["gold"] - 1
     try:
         gyms.upgrade(db, profile, first.id, after, at)
         raise AssertionError("not enough gold")
@@ -149,22 +173,20 @@ def test_gold_deeds_equipment_extension_and_walhall():
                              starts_at=at, due_on=TODAY, status="bestanden"))
     db.commit()
     check(gyms.credit_deeds(db, profile, 2) == 60 + 2 * 400 and gyms.credit_deeds(db, profile, 2) == 0, "paid once")
+    profile.gold = step["gold"]
     jobs = gyms.upgrade(db, profile, first.id, after, at)
     house = db.get(RagnarokGym, first.id)
-    check(jobs == [("gym", first.id)] and house.extension == 2 and house.image_status == "pending", jobs)
-    check(profile.gold == 1500 - 800 + 100 + 860 - 1200, profile.gold)
+    check(jobs == [("gym", first.id)] and house.extension == 2 and house.image_status == "pending" and profile.gold == 0, jobs)
     bigger, _ = _view(db, gym, profile, hours=12)
     check(bigger["gyms"][0]["capacity"] == 4 and bigger["gyms"][0]["equipment_capacity"] == 3 and bigger["year"]["wehrkraft"] == 1.04, bigger["year"])
-    profile.gold = 13000
+    check(bigger["gyms"][0]["next_extension"]["gain"] > step["gain"], "every stage brings more than the one before")
+    profile.gold = 20000
     check(gyms.build_walhall(db, profile) == 1 and profile.gold == 0, "the first stage of Walhall")
     try:
         gyms.build_walhall(db, profile)
         raise AssertionError("Walhall needs gold")
     except gyms.GymError as error:
         check("Gold" in str(error), error)
-    profile.gold = 2000
-    gyms.buy(db, profile, first.id, "spiegel")
-
 
 def test_extension_picture_grows_from_the_old_one():
     Session = setup_db()

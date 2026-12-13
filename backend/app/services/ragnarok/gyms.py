@@ -132,11 +132,15 @@ def collect(db: Session, profile: RagnarokProfile, gym_id: int, view: dict, now:
     return amount
 
 
+def _shown(view: dict, gym_id: int) -> dict:
+    return next((g for g in view["gyms"] if g["id"] == gym_id), {})
+
+
 def upgrade(db: Session, profile: RagnarokProfile, gym_id: int, view: dict, now: datetime) -> list[Job]:
     gym = _own_gym(db, profile.user_id, gym_id)
     if not gym.opened_at:
         raise GymError("Ausbauen kann man erst ein eröffnetes Gym.")
-    step = economy.next_extension(gym.extension or 1)
+    step = _shown(view, gym_id).get("next_extension")             # the price the player saw: what it brings in six weeks
     if step is None:
         raise GymError("Dieses Gym ist voll ausgebaut.")
     if (profile.gold or 0) < step["gold"]:
@@ -149,11 +153,12 @@ def upgrade(db: Session, profile: RagnarokProfile, gym_id: int, view: dict, now:
     return [("gym", gym.id)]
 
 
-def buy(db: Session, profile: RagnarokProfile, gym_id: int, item_key: str) -> None:
+def buy(db: Session, profile: RagnarokProfile, gym_id: int, item_key: str, view: dict) -> None:
     gym = _own_gym(db, profile.user_id, gym_id)
     item = economy.CATALOGUE.get(item_key)
     if item is None:
         raise GymError("Diese Ausstattung gibt es nicht.")
+    offer = (_shown(view, gym_id).get("offers") or {}).get(item_key)
     if not gym.opened_at:
         raise GymError("Ausstattung gibt es erst für ein eröffnetes Gym.")
     owned = db.query(RagnarokEquipment).filter(RagnarokEquipment.gym_id == gym.id).all()
@@ -161,9 +166,11 @@ def buy(db: Session, profile: RagnarokProfile, gym_id: int, item_key: str) -> No
         raise GymError("Das steht hier schon.")
     if len(owned) >= economy.equipment_capacity(gym.extension or 1):
         raise GymError("Alle Ausstattungsplätze sind belegt. Ein Ausbau bringt einen weiteren.")
-    if (profile.gold or 0) < item.price:
-        raise GymError(f"Dafür fehlen noch {item.price - (profile.gold or 0)} Gold.")
-    profile.gold -= item.price
+    if offer is None:
+        raise GymError("Das bringt diesem Gym nichts: Hier wohnt kaum jemand, der es mag.")
+    if (profile.gold or 0) < offer["price"]:
+        raise GymError(f"Dafür fehlen noch {offer['price'] - (profile.gold or 0)} Gold.")
+    profile.gold -= offer["price"]
     db.add(RagnarokEquipment(user_id=profile.user_id, gym_id=gym.id, item=item_key))
     db.flush()
 
@@ -307,6 +314,8 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
         guests = economy.guests_per_day(mix=mix, profile=live if gym.opened_at else None, items=items, levels=[h["level"] for h in own],
                                         states=[h["care"]["state"] for h in own], stars=stars, extension=extension, shared=shared, bar_fit=fit)
         per_day = economy.gold_per_day(guests, fit)
+        offer = economy.offers(mix=mix, profile=live if gym.opened_at else None, items=items, levels=[h["level"] for h in own],
+                               extension=extension, shared=shared, today=snapshot.today)
         if gym.ruined_at:                                   # in ruins: no guests, no gold until a Herzstück is trained
             guests = per_day = 0.0
         since = _aware(gym.gold_collected_at) or now
@@ -321,7 +330,7 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
             "ruined": gym.ruined_at is not None,
             "building": gym.opened_at is not None and gym.image_status == "pending",
             "capacity": economy.hearts_capacity(extension), "hearts": own, "level": sum(h["level"] for h in own),
-            "extension": extension, "next_extension": economy.next_extension(extension) if gym.opened_at else None,
+            "extension": extension, "next_extension": offer["extension"], "offers": offer["items"],
             "equipment": [{"key": i, "name": economy.CATALOGUE[i].name, "line": economy.CATALOGUE[i].line} for i in items if i in economy.CATALOGUE],
             "equipment_capacity": economy.equipment_capacity(extension),
             "bar": [_staple_view(staples_by_key[r.staple_key], today_iso, [], pictures.get(r.staple_key)) if r.staple_key in staples_by_key else
@@ -374,7 +383,7 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
         "wallet": wallet,
         "year": year,
         "found_cost": economy.found_cost(len(gyms)),
-        "catalogue": [{"key": i.key, "name": i.name, "price": i.price, "line": i.line,
+        "catalogue": [{"key": i.key, "name": i.name, "line": i.line,
                        "likes": [economy.RESIDENT_LABEL[k] for k, v in sorted(i.likes.items(), key=lambda kv: -kv[1]) if v >= 0.15]}
                       for i in economy.CATALOGUE.values()],
         "recipes": [_staple_view(s, today_iso, on_bars.get(s.key, []), pictures.get(s.key)) for s in staples],

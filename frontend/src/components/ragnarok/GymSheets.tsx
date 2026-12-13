@@ -187,28 +187,37 @@ export function GymSheet({ gym, city, busy, error, actions, onClose }: {
 
   if (mode === 'shop') {
     const owned = new Set((gym.equipment ?? []).map((item) => item.key));
-    const items: CatalogueItem[] = (city.catalogue ?? []).filter((item) => !owned.has(item.key));
+    const offers = gym.offers ?? {};
+    // What brings this gym the most first; what nobody here wants at the end.
+    const items: CatalogueItem[] = (city.catalogue ?? []).filter((item) => !owned.has(item.key))
+      .sort((a, b) => (offers[b.key]?.gain ?? -1) - (offers[a.key]?.gain ?? -1));
     return <NightSheet label="Ausstattung kaufen" onClose={onClose} title={<>
       <Back label={gym.name} onClick={() => setMode('main')} />
       <h2 className="forge-display text-[30px] leading-[1.05]">Ausstattung</h2>
     </>}>
       <p className="mt-1 flex items-center gap-1.5 text-[13.5px]" style={{ color: NIGHT.dim }}>
         Du hast <GoldIcon size={15} /> <span className="forge-number" style={{ color: NIGHT.text }}>{fmt(wallet.gold)}</span> Gold.
-        Ausstattung wächst nicht mit, sie lockt andere Gäste an.
+      </p>
+      <p className="mt-1 text-[12.5px] leading-relaxed" style={{ color: NIGHT.faint }}>
+        Jedes Stück kostet, was es diesem Gym in sechs Wochen einbringt, gegen Jahresende weniger. Es lohnt sich also immer.
       </p>
       {items.map((item) => {
-        const affordable = wallet.gold >= item.price;
-        return <div key={item.key} className="flex items-center gap-3 py-3" style={{ borderBottom: '1px solid rgba(156,195,255,0.06)' }}>
+        const offer = offers[item.key];
+        const affordable = Boolean(offer && wallet.gold >= offer.price);
+        return <div key={item.key} className="flex items-center gap-3 py-3" style={{ borderBottom: '1px solid rgba(156,195,255,0.06)', opacity: offer ? 1 : 0.5 }}>
           <img src={asset(`ausstattung-${item.key}`)} alt="" className="h-16 w-16 shrink-0 object-contain" />
           <div className="min-w-0 flex-1">
             <p className="text-[15px]" style={{ color: NIGHT.text }}>{item.name}</p>
             <p className="text-[12.5px] leading-snug" style={{ color: NIGHT.dim }}>{item.line}</p>
+            <p className="text-[12.5px]" style={{ color: offer ? NIGHT.gold : NIGHT.faint }}>
+              {offer ? `bringt etwa +${fmt(offer.gain)} Gold am Tag` : 'Hier wohnt kaum jemand, der das mag'}
+            </p>
           </div>
-          <button type="button" disabled={busy || !affordable} onClick={() => { void actions.buy(item.key).then((ok) => { if (ok) setMode('main'); }); }}
+          {offer && <button type="button" disabled={busy || !affordable} onClick={() => { void actions.buy(item.key).then((ok) => { if (ok) setMode('main'); }); }}
             className="flex shrink-0 flex-col items-end disabled:opacity-60">
-            <span className="flex items-center gap-1 text-[14px] font-semibold" style={{ color: affordable ? NIGHT.gold : NIGHT.dim }}><GoldIcon size={15} />{fmt(item.price)}</span>
-            <span className="text-[11.5px]" style={{ color: affordable ? NIGHT.gold : NIGHT.faint }}>{affordable ? 'Kaufen' : `noch ${fmt(item.price - wallet.gold)}`}</span>
-          </button>
+            <span className="flex items-center gap-1 text-[14px] font-semibold" style={{ color: affordable ? NIGHT.gold : NIGHT.dim }}><GoldIcon size={15} />{fmt(offer.price)}</span>
+            <span className="text-[11.5px]" style={{ color: affordable ? NIGHT.gold : NIGHT.faint }}>{affordable ? 'Kaufen' : `noch ${fmt(offer.price - wallet.gold)}`}</span>
+          </button>}
         </div>;
       })}
       {error && <p className="mt-3 text-[13px]" style={{ color: NIGHT.danger }}>{error}</p>}
@@ -343,8 +352,9 @@ export function GymSheet({ gym, city, busy, error, actions, onClose }: {
 
     {gym.opened && next && <Section title={`Ausbau auf Stufe ${ROMAN[next.stage]}`}>
       <p className="mt-2 text-[13px] leading-relaxed" style={{ color: NIGHT.dim }}>
-        Ein Geräteplatz, ein Ausstattungsplatz und ein Thekenplatz mehr, 55 % mehr Platz für Gäste, ein größeres Haus und mehr Wehrkraft gegen
-        die Wesen. Eine Investition, die sich das ganze Jahr auszahlt.
+        Ein Geräteplatz, ein Ausstattungsplatz und ein Thekenplatz mehr, 40 % mehr Platz für Gäste, ein größeres Haus und mehr Wehrkraft gegen
+        die Wesen.{next.gain ? <> Bringt etwa <span style={{ color: NIGHT.gold }}>+{fmt(next.gain)} Gold am Tag</span> und kostet, was es in sechs Wochen
+        einbringt: Es lohnt sich immer.</> : null}
       </p>
       <div className="mt-3 space-y-2">
         <Meter have={wallet.gold} need={next.gold} icon={<GoldIcon size={18} />} />

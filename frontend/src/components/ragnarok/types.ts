@@ -126,7 +126,9 @@ export interface BarProduct {
   image_pending?: boolean;
 }
 
-export interface CatalogueItem { key: string; name: string; price: number; line: string; likes: string[] }
+export interface CatalogueItem { key: string; name: string; line: string; likes: string[] }
+/** What a purchase brings this gym a day and what it costs: six weeks of that (prices by use). */
+export interface Offer { price: number; gain: number }
 
 export interface RagnarokGym {
   id: number;
@@ -146,7 +148,8 @@ export interface RagnarokGym {
   level: number;
   building?: boolean;
   extension?: number;
-  next_extension?: { stage: number; gold: number } | null;
+  next_extension?: { stage: number; gold: number; gain?: number } | null;
+  offers?: Record<string, Offer>;
   equipment?: { key: string; name: string; line: string }[];
   equipment_capacity?: number;
   bar?: BarProduct[];
