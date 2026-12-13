@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { BeastAftermath, BeastBar, BeastSheet } from './Beast';
 import { WalhallSheet } from './Walhall';
+import { PauseNote, PauseSheet } from './Pause';
 import Ceremony, { GymOpening } from './Ceremony';
 import Chronicle from './Chronicle';
 import City from './City';
@@ -61,6 +62,7 @@ export interface CityActions {
   seenReviews: (gymId: number) => Promise<void>;
   seenBeast?: (fightId: number, damage: number) => Promise<void>;
   buildWalhall?: () => Promise<void>;
+  pause?: (on: boolean) => Promise<void>;
 }
 
 /** The whole city screen from one state; RagnarokPage feeds it from the API, the preview with invented data. */
@@ -96,6 +98,7 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
   const [opening, setOpening] = useState<{ id: number; name: string; image: string } | null>(null);
   const [beastOpen, setBeastOpen] = useState(false);
   const [walhallOpen, setWalhallOpen] = useState(false);
+  const [pauseOpen, setPauseOpen] = useState(false);
   const [flinch, setFlinch] = useState(0);
   const [quaking, setQuaking] = useState(false);
   const onBeastHit = useCallback((crit: boolean) => {
@@ -172,8 +175,10 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
       onRunestone={() => setRune(true)} onHeid={() => setHeidTalk(true)} onSchmiede={() => setSelection({ kind: 'schmiede' })} />
     <Hud stage={state.stage} shownXp={shownXp} weekXp={state.week_xp} onChronicle={() => setChronicle(true)} onRunestone={() => setRune(true)}
       trialWaiting={Boolean(trial)} wallet={state.city.wallet} year={state.city.year} onWalhall={() => setWalhallOpen(true)}>
-      {state.beast && <BeastBar beast={state.beast} play={phase === 'idle'} onOpen={() => setBeastOpen(true)} onHit={onBeastHit} onSeen={onBeastSeen} />}
-      {state.beast && <BeastAftermath beast={state.beast} />}
+      {state.pause ? <PauseNote since={state.pause.since} onOpen={() => setPauseOpen(true)} /> : <>
+        {state.beast && <BeastBar beast={state.beast} play={phase === 'idle'} onOpen={() => setBeastOpen(true)} onHit={onBeastHit} onSeen={onBeastSeen} />}
+        {state.beast && <BeastAftermath beast={state.beast} />}
+      </>}
     </Hud>
     {phase === 'flight' && <XpFlight arrived={state.arrived} onStep={(xp) => setShownXp((value) => value + xp)} onDone={finishFlight} />}
 
@@ -191,10 +196,13 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
     {phase === 'ceremony' && state.ceremony && <Ceremony ceremony={state.ceremony} onDone={finishCeremony} />}
     {phase === 'announce' && <HeidDialog pages={heidPages} onClose={finishAnnounce} closeLabel="Zum Runenstein" />}
     {phase === 'tutorial' && topic && <HeidDialog pages={topic.pages} onClose={finishTutorial} closeLabel="Verstanden" />}
-    {heidTalk && phase === 'idle' && <AskHeid text={heid.text} onAsk={(chosen) => { setHeidTalk(false); setAsked(chosen); }} onClose={() => setHeidTalk(false)} />}
+    {heidTalk && phase === 'idle' && <AskHeid text={heid.text} onAsk={(chosen) => { setHeidTalk(false); setAsked(chosen); }} onClose={() => setHeidTalk(false)}
+      onPause={() => { setHeidTalk(false); setPauseOpen(true); }} paused={Boolean(state.pause)} />}
     {asked && <HeidDialog pages={asked.pages} onClose={() => setAsked(null)} closeLabel="Danke, Heid" />}
     {rune && phase === 'idle' && <RuneSheet trial={trial} lastTrial={state.last_trial} stage={state.stage} heid={heid} onClose={() => setRune(false)} />}
-    {beastOpen && state.beast && <BeastSheet beast={state.beast} onClose={() => setBeastOpen(false)} />}
+    {beastOpen && state.beast && <BeastSheet beast={state.beast} onClose={() => setBeastOpen(false)} onPause={() => { setBeastOpen(false); setPauseOpen(true); }} />}
+    {pauseOpen && <PauseSheet since={state.pause?.since ?? null} busy={busy} error={actionError} onClose={() => setPauseOpen(false)}
+      onPause={(on) => void run(async () => { await actions?.pause?.(on); setPauseOpen(false); })} />}
     {walhallOpen && state.city.year && <WalhallSheet year={state.city.year} city={state.city} busy={busy} error={actionError} onClose={() => setWalhallOpen(false)}
       onBuild={() => void run(async () => { await actions?.buildWalhall?.(); })} />}
     {chronicle && <Chronicle lines={state.chronicle} today={state.today} onMore={loadMore} onClose={() => setChronicle(false)} />}
@@ -227,7 +235,7 @@ function ForgeInfo({ state }: { state: RagnarokState }) {
 }
 
 /** "Frag Heid": her current words, then everything she can explain. */
-function AskHeid({ text, onAsk, onClose }: { text: string; onAsk: (topic: HeidTopic) => void; onClose: () => void }) {
+function AskHeid({ text, onAsk, onClose, onPause, paused }: { text: string; onAsk: (topic: HeidTopic) => void; onClose: () => void; onPause: () => void; paused: boolean }) {
   return <NightSheet label="Frag Heid" onClose={onClose} title={<>
     <p className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: NIGHT.moon }}>Heid, die Seherin</p>
     <h2 className="forge-display mt-1 text-[28px] leading-[1.05]">Frag mich</h2>
@@ -239,6 +247,11 @@ function AskHeid({ text, onAsk, onClose }: { text: string; onAsk: (topic: HeidTo
           <span>{item.title}</span><span aria-hidden="true" style={{ color: NIGHT.faint }}>›</span>
         </button>
       </li>)}
+      <li style={{ borderColor: NIGHT.line }}>
+        <button type="button" onClick={onPause} className="tap flex w-full items-center justify-between gap-3 py-3 text-left text-[15px]" style={{ color: NIGHT.moon }}>
+          <span>{paused ? 'Pause beenden' : 'Krank oder im Urlaub? Pause'}</span><span aria-hidden="true" style={{ color: NIGHT.faint }}>›</span>
+        </button>
+      </li>
     </ul>
   </NightSheet>;
 }

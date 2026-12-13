@@ -12,7 +12,7 @@ export default function RagnarokCard() {
   const [summary, setSummary] = useState<RagnarokSummary | null>(null);
   useEffect(() => { getRagnarokSummary().then(setSummary).catch(() => undefined); }, []);
   const beast = summary?.access ? summary.beast : null;
-  if (!summary?.access || !beast) return null;
+  if (!summary?.access || !beast || summary.pause) return null;          // a pause leaves Home alone
 
   const left = Math.max(0, beast.hp - beast.damage);
   const fallen = beast.outcome === 'gewonnen';

@@ -134,6 +134,17 @@ class BeastSeenBody(BaseModel):
     damage: float
 
 
+class PauseBody(BaseModel):
+    on: bool
+
+
+@router.post("/pause")
+def post_pause(body: PauseBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Phase 8: pause the city (illness, holiday) or play on."""
+    _act(lambda: service.set_pause(db, current_user, body.on))
+    return {"ok": True}
+
+
 @router.post("/walhall")
 def post_walhall(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _require(current_user)

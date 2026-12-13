@@ -227,6 +227,7 @@ export interface RagnarokState {
   city: RagnarokCity;
   chronicle: RagnarokLine[];
   beast?: RagnarokBeastView | null;
+  pause?: { since: string } | null;
 }
 
 /** The year 2027: Walhall as the goal, the Wehrkraft of the city and Ragnarök in three waves from 15 November. */
@@ -240,7 +241,7 @@ export interface RagnarokYear {
   ragnarok_start: string;
   year_end: string;
   weeks_left: number;
-  waves: { name: string; start: string; end: string; factor: number; outcome: 'offen' | 'gewonnen' | 'verloren' | null; beats: boolean }[];
+  waves: { name: string; start: string; end: string; factor: number; outcome: 'offen' | 'gewonnen' | 'verloren' | 'verschont' | null; beats: boolean }[];
   won_waves: number;
 }
 
@@ -254,7 +255,7 @@ export interface BestiaryEntry {
   image: string | null;
   image_pending: boolean;
   week: string;
-  outcome?: 'offen' | 'gewonnen' | 'verloren';
+  outcome?: 'offen' | 'gewonnen' | 'verloren' | 'verschont';
   hp?: number;
 }
 
@@ -273,7 +274,8 @@ export interface RagnarokBeastView extends BestiaryEntry {
   starts_on: string;
   ends_on: string;
   days_left: number;
-  outcome: 'offen' | 'gewonnen' | 'verloren';
+  outcome: 'offen' | 'gewonnen' | 'verloren' | 'verschont';
+  paused?: boolean;
   loot_gold: number;
   loot_iron: number;
   bestiary: BestiaryEntry[];

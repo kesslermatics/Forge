@@ -248,7 +248,12 @@ def _held(exercise: ExerciseRow, best: tuple[str, float, float, int] | None, ste
     return False
 
 
-def care(key: str, sessions: list[SessionRow], today: date, profile_weights: dict[str, list[float]]) -> dict:
+def _idle(since: date, until: date, paused: frozenset) -> int:
+    """Days between two dates that count for the care: paused days do not (Phase 8)."""
+    return (until - since).days - sum(1 for day in paused if since < day <= until)
+
+
+def care(key: str, sessions: list[SessionRow], today: date, profile_weights: dict[str, list[float]], paused: frozenset = frozenset()) -> dict:
     """aktiv (trained within 10 days) · ruhend · staubig (more than 21 days without it, until a set is held again)."""
     dusty = False
     previous: date | None = None
@@ -258,7 +263,7 @@ def care(key: str, sessions: list[SessionRow], today: date, profile_weights: dic
         rows = [e for e in session.exercises if e.identity[0] == key and e.sets]
         if not rows:
             continue
-        if previous is not None and (session.day - previous).days > DUSTY_DAYS:
+        if previous is not None and _idle(previous, session.day, paused) > DUSTY_DAYS:
             dusty = True
         for row in rows:
             top = row.top()
@@ -278,8 +283,8 @@ def care(key: str, sessions: list[SessionRow], today: date, profile_weights: dic
         previous = session.day
     if previous is None:
         return {"state": "staubig", "days": None}
-    days = (today - previous).days
-    if days > DUSTY_DAYS:
+    days, idle = (today - previous).days, _idle(previous, today, paused)
+    if idle > DUSTY_DAYS:
         dusty = True
-    state = "staubig" if dusty else "aktiv" if days <= ACTIVE_DAYS else "ruhend"
+    state = "staubig" if dusty else "aktiv" if idle <= ACTIVE_DAYS else "ruhend"
     return {"state": state, "days": days, "last": previous.isoformat()}

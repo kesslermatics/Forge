@@ -6,6 +6,7 @@ the last visit, the Runenstein, Heid, the districts with their Grundsteine and t
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any
 
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import RagnarokBooking, RagnarokProfile, RagnarokTrial, User
-from app.services.ragnarok import bar, beasts, city, data, engine, gyms, heid, ledger, rules, trials
+from app.services.ragnarok import bar, beasts, city, data, engine, gyms, heid, ledger, pause, rules, trials
 
 CHRONICLE_LIMIT = 40
 RECENT_RESULT_DAYS = 3
@@ -49,10 +50,12 @@ def sync(db: Session, user: User, *, moment: datetime | None = None) -> tuple[Ra
     ledger.lock_user(db, user.id)
     profile = ensure_profile(db, user.id, moment.date())
     snapshot = data.load_snapshot(db, user.id, profile.started_on, moment=moment)
+    snapshot = replace(snapshot, paused=pause.days(pause.of(db, user.id), snapshot.today))
     ledger.reconcile(db, user.id, engine.expected_bookings(snapshot))
     total = ledger.total(db, user.id)
     ctx = trials.Ctx.of(snapshot)
-    advance = trials.advance(db, profile, ctx, total)
+    # Phase 8: during a pause the trial rests, neither judged nor put up.
+    advance = trials.advance(db, profile, ctx, total) if snapshot.today not in snapshot.paused else trials.Advance()
     db.commit()
     return profile, snapshot, ctx, advance, total
 
@@ -309,8 +312,28 @@ def state(db: Session, user: User, *, moment: datetime | None = None, jobs: list
         "heid": _heid(profile, trial, stage, snapshot, recent),
         "city": gyms.view(db, profile, snapshot, bar.staples(db, user.id, snapshot.today), snapshot.now),
         "beast": beasts.view(db, fight, snapshot.today),
+        "pause": _pause(db, user.id),
         "chronicle": chronicle(db, user.id),
     }
+
+
+def _pause(db: Session, user_id) -> dict | None:
+    running = pause.current(pause.of(db, user_id))
+    return {"since": running.starts_on.isoformat()} if running else None
+
+
+def set_pause(db: Session, user: User, on: bool, *, moment: datetime | None = None) -> None:
+    """Phase 8: pause the city or play on. Everything up to now is decided first."""
+    if not allowed(user):
+        raise RagnarokError("Ragnarök ist noch nicht offen.")
+    state(db, user, moment=moment)
+    now = (moment or data.now_berlin()).astimezone(data.BERLIN)
+    ledger.lock_user(db, user.id)
+    if on:
+        pause.start(db, user.id, now.date())
+    else:
+        pause.resume(db, user.id, now.date(), now)
+    db.commit()
 
 
 def mark_seen(db: Session, user: User, *, booking_id: int | None, stage: int | None, welcomed: bool | None,
@@ -362,6 +385,7 @@ def summary(state_now: dict) -> dict:
         "ruined": [gym["name"] for gym in opened if gym.get("ruined")],
         "new_reviews": sum(gym.get("reviews_new", 0) for gym in opened),
         "trial_waiting": bool(state_now["stage"].get("waiting")),
+        "pause": state_now.get("pause"),
     }
 
 
@@ -373,7 +397,7 @@ def strike(db: Session, user: User, session_id: str, *, moment: datetime | None 
     result = beasts.update(db, profile, snapshot, snapshot.now, jobs if jobs is not None else [])
     db.commit()
     fight = result["fight"]
-    if fight is None:
+    if fight is None or result["paused"]:                         # Phase 8: a pause leaves the story alone
         return None
     hits = [hit for hit in result["hits"] if hit.get("session") == session_id]
     done = round(sum(hit["damage"] for hit in hits), 1)

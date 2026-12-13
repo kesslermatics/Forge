@@ -164,7 +164,7 @@ function District({ district, freePlace, onPlot, onCollect, attacker, beast, fli
         {district.name}
       </p>
       {!district.open && district.opens_with && <p style={{ fontSize: 20, color: NIGHT.faint, textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>öffnet mit {district.opens_with}</p>}
-      {attacker && <p style={{ fontSize: 21, color: '#f08a6e', textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>{attacker} greift hier an</p>}
+      {attacker && <p style={{ fontSize: 21, color: '#f08a6e', textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>{attacker} {beast?.paused ? 'wartet hier' : 'greift hier an'}</p>}
     </div>
   </>;
 }

@@ -1018,8 +1018,20 @@ class RagnarokFight(Base):
     ends_on = Column(Date, nullable=False)                          # the last day that counts
     hp = Column(Integer, nullable=False)
     seen_damage = Column(Float, nullable=False, default=0.0)        # the hits up to here were already played on the map
-    outcome = Column(String(12), nullable=False, default="offen")   # offen | gewonnen | verloren
+    outcome = Column(String(12), nullable=False, default="offen")   # offen | gewonnen | verloren | verschont (ended in a pause)
     decided_at = Column(DateTime(timezone=True), nullable=True)
     loot_gold = Column(Integer, nullable=False, default=0)
     loot_iron = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokPause(Base):
+    """Phase 8: a pause of one player's city (illness, holiday). Its days freeze the creature, the care and the trial."""
+
+    __tablename__ = "ragnarok_pauses"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    starts_on = Column(Date, nullable=False)
+    ends_on = Column(Date, nullable=True)                           # the last paused day; empty while it lasts
     created_at = Column(DateTime(timezone=True), server_default=func.now())

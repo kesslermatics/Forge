@@ -75,7 +75,7 @@ export function BeastBar({ beast, play, onOpen, onHit, onSeen }: {
         {beast.epithet && <span style={{ color: NIGHT.dim }}> · {beast.epithet}</span>}
       </p>
       <span className="shrink-0 text-[11.5px]" style={{ color: NIGHT.dim }}>
-        {fallen ? 'besiegt' : beast.days_left === 1 ? 'letzter Tag' : `noch ${beast.days_left} Tage`}
+        {fallen ? 'besiegt' : beast.outcome === 'verschont' ? 'weitergezogen' : beast.days_left === 1 ? 'letzter Tag' : `noch ${beast.days_left} Tage`}
       </span>
     </div>
     <div className="relative mt-1.5 h-[7px] overflow-hidden rounded-full" style={{ background: 'rgba(224,87,58,0.14)' }}>
@@ -98,7 +98,7 @@ export function BeastBar({ beast, play, onOpen, onHit, onSeen }: {
 }
 
 /** Its page: who it is, what it attacks, every hit so far, and the Bestiarium of the creatures before it. */
-export function BeastSheet({ beast, onClose }: { beast: RagnarokBeastView; onClose: () => void }) {
+export function BeastSheet({ beast, onClose, onPause }: { beast: RagnarokBeastView; onClose: () => void; onPause?: () => void }) {
   const fallen = beast.outcome === 'gewonnen';
   const left = Math.max(0, beast.hp - beast.damage);
   return <NightSheet label={who(beast)} onClose={onClose} title={<>
@@ -124,6 +124,9 @@ export function BeastSheet({ beast, onClose }: { beast: RagnarokBeastView; onClo
       Jeder XP ist ein Treffer: Sätze, Bestwerte, Essen, Protein, Wiegen und dein Trend. Sätze an Herzstücken treffen härter,
       {beast.power && beast.power > 1 ? ` und deine Wehrkraft ×${beast.power.toFixed(2).replace('.', ',')} verstärkt jeden Treffer.` : ' und mit jedem Ausbau wächst deine Wehrkraft.'}
     </p>
+    {onPause && beast.outcome === 'offen' && <button type="button" onClick={onPause} className="tap mt-3 text-[13px]" style={{ color: NIGHT.moon }}>
+      Krank oder im Urlaub? Stadt pausieren ›
+    </button>}
 
     {beast.hits.length > 0 && <section className="mt-5">
       <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: NIGHT.moon }}>Treffer</h3>
@@ -144,7 +147,7 @@ export function BeastSheet({ beast, onClose }: { beast: RagnarokBeastView; onClo
               style={{ filter: entry.outcome === 'gewonnen' ? 'drop-shadow(0 0 12px rgba(243,196,107,0.45))' : 'grayscale(1) brightness(0.55)' }} />}
           </div>
           <p className="forge-display mt-1 text-[13px] leading-tight" style={{ color: entry.outcome === 'gewonnen' ? NIGHT.gold : NIGHT.dim }}>{entry.name}</p>
-          <p className="text-[11px]" style={{ color: NIGHT.faint }}>{entry.outcome === 'gewonnen' ? 'besiegt' : 'entkommen'}</p>
+          <p className="text-[11px]" style={{ color: NIGHT.faint }}>{entry.outcome === 'gewonnen' ? 'besiegt' : entry.outcome === 'verschont' ? 'weitergezogen' : 'entkommen'}</p>
         </div>)}
       </div>
     </section>}
@@ -155,6 +158,7 @@ export function BeastSheet({ beast, onClose }: { beast: RagnarokBeastView; onClo
 export function BeastAftermath({ beast }: { beast: RagnarokBeastView }) {
   const previous = beast.previous;
   if (!previous || previous.outcome === 'offen') return null;
+  if (previous.outcome === 'verschont') return <p className="mt-1.5 text-[11.5px]" style={{ color: NIGHT.dim }}>{previous.name} ist während deiner Pause weitergezogen.</p>;
   return <p className="mt-1.5 text-[11.5px]" style={{ color: previous.outcome === 'gewonnen' ? NIGHT.gold : NIGHT.danger }}>
     {previous.outcome === 'gewonnen'
       ? <><GoldIcon size={12} /> {previous.name} besiegt: {fmt(previous.loot_gold)} Gold</>

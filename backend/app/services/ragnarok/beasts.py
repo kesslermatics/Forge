@@ -220,13 +220,18 @@ def damage(db: Session, fight: RagnarokFight, snapshot: Snapshot, hearts: list[R
     return round(sum(item["damage"] for item in hits), 1), hits
 
 
-def settle(db: Session, profile: RagnarokProfile, fight: RagnarokFight, total: float, gyms: list[RagnarokGym], today: date, now: datetime) -> None:
+def settle(db: Session, profile: RagnarokProfile, fight: RagnarokFight, total: float, gyms: list[RagnarokGym], today: date, now: datetime,
+           paused: frozenset = frozenset()) -> None:
     if fight.outcome != "offen":
         return
     if total >= fight.hp:
         fight.outcome, fight.decided_at = "gewonnen", now
         fight.loot_gold, fight.loot_iron = max(WIN_GOLD_MIN, round(fight.hp * WIN_GOLD_SHARE)), 0
         profile.gold = (profile.gold or 0) + fight.loot_gold
+    elif today > fight.ends_on and today in paused:              # Phase 8: while paused the creature waits
+        return
+    elif today > fight.ends_on and fight.ends_on in paused:      # it had to end inside a pause (Ragnarök): no defeat
+        fight.outcome, fight.decided_at = "verschont", now
     elif today > fight.ends_on:
         fight.outcome, fight.decided_at = "verloren", now
         for gym in gyms:
@@ -266,11 +271,12 @@ def update(db: Session, profile: RagnarokProfile, snapshot: Snapshot, now: datet
     power = power_of(gyms, profile.walhall or 0)
     if fight is not None and fight.outcome == "offen":
         total, _ = damage(db, fight, snapshot, hearts, records, power)
-        settle(db, profile, fight, total, gyms, snapshot.today, now)
+        settle(db, profile, fight, total, gyms, snapshot.today, now, snapshot.paused)
     rebuild(gyms, hearts, snapshot, now)
     power = power_of(gyms, profile.walhall or 0)
     over = snapshot.today > economy.RAGNAROK_END                  # Julfrieden: no creatures any more
-    if not over and (fight is None or fight.ends_on < snapshot.today):
+    paused = snapshot.today in snapshot.paused                    # Phase 8: no new creature during a pause
+    if not over and not paused and (fight is None or fight.ends_on < snapshot.today):
         wave = economy.wave_on(snapshot.today)
         week = wave["start"] if wave else monday(snapshot.today)
         beast, created = ensure_beast(db, week, now, preset=wave["name"] if wave else None)
@@ -289,10 +295,10 @@ def update(db: Session, profile: RagnarokProfile, snapshot: Snapshot, now: datet
         except IntegrityError:                                  # a parallel visit (without the lock, e.g. SQLite) was faster
             fight = latest_fight(db, profile.user_id)
     if fight is None:
-        return {"fight": None, "total": 0.0, "hits": [], "records": records, "hearts": hearts, "power": power}
+        return {"fight": None, "total": 0.0, "hits": [], "records": records, "hearts": hearts, "power": power, "paused": paused}
     total, hits = damage(db, fight, snapshot, hearts, records, power)
-    settle(db, profile, fight, total, gyms, snapshot.today, now)
-    return {"fight": fight, "total": total, "hits": hits, "records": records, "hearts": hearts, "power": power}
+    settle(db, profile, fight, total, gyms, snapshot.today, now, snapshot.paused)
+    return {"fight": fight, "total": total, "hits": hits, "records": records, "hearts": hearts, "power": power, "paused": paused}
 
 
 def won_count(db: Session, user_id) -> int:
@@ -320,7 +326,7 @@ def view(db: Session, update_result: dict, today: date) -> dict | None:
         "hp": fight.hp, "damage": update_result["total"], "power": update_result["power"],
         "wave": next((i + 1 for i, w in enumerate(economy.RAGNAROK) if w["start"] == beast.week_start), None), "seen_damage": round(fight.seen_damage or 0, 1), "hits": update_result["hits"][-40:],
         "starts_on": fight.starts_on.isoformat(), "ends_on": fight.ends_on.isoformat(), "days_left": max(0, (fight.ends_on - today).days + 1),
-        "outcome": fight.outcome, "loot_gold": fight.loot_gold, "loot_iron": fight.loot_iron,
+        "outcome": fight.outcome, "loot_gold": fight.loot_gold, "loot_iron": fight.loot_iron, "paused": bool(update_result.get("paused")),
         "bestiary": [{**_beast_view(b), "outcome": f.outcome, "hp": f.hp} for f, b in past if b.name],
         "previous": _previous(past, today),
     }

@@ -287,7 +287,7 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
         return {
             "id": heart.id, "key": heart.exercise_key, "name": info.name if info else heart.name,
             "area": area[0], "area_label": area[1], "level": len(days), "last_record": days[-1].isoformat() if days else None,
-            "care": city.care(heart.exercise_key, sessions, snapshot.today, snapshot.profile_weights),
+            "care": city.care(heart.exercise_key, sessions, snapshot.today, snapshot.profile_weights, snapshot.paused),
             "best": best[2] if best else None, "machine": info.machine_names.get(main) if info and main else None,
             "image": _picture(heart), "image_status": heart.image_status,
         }

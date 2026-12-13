@@ -80,7 +80,7 @@ export function WalhallSheet({ year, city, busy, error, onBuild, onClose }: {
           <span className="min-w-0"><span style={{ color: NIGHT.text }}>Welle {index + 1} · {wave.name}</span>
             <span className="block text-[12px]" style={{ color: NIGHT.faint }}>{shortDate(wave.start)} bis {shortDate(wave.end)} · braucht {times(wave.factor)} einer normalen Woche</span></span>
           <span className="shrink-0 text-[13px]" style={{ color: wave.outcome === 'gewonnen' || (!wave.outcome && wave.beats) ? NIGHT.gold : wave.outcome === 'verloren' ? NIGHT.danger : NIGHT.dim }}>
-            {wave.outcome === 'gewonnen' ? 'besiegt' : wave.outcome === 'verloren' ? 'verloren' : wave.outcome === 'offen' ? 'läuft' : wave.beats ? 'machbar' : 'zu stark'}
+            {wave.outcome === 'gewonnen' ? 'besiegt' : wave.outcome === 'verloren' ? 'verloren' : wave.outcome === 'verschont' ? 'pausiert' : wave.outcome === 'offen' ? 'läuft' : wave.beats ? 'machbar' : 'zu stark'}
           </span>
         </li>)}
       </ul>

@@ -1427,13 +1427,14 @@ export interface RagnarokSummary {
   access: boolean;
   beast?: {
     id: number; name: string | null; epithet: string | null; image: string | null; image_pending: boolean; hp: number; damage: number;
-    days_left: number; district_acc: string; outcome: 'offen' | 'gewonnen' | 'verloren'; loot_gold: number; loot_iron: number;
+    days_left: number; district_acc: string; outcome: 'offen' | 'gewonnen' | 'verloren' | 'verschont'; loot_gold: number; loot_iron: number;
     previous: { name: string | null; outcome: string; district_acc: string; loot_gold: number; loot_iron: number } | null;
   } | null;
   gold_ready?: number;
   ruined?: string[];
   new_reviews?: number;
   trial_waiting?: boolean;
+  pause?: { since: string } | null;
 }
 export interface RagnarokStrike {
   beast: { name: string | null; epithet: string | null; mythology: string | null; image: string | null; district_acc: string; days_left: number; loot_gold: number; loot_iron: number };
@@ -1445,6 +1446,7 @@ export interface RagnarokStrike {
 export const getRagnarokSummary = () => apiRequest<RagnarokSummary>('/api/ragnarok/summary', { cache: 'no-store' });
 export const getRagnarokStrike = (sessionId: string) => apiRequest<{ strike: RagnarokStrike | null }>(`/api/ragnarok/strike/${sessionId}`, { cache: 'no-store' });
 export const buildRagnarokWalhall = () => apiRequest<{ walhall: number }>('/api/ragnarok/walhall', { method: 'POST' });
+export const setRagnarokPause = (on: boolean) => apiRequest<{ ok: boolean }>('/api/ragnarok/pause', { method: 'POST', body: JSON.stringify({ on }) });
 export const seenRagnarokBeast = (fightId: number, damage: number) =>
   apiRequest<{ ok: boolean }>('/api/ragnarok/beast/seen', { method: 'POST', body: JSON.stringify({ fight_id: fightId, damage }) });
 export const placeRagnarokBar = (gymId: number, stapleKey: string) =>

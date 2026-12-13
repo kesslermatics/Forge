@@ -432,4 +432,15 @@ Ragnarök ist ein Event für ein Jahr: Dezember 2026 ist der Prolog, am 31.12.20
 - **Ragnarök** vor Weihnachten: Fenrir (15.–21.11.), Jörmungandr (22.–28.11.), Surtr (29.11.–5.12.), Leben das 1,6- / 1,9- / 2,3-fache einer normalen Woche des Spielers. Danach Julfrieden ohne Wesen bis Silvester.
 - **Im Blick:** Kopfzeile „Walhall 3/8 · ×1,42 · noch 41 Wochen“; das Walhall-Blatt zeigt, welche Welle mit einer normalen Woche schon fällt.
 - **Durchgerechnet** (Simulation, 3 Spielertypen × 20 Läufe): regulär (3 Einheiten pro Woche) vollendet Walhall Mitte November, stark im September, schwach schafft etwa 6 von 8. Niederlagen im Jahr: etwa 6 / 2 / 13.
-- **Noch offen:** Epilog mit Schlussgemälde je nach geschafften Wellen und das Archiv am 31.12.2027 (vor November 2027 bauen), Pause (Phase 8).
+- **Noch offen:** Epilog mit Schlussgemälde je nach geschafften Wellen und das Archiv am 31.12.2027 (vor November 2027 bauen).
+
+## 18. Phase 8: Pause (13.12.2026, gebaut)
+
+Wer krank oder im Urlaub ist, pausiert seine Stadt: über „Frag Heid“ oder den Steckbrief des Wesens. Die Pause beginnt sofort und endet mit „Weiter spielen“; eine Pause, die am selben Tag endet, hinterlässt nichts.
+
+- **Wesen:** Es wartet. Solange die Pause läuft, gibt es keine Niederlage und kein neues Wesen. Danach läuft der Kampf ab dem Tag des Weiterspielens mit genau den Tagen weiter, die beim Pausieren noch übrig waren. Eine Pause rettet also keinen Kampf, der verloren gegangen wäre.
+- **Ragnarök wartet nicht:** Ein Kampf darf nicht über seine Welle hinaus (und ein normales Wesen nicht in Ragnarök hinein) laufen. Fehlende Tage nehmen ihm stattdessen anteilig Leben. Endet er mitten in der Pause, ist er „verschont“: keine Trümmer, aber auch kein Sieg.
+- **Pflege:** Pausierte Tage zählen nicht als Tage ohne Training; Herzstücke setzen keinen Staub an.
+- **Prüfung:** Sie ruht (keine Wertung, keine neue Prüfung) und beginnt nach der Pause mit allen acht Tagen von vorn.
+- **Sonst:** XP, Gold und Bestwerte laufen weiter. Die Story-Seite nach dem Training und die Karte auf Home bleiben aus.
+- **Technik:** Tabelle `ragnarok_pauses` (Beginn, letzter Tag), `Snapshot.paused` mit allen pausierten Tagen, `POST /api/ragnarok/pause {on}`; Tests in `tests/test_ragnarok_pause.py`.

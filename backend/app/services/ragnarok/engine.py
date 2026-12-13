@@ -119,6 +119,7 @@ class Snapshot:
     weigh_times: dict[date, int] = field(default_factory=dict)          # minute of the day of the first weigh-in
     profile_weights: dict[str, list[float]] = field(default_factory=dict)   # machine profile → its weights
     now: datetime | None = None
+    paused: frozenset = frozenset()                                     # Phase 8: the days of the player's pauses
 
 
 @dataclass
