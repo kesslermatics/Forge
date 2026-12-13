@@ -190,12 +190,12 @@ def _serialize_profile(profile: ForgeMachineProfile | None, user_id: UUID | None
     }
 
 
-def _existing_profile(db: Session, name: str, model: str | None) -> ForgeMachineProfile | None:
-    """The shared profile of the same machine (same name, or same model), so nobody creates it twice."""
-    wanted = name.strip().casefold()
-    model_key = (model or "").strip().casefold()
+def _existing_profile(db: Session, name: str, model: str | None = None) -> ForgeMachineProfile | None:
+    """The shared profile of the same machine, so nobody creates it twice. Only the name counts: the model field
+    often holds just the brand, and one brand makes many machines."""
+    wanted = " ".join(name.split()).casefold()
     for profile in db.query(ForgeMachineProfile).filter(ForgeMachineProfile.is_archived.is_(False)).all():
-        if profile.name.strip().casefold() == wanted or (model_key and (profile.model or "").strip().casefold() == model_key):
+        if " ".join(profile.name.split()).casefold() == wanted:
             return profile
     return None
 

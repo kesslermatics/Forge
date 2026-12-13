@@ -70,10 +70,11 @@ def test_profiles_are_shared_between_users():
     current["user"] = matti                                   # Matti sees the same machine, without Robert's exercises
     shown = client.get("/api/forge/machine-profiles").json()
     check([p["id"] for p in shown] == [profile_id] and shown[0]["exercise_ids"] == [], shown)
-    again = client.post("/api/forge/machine-profiles", json={**body, "name": "kabelzug life fitness", "exercise_ids": []})
+    again = client.post("/api/forge/machine-profiles", json={**body, "name": "kabelzug  life fitness ", "exercise_ids": []})
     check(again.status_code == 409 and "gibt es schon" in again.json()["detail"], again.text)
-    same_model = client.post("/api/forge/machine-profiles", json={**body, "name": "Anderer Name", "exercise_ids": []})
-    check(same_model.status_code == 409, "the same model is the same machine")
+    other = client.post("/api/forge/machine-profiles", json={**body, "name": "Beinpresse Life Fitness", "exercise_ids": []})
+    check(other.status_code == 201, "the same brand is not the same machine")
+    client.delete(f"/api/forge/machine-profiles/{other.json()['id']}")
 
     linked = client.put(f"/api/forge/machine-profiles/{profile_id}", json={**body, "available_weights_kg": [5, 10, 15, 20], "exercise_ids": [str(trizeps.id)]})
     check(linked.status_code == 200 and linked.json()["exercise_ids"] == [str(trizeps.id)], linked.text)

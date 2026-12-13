@@ -35,17 +35,17 @@ Im Übungs-Editor eine Auswahl „Gewicht eingetragen als: eine Seite/Hantel · 
 
 ## Rangleiter
 
-Sieben Ligen mit je drei Unterstufen (III, II, I), darüber Legende. Die Prozentangabe heißt „stärker als … der Trainierenden“.
+Sieben Ligen mit je drei Unterstufen, darüber Legende. Die Unterstufen zählen aufwärts: I ist die unterste, III die oberste, und die Zahl der Kerben ist die Stufe. Die Prozentangabe heißt „stärker als … der Trainierenden“.
 
 | Liga | Prozentbereich |
 |---|---|
-| Eisen III–I | 0–5 % |
-| Bronze III–I | 5–20 % |
-| Silber III–I | 20–35 % |
-| Gold III–I | 35–50 % |
-| Platin III–I | 50–65 % |
-| Diamant III–I | 65–80 % |
-| Meister III–I | 80–95 % |
+| Eisen I–III | 0–5 % |
+| Bronze I–III | 5–20 % |
+| Silber I–III | 20–35 % |
+| Gold I–III | 35–50 % |
+| Platin I–III | 50–65 % |
+| Diamant I–III | 65–80 % |
+| Meister I–III | 80–95 % |
 | Legende | über 95 % |
 
 - **Echte Grenzen:** Die Grenzen bei 5, 20, 50, 80 und 95 % sind die echten Normen. Dazwischen wird auf der logarithmischen Gewichtsskala interpoliert, unter dem Anfänger-Wert linear bis zur Hälfte davon, über Elite bis 25 % darüber.
@@ -69,7 +69,7 @@ Um Platin II nach dem Bulk zu halten, braucht es etwa 98 kg. Die Tabellen rechne
   - „Ränge zeigen“ (an oder aus, im Präferenz-Speicher wie `ragnarok_enabled`).
   - „Geschlecht für die Kraftnormen“: männlich (Standard) oder weiblich.
 - **Im Training:**
-  - Unter jeder Übung mit Rang: Emblem, Rang, „stärker als 61 %“ und das Ziel zur nächsten Stufe, ausgerechnet für Gewichte, die es am Gerät gibt („2 Wiederholungen mehr mit 32,5 kg: Platin I“).
+  - Unter jeder Übung mit Rang: Emblem, Rang, „stärker als 61 %“ und das Ziel zur nächsten Stufe, ausgerechnet für Gewichte, die es am Gerät gibt („2 Wiederholungen mehr mit 32,5 kg: Platin III“).
   - Ein Satz, der aufsteigen lässt, lässt das Emblem direkt im Satz aufglühen.
 - **Übungsseite:** der Verlauf des Rangs über die Zeit.
 - **Story nach dem Training:**
@@ -80,7 +80,7 @@ Um Platin II nach dem Bulk zu halten, braucht es etwa 98 kg. Die Tabellen rechne
 ## Bilder
 
 - **Acht Embleme:** sieben Ligen und Legende, generiert im Forge-Stil. Geschmiedete Wappen aus dem jeweiligen Material, Glut und warme Akzente, freigestellt auf dunklem Grund.
-- **Unterstufen:** als 1 bis 3 geschmiedete Kerben, im Frontend dazugezeichnet, damit alle Stufen einer Liga einheitlich aussehen.
+- **Unterstufen:** als 1 bis 3 geschmiedete, glühende Kerben auf der Platte unten, im Frontend dazugezeichnet, damit alle Stufen einer Liga einheitlich aussehen. Vorschau: `design-vorschau/raenge/kerben-vorschau.png`. Die weiteren Embleme werden aus dem Platin-Emblem als Vorlage gezeichnet, damit die Serie einheitlich bleibt.
 - **Kosten:** etwa 30 Cent.
 
 ## Datenmodell (Entwurf)
@@ -108,37 +108,37 @@ Robert, 63,3 kg, Median der sicheren Übungen 56 %:
 
 | Übung | 1RM | Rang |
 |---|---|---|
-| Schrägbank-Curl (KH, einzeln) | 18,2 kg | Platin I (64 %) |
+| Schrägbank-Curl (KH, einzeln) | 18,2 kg | Platin III (64 %) |
 | Langhantel-Rudern | 75,8 kg | Platin II (60 %) |
 | Shrugs | 106,7 kg | Platin II (59 %) |
 | Cable Flys (zusammen) | 64,8 kg | Platin II (58 %) |
 | Preacher Curl (KH, einzeln, Näherung) | 20,3 kg | Platin II (57 %) |
 | Schrägbankdrücken (LH) | 70,0 kg | Platin II (56 %) |
-| Bizeps-Curl (KH, einzeln) | 19,6 kg | Platin III (54 %) |
-| Trizepsdrücken | 48,3 kg | Platin III (54 %) |
-| Seitheben am Kabel (einzeln) | 13,7 kg | Platin III (50 %) |
-| Latzug | 80,0 kg | Platin I (62 %) |
-| Kabelrudern eng | 82,0 kg | Diamant III (65 %) |
+| Bizeps-Curl (KH, einzeln) | 19,6 kg | Platin I (54 %) |
+| Trizepsdrücken | 48,3 kg | Platin I (54 %) |
+| Seitheben am Kabel (einzeln) | 13,7 kg | Platin I (50 %) |
+| Latzug | 80,0 kg | Platin III (62 %) |
+| Kabelrudern eng | 82,0 kg | Diamant I (65 %) |
 | Beinstrecker | 80,5 kg | Gold II (43 %) |
 | Brustpresse | 65,0 kg | Gold II (41 %) |
 | Rumänisches Kreuzheben | 78,0 kg | Silber II (30 %) |
-| EZ-Curl | 28,3 kg | Silber III (23 %) |
-| Beinbeuger | 46,7 kg | Bronze I (19 %) |
-| Beinpresse sitzend | 86,7 kg | Bronze I (17 %) |
+| EZ-Curl | 28,3 kg | Silber I (23 %) |
+| Beinbeuger | 46,7 kg | Bronze III (19 %) |
+| Beinpresse sitzend | 86,7 kg | Bronze III (17 %) |
 | Hack Squat | 60,0 kg | unsicher (Schlittengewicht fehlt) |
 
 Matti, 76,4 kg:
 
 | Übung | 1RM | Rang |
 |---|---|---|
-| Incline Curl (KH, einzeln) | 24,7 kg | Diamant I (77 %) |
+| Incline Curl (KH, einzeln) | 24,7 kg | Diamant III (77 %) |
 | Sitzendes Rudern | 100,1 kg | Diamant II (71 %, Daten älter als 8 Wochen) |
 | Schrägbankdrücken (KH, zusammen) | 78,9 kg | Platin II (56 %) |
 | Preacher Curl (KH, einzeln, Näherung) | 23,3 kg | Platin II (58 %) |
 | Beinbeugen | 86,7 kg | Platin II (58 %) |
 | Trizeps Pushdown | 58,8 kg | Platin II (57 %) |
-| Seitheben (einzeln) | 14,7 kg | Gold I (45 %) |
-| Schrägbankdrücken (LH) | 79,3 kg | Gold I (46 %) |
+| Seitheben (einzeln) | 14,7 kg | Gold III (45 %) |
+| Schrägbankdrücken (LH) | 79,3 kg | Gold III (46 %) |
 | Hackenschmidt | 182 kg | unsicher (Schlittengewicht) |
 | Flys | 118,4 kg | unsicher (Gerät unbekannt, 82 %) |
 | Latzug, Beinstrecken, Wadenheben | 120 / 201,5 / 260 kg | kein Rang, bis bestätigt (89 / 98 / 93 %) |
