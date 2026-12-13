@@ -4,11 +4,16 @@ import type { StorySlide } from '../recap/StoryPlayer';
 import { RecordsSlide } from '../recap/TrainingSlides';
 import { ExercisesSlide, SessionCoverSlide, SessionFinishSlide, SessionVolumeSlide, WeekMusclesSlide } from './SessionStorySlides';
 import type { StoryCover } from './SessionStorySlides';
+import RagnarokStrikeSlide from './RagnarokStrikeSlide';
+import { getRagnarokStrike } from '../../api/api';
+import type { RagnarokStrike } from '../../api/api';
+import { ragnarokOn, usePreferences } from '../uiPreferences';
 import type { SessionStory, SessionStoryTexts } from './types';
 
 const COVER_MS = 7000;
 
-function buildSlides(cover: StoryCover, story: SessionStory | null, state: 'loading' | 'ready' | 'failed', onDone: () => void): StorySlide[] {
+function buildSlides(cover: StoryCover, story: SessionStory | null, state: 'loading' | 'ready' | 'failed', onDone: () => void,
+  strike: RagnarokStrike | null = null): StorySlide[] {
   // While the story loads the cover waits; it then plays its full time.
   const slides: (StorySlide | false)[] = [
     { id: 'cover', label: 'Training geschafft', theme: 'iron', duration: state === 'loading' ? null : COVER_MS, node: <SessionCoverSlide cover={cover} /> },
@@ -22,6 +27,7 @@ function buildSlides(cover: StoryCover, story: SessionStory | null, state: 'load
     );
   }
   if (state !== 'loading') {
+    if (strike) slides.push({ id: 'ragnarok', label: `Treffer gegen ${strike.beast.name ?? 'das Wesen'}`, theme: 'night', duration: 7500, node: <RagnarokStrikeSlide strike={strike} /> });
     slides.push({ id: 'finish', label: 'Fertig', theme: 'ember', duration: null, node: <SessionFinishSlide coach={story?.coach ?? ''} name={cover.name} onDone={onDone} /> });
   }
   return slides.filter((slide): slide is StorySlide => Boolean(slide));
@@ -40,6 +46,16 @@ export default function SessionStoryPlayer({ cover, load, loadTexts, onClose }: 
   onClose: () => void;
 }) {
   const [story, setStory] = useState<SessionStory | null>(null);
+  const [strike, setStrike] = useState<RagnarokStrike | null>(null);
+  const playing = ragnarokOn(usePreferences());
+  const sessionId = story?.session.id;
+  // What this session did to the creature of the week: a page of its own, only when Ragnarök is played.
+  useEffect(() => {
+    if (!sessionId || !playing) return;
+    let cancelled = false;
+    getRagnarokStrike(sessionId).then((result) => { if (!cancelled) setStrike(result.strike); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [sessionId, playing]);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
 
   const [arrivedAfter, setArrivedAfter] = useState(0);
@@ -71,8 +87,8 @@ export default function SessionStoryPlayer({ cover, load, loadTexts, onClose }: 
       arrivedAfter, headlineAfter: textsAfter ?? arrivedAfter,
     }
       : state === 'failed' ? { ...shownCover, records: 0, arrivedAfter } : shownCover,
-    story, state, onClose,
-  ), [shownCover, story, state, onClose, arrivedAfter, textsAfter]);
+    story, state, onClose, strike,
+  ), [shownCover, story, state, onClose, arrivedAfter, textsAfter, strike]);
 
   return <StoryPlayer slides={slides} title={`Trainings-Story ${cover.name}`} onClose={onClose} />;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Camera, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Repeat, Ruler, Scale, ScrollText, Target, TrendingUp, UserRound } from 'lucide-react';
+import { ArrowLeft, Camera, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Repeat, Ruler, Scale, ScrollText, Swords, Target, TrendingUp, UserRound } from 'lucide-react';
+import { publishPreferences } from './uiPreferences';
 import type { ReactNode } from 'react';
 import { getGoals, getGoogleHealthStatus, getUiPreferences, listPersonalApiKeys, logoutUser, updateLanguage, updateUiPreferences, updateUserProfile } from '../api/api';
 import type { GoalsData, GoogleHealthStatus, PersonalApiKey, UiPreferences, UserInfo } from '../api/api';
@@ -65,7 +66,7 @@ export default function SettingsPage() {
     const changePreference = async (patch: Partial<UiPreferences>) => {
         const before = preferences;
         if (before) setPreferences({ ...before, ...patch });
-        try { setPreferences(await updateUiPreferences(patch)); }
+        try { const saved = await updateUiPreferences(patch); setPreferences(saved); publishPreferences(saved); }
         catch { setPreferences(before); setNotice('Die Einstellung konnte nicht gespeichert werden.'); }
     };
 
@@ -179,6 +180,12 @@ export default function SettingsPage() {
             <SwitchRow icon={<Scale size={18} />} label="Morgens zuerst wiegen"
                 detail="Vor 12 Uhr steht die Waage oben, solange heute noch nicht gewogen wurde."
                 value={preferences?.weigh_in_first_morning} onChange={(value) => void changePreference({ weigh_in_first_morning: value })} />
+        </Section>
+
+        <Section title="Ragnarök">
+            <SwitchRow divider={false} icon={<Swords size={18} />} label="Ragnarök spielen"
+                detail="Aus: kein Ragnarök-Tab, keine Karte auf Home und keine Seite in der Story nach dem Training. Deine Stadt bleibt erhalten."
+                value={preferences?.ragnarok_enabled} onChange={(value) => void changePreference({ ragnarok_enabled: value })} />
         </Section>
 
         <Section title="App">

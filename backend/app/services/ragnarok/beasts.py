@@ -177,7 +177,8 @@ def damage(db: Session, fight: RagnarokFight, snapshot: Snapshot, hearts: list[R
     by_key: dict[str, dict] = {}
     for row in rows:
         item = by_key.setdefault(row.key, {"label": row.title or row.rule, "damage": 0.0, "crit": row.rule == "R-PR",
-                                           "day": row.day.isoformat(), "order": row.id})
+                                           "day": row.day.isoformat(), "order": row.id,
+                                           "session": row.source_id if row.source_type == "einheit" else None})
         item["damage"] += row.xp
     hits = [item for item in by_key.values() if item["damage"] > 0.05]
     levels = {heart.exercise_key: len(records.get(heart.exercise_key, [])) for heart in hearts}
@@ -188,7 +189,7 @@ def damage(db: Session, fight: RagnarokFight, snapshot: Snapshot, hearts: list[R
                     for exercise in session.exercises if exercise.identity[0] in levels)
         if bonus > 0:
             hits.append({"label": f"Herzstücke · {session.name}", "damage": bonus, "crit": False, "day": session.day.isoformat(),
-                         "order": 10**9 + int(session.started_at.timestamp())})
+                         "order": 10**9 + int(session.started_at.timestamp()), "session": session.id})
     hits.sort(key=lambda item: (item["day"], item["order"]))
     for item in hits:
         item["damage"] = round(item["damage"], 1)
@@ -256,7 +257,7 @@ def update(db: Session, profile: RagnarokProfile, snapshot: Snapshot, now: datet
             fight = latest_fight(db, profile.user_id)
     total, hits = damage(db, fight, snapshot, hearts, records)
     settle(profile, fight, total, gyms, snapshot.today, now)
-    return {"fight": fight, "total": total, "hits": hits}
+    return {"fight": fight, "total": total, "hits": hits, "records": records, "hearts": hearts}
 
 
 def won_count(db: Session, user_id) -> int:

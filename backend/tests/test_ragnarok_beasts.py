@@ -137,3 +137,30 @@ def test_creature_is_chosen_and_drawn():
         for name, value in originals.items():
             setattr(images, name, value)
         beasts.choose, database.SessionLocal = original_choose, original_session
+
+
+def test_training_story_page_home_summary_and_heid():
+    Session = setup_db()
+    db = Session()
+    settings.ragnarok_users = "robert"
+    try:
+        gym = Gym(db)
+        gym.history()
+        _opened(db, gym)
+        user = db.get(User, gym.user.id)
+        _state(db, gym, TODAY)
+        session = gym.session(TODAY)
+        db.commit()
+        page = service.strike(db, user, str(session.id), moment=moment(TODAY))
+        check(page and page["damage"] > 0 and page["after"] - page["before"] == page["damage"], page)
+        check(all(hit["session"] == str(session.id) for hit in page["hits"]) and any(h["label"].startswith("Herzstücke") for h in page["hits"]), page["hits"])
+        check(service.strike(db, user, "nope", moment=moment(TODAY)) is None, "a session without hits has no page")
+        home = service.summary(_state(db, gym, TODAY))
+        check(home["beast"]["hp"] > 0 and home["ruined"] == [] and "gold_ready" in home, home)
+        service.mark_seen(db, user, booking_id=None, stage=None, welcomed=None, tutorial="wesen")
+        service.mark_seen(db, user, booking_id=None, stage=None, welcomed=None, tutorial="wesen")
+        check(_state(db, gym, TODAY)["tutorials_seen"] == ["wesen"], "each explanation once")
+        settings.ragnarok_users = ""
+        check(service.strike(db, user, str(session.id), moment=moment(TODAY)) is None, "no page without access")
+    finally:
+        settings.ragnarok_users = ""

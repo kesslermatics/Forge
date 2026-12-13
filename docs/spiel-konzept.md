@@ -191,7 +191,7 @@ Jede Phase wird vor dem Bau einzeln komplett durchgesprochen, wie bei der Reise 
 
 **Phase 6 – Multiplayer:** Raids zu zweit mit gemeinsamem Lebensbalken, Schwierigkeitsstufen.
 
-**Phase 7 – Langzeit:** Ragnarök auf Home, Recaps mit Stadt und Kämpfen, Saisons, Heid als Erklärerin (Tutorials wie Muskat).
+**Phase 7 – Langzeit** (Teil a, b und Heid gebaut am 13.12.2026, siehe Abschnitt 16): Ragnarök auf Home, Recaps mit Stadt und Kämpfen, Saisons, Heid als Erklärerin (Tutorials wie Muskat).
 
 **Phase 8 – Pause:** Die eigene Stadt jederzeit pausieren (Krankheit, Urlaub). Das friert Wesen, Verfall, Trümmer und Prüfungen ein; ein laufender Raid zu zweit läuft weiter.
 
@@ -411,3 +411,11 @@ Gegenüber Abschnitt 5 vereinfacht, nach der Frage, ob das Spiel das Training st
 - **Sieg:** sobald das Leben null ist; 30 % des Lebens als Gold (mindestens 150), 2 Eisen, goldener Eintrag im Bestiarium.
 - **Niederlage:** Die Gyms des Viertels liegen in Trümmern (keine Gäste, kein Gold, nicht eingesammeltes Gold ist weg, keine Bewertungen). Wiederaufbau mit einem ganz normalen Training, in dem ein Herzstück des Gyms vorkommt.
 - **Karte:** Lebensleiste unter der Kopfzeile, beim Öffnen laufen die Treffer seit dem letzten Besuch ab (Bestwerte erschüttern den Bildschirm), das Wesen ragt halb durchsichtig hinter dem angegriffenen Viertel auf und zuckt bei Treffern. Steckbrief mit allen Treffern und dem Bestiarium. Trümmer zeigen den Rohbau grau.
+
+## 16. Phase 7: Ragnarök außerhalb des Spiels (13.12.2026, gebaut; Phase 6 übersprungen, Saisons weggelassen)
+
+- **Schalter „Ragnarök spielen“** in den Einstellungen (`ragnarok_enabled` in `/api/preferences`, Standard an). Aus: kein Ragnarök-Tab, keine Karte auf Home, keine Seite in der Trainings-Story. Die Stadt bleibt erhalten.
+- **Seite in der Story nach dem Training** (`GET /api/ragnarok/strike/{session_id}`): was dieses Training dem Wesen angetan hat (Sätze, Bestwerte, Herzstück-Bonus), die Lebensleiste vorher und nachher, ein Fall des Wesens mit Beute, aufgestiegene Herzstücke. Keine Seite, wenn das Training keinen Treffer hatte. Der Aufruf gleicht das Spielprotokoll ab, wie ein Besuch der Stadt.
+- **Karte auf Home** (`GET /api/ragnarok/summary`): das Wesen mit Leiste und Ziel, darunter eine Zeile nur, wenn etwas wartet (Trümmer, Prüfung, mindestens 20 Gold, neue Bewertungen). Tipp öffnet Ragnarök.
+- **Heid erklärt alles**: feste Texte zu Trümmern, Gyms, Wesen, Herzstücken und Pflege, Gold und Ruf, Ausstattung und Theke, Ausbau und Eisen, Schmiede und Prüfungen. Jedes Thema einmal von selbst, sobald es zählt (eins pro Besuch, gespeichert in `ragnarok_profiles.tutorials`), und jederzeit über „Frag Heid“ (Tipp auf Heid).
+- **Offen:** Rückblicke mit Stadt und Kämpfen (7c), Saisons.

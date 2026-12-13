@@ -23,7 +23,7 @@ export default function RagnarokPage() {
     return () => { alive = false; };
   }, [attempt]);
 
-  const onSeen = useCallback((body: { booking_id?: number; stage?: number; welcomed?: boolean }) => { void markRagnarokSeen(body).catch(() => undefined); }, []);
+  const onSeen = useCallback((body: { booking_id?: number; stage?: number; welcomed?: boolean; tutorial?: string }) => { void markRagnarokSeen(body).catch(() => undefined); }, []);
   const loadHeid = useCallback((trialId: number) => getRagnarokHeid(trialId), []);
   const loadMore = useCallback(async (beforeId: number) => (await getRagnarokChronicle(beforeId)).lines, []);
   const reload = useCallback(async () => { setData(await getRagnarok()); }, []);

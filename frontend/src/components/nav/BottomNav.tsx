@@ -9,6 +9,7 @@ import QuickMenu from './QuickMenu';
 import { TABS, markTabSwitch, rememberPath, rememberedPath, tabOf } from './tabs';
 import type { TabDef, TabId } from './tabs';
 import { useNavStatus } from './useNavStatus';
+import { ragnarokOn, usePreferences } from '../uiPreferences';
 
 const LONG_PRESS_MS = 420;
 const MOVE_TOLERANCE_PX = 10;
@@ -43,6 +44,7 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const status = useNavStatus(pathname);
+  const preferences = usePreferences();
   const reduce = useReducedMotion();
   const [menu, setMenu] = useState<{ tab: TabDef; x: number } | null>(null);
   const current = tabOf(pathname);
@@ -73,11 +75,12 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
     else open(tab);
   };
 
+  const tabs = TABS.filter((tab) => tab.id !== 'game' || ragnarokOn(preferences));
   return <>
     <nav className="fixed bottom-0 left-0 right-0 z-40" aria-label="Hauptnavigation" aria-hidden={hidden || undefined}
       style={{ background: 'rgba(16,14,11,0.94)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(255,255,255,0.06)', transform: hidden ? 'translateY(110%)' : 'none', transition: 'transform 0.2s ease' }}>
-      <div className="mx-auto grid h-16 max-w-2xl grid-cols-5">
-        {TABS.map((tab) => {
+      <div className="mx-auto grid h-16 max-w-2xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+        {tabs.map((tab) => {
           const live = tab.id === 'plan' && status.session !== null;
           const active = current?.id === tab.id;
           const color = live ? LIVE : tab.color;

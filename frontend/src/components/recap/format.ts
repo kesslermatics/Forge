@@ -9,6 +9,7 @@ export const THEMES = {
   oak: { bg: '#2b1d13', fg: '#f6ead6', dim: 'rgba(246,234,214,0.62)', accent: '#e8c58a' },
   white: { bg: '#fff2da', fg: '#1d130a', dim: 'rgba(29,19,10,0.64)', accent: '#d2500c' },
   ember: { bg: '#16130f', fg: '#f2ece0', dim: 'rgba(242,236,224,0.62)', accent: '#e8c58a' },
+  night: { bg: '#0a1120', fg: '#e8eef9', dim: 'rgba(214,226,245,0.62)', accent: '#ff9a3c' },
 } as const;
 
 export type ThemeName = keyof typeof THEMES;

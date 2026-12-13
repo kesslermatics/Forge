@@ -41,6 +41,7 @@ class SeenBody(BaseModel):
     booking_id: int | None = None
     stage: int | None = None
     welcomed: bool | None = None
+    tutorial: str | None = None
 
 
 def _require(user: User) -> None:
@@ -57,6 +58,26 @@ def get_state(background: BackgroundTasks, current_user: User = Depends(get_curr
         for planned in service.review_jobs(db, current_user, state["city"]):
             background.add_task(reviews.run, current_user.id, planned)
     return state
+
+
+@router.get("/summary")
+def get_summary(background: BackgroundTasks, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The Home card: the creature of the week and what waits in the city."""
+    fresh: list[gyms.Job] = []
+    state = service.state(db, current_user, jobs=fresh)
+    if not state.get("access"):
+        return {"access": False}
+    _schedule(background, fresh)
+    return service.summary(state)
+
+
+@router.get("/strike/{session_id}")
+def get_strike(session_id: str, background: BackgroundTasks, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The page of the training story: what this session did to the creature (null when it did nothing)."""
+    fresh: list[gyms.Job] = []
+    result = service.strike(db, current_user, session_id, jobs=fresh)
+    _schedule(background, fresh)
+    return {"strike": result}
 
 
 def _act(work):
@@ -175,7 +196,7 @@ async def get_media(token: str):
 def post_seen(body: SeenBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _require(current_user)
     try:
-        service.mark_seen(db, current_user, booking_id=body.booking_id, stage=body.stage, welcomed=body.welcomed)
+        service.mark_seen(db, current_user, booking_id=body.booking_id, stage=body.stage, welcomed=body.welcomed, tutorial=body.tutorial)
     except service.RagnarokError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     return {"ok": True}

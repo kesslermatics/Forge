@@ -23,6 +23,7 @@ import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
 import { refreshNavStatus } from './nav/useNavStatus';
 import PhotoCard from './home/PhotoCard';
+import RagnarokCard from './home/RagnarokCard';
 
 const ACCENT = '#ff9a3c';
 const TEXT_DIM = 'rgba(242,236,226,0.45)';
@@ -30,7 +31,7 @@ const TEXT_DIM = 'rgba(242,236,226,0.45)';
 const WEIGH_IN_UNTIL_HOUR = 12;
 /** A progress photo older than this is due. */
 const PHOTO_DUE_DAYS = 7;
-const DEFAULT_PREFERENCES: UiPreferences = { photo_card_due_first: true, weigh_in_first_morning: true };
+const DEFAULT_PREFERENCES: UiPreferences = { photo_card_due_first: true, weigh_in_first_morning: true, ragnarok_enabled: true };
 
 const berlinNow = () => {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
@@ -231,6 +232,7 @@ export default function Dashboard() {
             {!activeForgeSession && !trainedToday && training}
             {nutrition}
             {trainedToday && training}
+            {preferences.ragnarok_enabled !== false && <RagnarokCard />}
             {forgeError && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{forgeError}</div>}
 
             {weighInFirst === false && weighIn}

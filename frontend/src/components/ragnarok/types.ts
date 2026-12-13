@@ -213,6 +213,8 @@ export interface RagnarokState {
   started_on: string;
   today: string;
   welcome: boolean;
+  /** Heid's explanations already shown (Phase 7). */
+  tutorials_seen?: string[];
   stage: RagnarokStage;
   arrived: RagnarokArrived;
   week_xp: number;

@@ -8,6 +8,9 @@ import type { PlotTap } from './City';
 import { FoundSheet, GymSheet } from './GymSheets';
 import type { GymActions } from './GymSheets';
 import HeidDialog from './HeidDialog';
+import { HEID_TOPICS, nextTopic } from './heidTopics';
+import type { HeidTopic } from './heidTopics';
+import NightSheet from './NightSheet';
 import type { HeidPage } from './HeidDialog';
 import Hud from './Hud';
 import { haptic } from '../navigation';
@@ -16,8 +19,8 @@ import XpFlight from './XpFlight';
 import type { HeidPose, RagnarokDistrict, RagnarokHeid, RagnarokLine, RagnarokState } from './types';
 import { NIGHT, fmt, picture, shortDate } from './theme';
 
-type Phase = 'welcome' | 'flight' | 'ceremony' | 'announce' | 'idle';
-const ORDER: Phase[] = ['welcome', 'flight', 'ceremony', 'announce', 'idle'];
+type Phase = 'welcome' | 'flight' | 'ceremony' | 'announce' | 'tutorial' | 'idle';
+const ORDER: Phase[] = ['welcome', 'flight', 'ceremony', 'announce', 'tutorial', 'idle'];
 const ANNOUNCED_KEY = 'forge-ragnarok-announced';
 
 function announced(): number[] {
@@ -62,19 +65,22 @@ export interface CityActions {
 export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64px)', onSeen, loadHeid, loadMore, actions }: {
   state: RagnarokState;
   bottom?: string;
-  onSeen?: (body: { booking_id?: number; stage?: number; welcomed?: boolean }) => void;
+  onSeen?: (body: { booking_id?: number; stage?: number; welcomed?: boolean; tutorial?: string }) => void;
   loadHeid?: (trialId: number) => Promise<{ text: string; pose: HeidPose }>;
   loadMore?: (beforeId: number) => Promise<RagnarokLine[]>;
   actions?: CityActions;
 }) {
   const trial = state.trial;
+  // One of Heid's explanations per visit, the first that matters now and was not shown yet.
+  const [topic] = useState(() => nextTopic(state, state.tutorials_seen ?? []));
   const needs = useCallback((phase: Phase) => {
     if (phase === 'welcome') return state.welcome;
     if (phase === 'flight') return state.arrived.groups.length > 0;
     if (phase === 'ceremony') return Boolean(state.ceremony);
     if (phase === 'announce') return Boolean(trial && !trial.pending_start && !announced().includes(trial.id));
+    if (phase === 'tutorial') return Boolean(topic);
     return true;
-  }, [state, trial]);
+  }, [state, trial, topic]);
   const firstPhase = ORDER.find(needs) ?? 'idle';
   const [phase, setPhase] = useState<Phase>(firstPhase);
   const [shownXp, setShownXp] = useState(state.arrived.groups.length ? state.arrived.xp_before : state.stage.xp);
@@ -131,6 +137,7 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
     seenReviews: () => { void actions?.seenReviews(gymId).catch(() => undefined); },
   });
   const [heidTalk, setHeidTalk] = useState(false);
+  const [asked, setAsked] = useState<HeidTopic | null>(null);
 
   const advance = useCallback((from: Phase) => {
     const next = ORDER.slice(ORDER.indexOf(from) + 1).find(needs) ?? 'idle';
@@ -147,6 +154,7 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
   }, [loadHeid, state.heid]);
 
   const finishWelcome = () => { onSeen?.({ welcomed: true }); advance('welcome'); };
+  const finishTutorial = () => { if (topic) onSeen?.({ tutorial: topic.key }); advance('tutorial'); };
   const finishFlight = () => { setShownXp(state.stage.xp); onSeen?.({ booking_id: state.arrived.last_id }); advance('flight'); };
   const finishCeremony = () => { if (state.ceremony) onSeen?.({ stage: state.ceremony.to }); advance('ceremony'); };
   const finishAnnounce = () => { if (trial) markAnnounced(trial.id); setPhase('idle'); setRune(true); };
@@ -179,7 +187,9 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
     {phase === 'welcome' && <HeidDialog pages={[{ pose: 'gruesst', text: state.heid.text }, ...WELCOME_TOUR]} onClose={finishWelcome} closeLabel="Los geht's" />}
     {phase === 'ceremony' && state.ceremony && <Ceremony ceremony={state.ceremony} onDone={finishCeremony} />}
     {phase === 'announce' && <HeidDialog pages={heidPages} onClose={finishAnnounce} closeLabel="Zum Runenstein" />}
-    {heidTalk && phase === 'idle' && <HeidDialog pages={heidPages} onClose={() => setHeidTalk(false)} closeLabel="Schließen" />}
+    {phase === 'tutorial' && topic && <HeidDialog pages={topic.pages} onClose={finishTutorial} closeLabel="Verstanden" />}
+    {heidTalk && phase === 'idle' && <AskHeid text={heid.text} onAsk={(chosen) => { setHeidTalk(false); setAsked(chosen); }} onClose={() => setHeidTalk(false)} />}
+    {asked && <HeidDialog pages={asked.pages} onClose={() => setAsked(null)} closeLabel="Danke, Heid" />}
     {rune && phase === 'idle' && <RuneSheet trial={trial} lastTrial={state.last_trial} stage={state.stage} heid={heid} onClose={() => setRune(false)} />}
     {beastOpen && state.beast && <BeastSheet beast={state.beast} onClose={() => setBeastOpen(false)} />}
     {chronicle && <Chronicle lines={state.chronicle} today={state.today} onMore={loadMore} onClose={() => setChronicle(false)} />}
@@ -209,4 +219,21 @@ function ForgeInfo({ state }: { state: RagnarokState }) {
     </p>
     <p className="mt-2 text-[12.5px]" style={{ color: NIGHT.faint }}>Gegründet am {shortDate(state.started_on)}.</p>
   </>;
+}
+
+/** "Frag Heid": her current words, then everything she can explain. */
+function AskHeid({ text, onAsk, onClose }: { text: string; onAsk: (topic: HeidTopic) => void; onClose: () => void }) {
+  return <NightSheet label="Frag Heid" onClose={onClose} title={<>
+    <p className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: NIGHT.moon }}>Heid, die Seherin</p>
+    <h2 className="forge-display mt-1 text-[28px] leading-[1.05]">Frag mich</h2>
+  </>}>
+    <p className="mt-2 text-[14.5px] italic leading-relaxed" style={{ color: NIGHT.dim }}>„{text}“</p>
+    <ul className="mt-4 divide-y" style={{ borderColor: NIGHT.line }}>
+      {HEID_TOPICS.map((item) => <li key={item.key} style={{ borderColor: NIGHT.line }}>
+        <button type="button" onClick={() => onAsk(item)} className="tap flex w-full items-center justify-between gap-3 py-3 text-left text-[15px]">
+          <span>{item.title}</span><span aria-hidden="true" style={{ color: NIGHT.faint }}>›</span>
+        </button>
+      </li>)}
+    </ul>
+  </NightSheet>;
 }

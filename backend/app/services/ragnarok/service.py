@@ -288,6 +288,7 @@ def state(db: Session, user: User, *, moment: datetime | None = None, jobs: list
         "started_on": profile.started_on.isoformat(),
         "today": snapshot.today.isoformat(),
         "welcome": not profile.welcomed,
+        "tutorials_seen": list(profile.tutorials or []),
         "stage": stage,
         "arrived": _arrived(db, user.id, profile.seen_booking_id),
         "week_xp": _week_xp(db, user.id, snapshot.today),
@@ -301,7 +302,8 @@ def state(db: Session, user: User, *, moment: datetime | None = None, jobs: list
     }
 
 
-def mark_seen(db: Session, user: User, *, booking_id: int | None, stage: int | None, welcomed: bool | None) -> None:
+def mark_seen(db: Session, user: User, *, booking_id: int | None, stage: int | None, welcomed: bool | None,
+              tutorial: str | None = None) -> None:
     profile = db.get(RagnarokProfile, user.id)
     if profile is None:
         raise RagnarokError("Noch keine Stadt.")
@@ -311,6 +313,8 @@ def mark_seen(db: Session, user: User, *, booking_id: int | None, stage: int | N
         profile.seen_stage = max(profile.seen_stage or 1, min(int(stage), profile.stage))
     if welcomed:
         profile.welcomed = True
+    if tutorial and tutorial not in (profile.tutorials or []) and len(tutorial) <= 40:
+        profile.tutorials = [*(profile.tutorials or []), tutorial]
     db.commit()
 
 
@@ -331,3 +335,45 @@ async def heid_for_trial(db: Session, user: User, trial_id: int) -> dict:
 
 
 __all__ = ["allowed", "state", "mark_seen", "heid_for_trial", "chronicle", "RagnarokError"]
+
+
+# ── Phase 7: outside the game ────────────────────────────────────────────────────
+
+def summary(state_now: dict) -> dict:
+    """What Home shows: the creature, and a line only when there is something to do."""
+    city_now, beast = state_now["city"], state_now.get("beast")
+    opened = [gym for gym in city_now["gyms"] if gym["opened"]]
+    return {
+        "access": True,
+        "beast": {key: beast[key] for key in ("id", "name", "epithet", "image", "image_pending", "hp", "damage", "days_left",
+                                              "district_acc", "outcome", "loot_gold", "loot_iron", "previous")} if beast else None,
+        "gold_ready": sum(gym["economy"]["stored"] for gym in opened if gym.get("economy")),
+        "ruined": [gym["name"] for gym in opened if gym.get("ruined")],
+        "new_reviews": sum(gym.get("reviews_new", 0) for gym in opened),
+        "trial_waiting": bool(state_now["stage"].get("waiting")),
+    }
+
+
+def strike(db: Session, user: User, session_id: str, *, moment: datetime | None = None, jobs: list | None = None) -> dict | None:
+    """The page of the training story: what this session did to the creature of the week."""
+    if not allowed(user):
+        return None
+    profile, snapshot, _ctx, _advance, _total = sync(db, user, moment=moment)
+    result = beasts.update(db, profile, snapshot, snapshot.now, jobs if jobs is not None else [])
+    db.commit()
+    fight = result["fight"]
+    hits = [hit for hit in result["hits"] if hit.get("session") == session_id]
+    done = round(sum(hit["damage"] for hit in hits), 1)
+    if done <= 0:
+        return None
+    view = beasts.view(db, result, snapshot.today)
+    session = next((s for s in snapshot.sessions if s.id == session_id), None)
+    keys = {e.identity[0] for e in session.exercises} if session else set()
+    grown = [{"name": heart.name, "level": len(result["records"].get(heart.exercise_key, []))}
+             for heart in result["hearts"] if heart.exercise_key in keys and session and session.day in result["records"].get(heart.exercise_key, [])]
+    after = result["total"]
+    return {
+        "beast": {key: view[key] for key in ("name", "epithet", "mythology", "image", "district_acc", "days_left", "loot_gold", "loot_iron")},
+        "hp": fight.hp, "before": round(after - done, 1), "after": after, "damage": done, "hits": hits,
+        "fell": fight.outcome == "gewonnen" and after - done < fight.hp, "outcome": fight.outcome, "hearts": grown,
+    }

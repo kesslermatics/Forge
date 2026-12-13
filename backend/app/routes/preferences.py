@@ -11,12 +11,13 @@ from app.models import User, UserUiPreference
 
 router = APIRouter(prefix="/api/preferences", tags=["Preferences"])
 
-PREFERENCE_DEFAULTS = {"photo_card_due_first": True, "weigh_in_first_morning": True}
+PREFERENCE_DEFAULTS = {"photo_card_due_first": True, "weigh_in_first_morning": True, "ragnarok_enabled": True}
 
 
 class PreferencesUpdate(BaseModel):
     photo_card_due_first: bool | None = None
     weigh_in_first_morning: bool | None = None
+    ragnarok_enabled: bool | None = None          # off: no tab, no Home card, no page in the training story
 
 
 @router.get("")

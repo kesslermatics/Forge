@@ -1395,7 +1395,7 @@ export const decideRecapProposal = (id: string, proposalId: string, accepted: bo
 
 /* ── Home preferences (ordering only, never scoring) ───── */
 
-export interface UiPreferences { photo_card_due_first: boolean; weigh_in_first_morning: boolean }
+export interface UiPreferences { photo_card_due_first: boolean; weigh_in_first_morning: boolean; ragnarok_enabled: boolean }
 export const getUiPreferences = () => apiRequest<UiPreferences>('/api/preferences', { cache: 'no-store' });
 export const updateUiPreferences = (data: Partial<UiPreferences>) =>
   apiRequest<UiPreferences>('/api/preferences', { method: 'PATCH', body: JSON.stringify(data) });
@@ -1404,7 +1404,7 @@ export const updateUiPreferences = (data: Partial<UiPreferences>) =>
 
 export const getRagnarok = () =>
   apiRequest<RagnarokResponse>('/api/ragnarok', { cache: 'no-store' });
-export const markRagnarokSeen = (body: { booking_id?: number; stage?: number; welcomed?: boolean }) =>
+export const markRagnarokSeen = (body: { booking_id?: number; stage?: number; welcomed?: boolean; tutorial?: string }) =>
   apiRequest<{ ok: boolean }>('/api/ragnarok/seen', { method: 'POST', body: JSON.stringify(body) });
 export const getRagnarokChronicle = (beforeId?: number) =>
   apiRequest<{ lines: RagnarokLine[] }>(`/api/ragnarok/chronicle${beforeId ? `?before_id=${beforeId}` : ''}`);
@@ -1423,6 +1423,27 @@ export const buyRagnarokItem = (gymId: number, item: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/equipment`, { method: 'POST', body: JSON.stringify({ item }) });
 export const removeRagnarokItem = (gymId: number, item: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/equipment/${item}`, { method: 'DELETE' });
+export interface RagnarokSummary {
+  access: boolean;
+  beast?: {
+    id: number; name: string | null; epithet: string | null; image: string | null; image_pending: boolean; hp: number; damage: number;
+    days_left: number; district_acc: string; outcome: 'offen' | 'gewonnen' | 'verloren'; loot_gold: number; loot_iron: number;
+    previous: { name: string | null; outcome: string; district_acc: string; loot_gold: number; loot_iron: number } | null;
+  } | null;
+  gold_ready?: number;
+  ruined?: string[];
+  new_reviews?: number;
+  trial_waiting?: boolean;
+}
+export interface RagnarokStrike {
+  beast: { name: string | null; epithet: string | null; mythology: string | null; image: string | null; district_acc: string; days_left: number; loot_gold: number; loot_iron: number };
+  hp: number; before: number; after: number; damage: number;
+  hits: { label: string; damage: number; crit: boolean }[];
+  fell: boolean; outcome: 'offen' | 'gewonnen' | 'verloren';
+  hearts: { name: string; level: number }[];
+}
+export const getRagnarokSummary = () => apiRequest<RagnarokSummary>('/api/ragnarok/summary', { cache: 'no-store' });
+export const getRagnarokStrike = (sessionId: string) => apiRequest<{ strike: RagnarokStrike | null }>(`/api/ragnarok/strike/${sessionId}`, { cache: 'no-store' });
 export const seenRagnarokBeast = (fightId: number, damage: number) =>
   apiRequest<{ ok: boolean }>('/api/ragnarok/beast/seen', { method: 'POST', body: JSON.stringify({ fight_id: fightId, damage }) });
 export const placeRagnarokBar = (gymId: number, stapleKey: string) =>
