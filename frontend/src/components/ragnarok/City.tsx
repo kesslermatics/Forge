@@ -1,6 +1,8 @@
-import { Fragment, useCallback, useRef } from 'react';
+import { Fragment, useCallback, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Plus } from 'lucide-react';
+import { MessageSquareText, Plus } from 'lucide-react';
+import { motion } from 'motion/react';
+import { GoldIcon } from './Money';
 import { haptic } from '../navigation';
 import Residents from './Residents';
 import Rune from './Rune';
@@ -39,7 +41,7 @@ const place = (x: number, y: number, w: number, extra?: CSSProperties): CSSPrope
 
 export type PlotTap = { district: RagnarokDistrict; plot: number; gym: RagnarokGym | null };
 
-export default function City({ stageImage, stageName, city, trialOpen, runeAlert, heidPose, onPlot, onRunestone, onHeid, onSchmiede }: {
+export default function City({ stageImage, stageName, city, trialOpen, runeAlert, heidPose, onPlot, onRunestone, onHeid, onSchmiede, onCollect }: {
   stageImage: string;
   stageName: string;
   city: RagnarokCity;
@@ -50,6 +52,7 @@ export default function City({ stageImage, stageName, city, trialOpen, runeAlert
   onRunestone: () => void;
   onHeid: () => void;
   onSchmiede: () => void;
+  onCollect?: (gym: RagnarokGym) => Promise<number>;
 }) {
   const backdrop = useRef<HTMLDivElement>(null);
   const moveBackdrop = useCallback((cam: Camera) => {
@@ -94,7 +97,7 @@ export default function City({ stageImage, stageName, city, trialOpen, runeAlert
         })}
       </svg>
 
-      {city.districts.map((district) => <District key={district.key} district={district} freePlace={freePlace} onPlot={onPlot} />)}
+      {city.districts.map((district) => <District key={district.key} district={district} freePlace={freePlace} onPlot={onPlot} onCollect={onCollect} />)}
 
       <button type="button" aria-label={`Schmiede, ${stageName}`} onClick={() => { haptic('tap'); onSchmiede(); }}
         className="rg-building" style={place(CENTRE.x, CENTRE.y - 290, 540, { height: 480 })}>
@@ -119,7 +122,9 @@ export default function City({ stageImage, stageName, city, trialOpen, runeAlert
   </div>;
 }
 
-function District({ district, freePlace, onPlot }: { district: RagnarokDistrict; freePlace: boolean; onPlot: (tap: PlotTap) => void }) {
+function District({ district, freePlace, onPlot, onCollect }: {
+  district: RagnarokDistrict; freePlace: boolean; onPlot: (tap: PlotTap) => void; onCollect?: (gym: RagnarokGym) => Promise<number>;
+}) {
   const point = districtPoint(district.key);
   const top = point.y - PLATE.h * PLATE.square;
   return <>
@@ -131,9 +136,11 @@ function District({ district, freePlace, onPlot }: { district: RagnarokDistrict;
       return <Fragment key={plot}>
         <Plot at={at} gym={gym} inviting={!gym && freePlace} label={district.name} onTap={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />
         {gym && gym.hearts.length > 0 && <Devices at={at} gym={gym} onTap={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />}
+        {gym?.opened && <GymSignals at={at} gym={gym} onCollect={onCollect} onReviews={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />}
       </Fragment>;
     })}
-    {district.open && <Residents district={district.key} mix={district.residents} centre={point} half={HALF} count={7} />}
+    {district.open && <Residents district={district.key} mix={district.residents} centre={point} half={HALF} count={7}
+      doors={district.plots.filter(({ gym }) => gym?.opened && (gym.economy?.guests_per_day ?? 0) > 0).map(({ plot }) => ({ x: PLOTS[plot].x, y: PLOTS[plot].y + 30 }))} />}
     <div className="pointer-events-none text-center" style={{ position: 'absolute', left: point.x - 240, top: top + PLATE.h + 26, width: 480, zIndex: 3000 }}>
       <p className="forge-display uppercase" style={{ fontSize: 38, letterSpacing: '0.14em', color: district.open ? NIGHT.text : NIGHT.faint, textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>
         {district.name}
@@ -197,5 +204,56 @@ function Devices({ at, gym, onTap }: { at: { x: number; y: number }; gym: Ragnar
         </span>
       </button>;
     })}
+  </>;
+}
+
+/**
+ * Above an open gym: the gold that piled up (tap to collect, a gold number rises) and new reviews. The bubble shows
+ * from a little gold on and glows when the store is full.
+ */
+function GymSignals({ at, gym, onCollect, onReviews }: {
+  at: { x: number; y: number }; gym: RagnarokGym; onCollect?: (gym: RagnarokGym) => Promise<number>; onReviews: () => void;
+}) {
+  const [pop, setPop] = useState<{ id: number; amount: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const economy = gym.economy;
+  const stored = economy?.stored ?? 0;
+  const full = Boolean(economy && economy.capacity > 0 && stored >= economy.capacity);
+  const show = Boolean(onCollect && economy && stored >= Math.max(3, economy.capacity * 0.08));
+  const top = at.y - GYM_W * 0.62 - 70;
+  const collect = async () => {
+    if (!onCollect || busy) return;
+    setBusy(true);
+    haptic('add');
+    try {
+      const amount = await onCollect(gym);
+      setPop({ id: Date.now(), amount });
+      window.setTimeout(() => setPop(null), 1300);
+    } finally { setBusy(false); }
+  };
+  return <>
+    {show && <button type="button" aria-label={`${stored} Gold einsammeln`} onClick={() => { void collect(); }}
+      className={`rg-building ${full ? 'rg-coin-full' : 'rg-bob'}`}
+      style={{ position: 'absolute', left: at.x - 40, top, width: 80, height: 96, zIndex: 4000 }}>
+      <span className="absolute left-1/2 top-0 flex h-16 w-16 -translate-x-1/2 items-center justify-center rounded-full"
+        style={{ background: 'radial-gradient(circle at 50% 35%, #2a2210, #120d05)', border: `3px solid ${full ? NIGHT.gold : 'rgba(243,196,107,0.6)'}`,
+          boxShadow: full ? '0 0 26px rgba(243,196,107,0.85)' : '0 6px 14px rgba(0,0,0,0.6)' }}>
+        <GoldIcon size={40} />
+      </span>
+      <span className="forge-number absolute bottom-0 left-1/2 -translate-x-1/2" style={{ fontSize: 24, color: NIGHT.gold, textShadow: '0 2px 6px rgba(0,0,0,0.95)' }}>
+        {stored}
+      </span>
+    </button>}
+    {pop && <motion.span key={pop.id} aria-hidden="true" className="forge-number pointer-events-none absolute"
+      initial={{ opacity: 0, y: 0 }} animate={{ opacity: [0, 1, 1, 0], y: -110 }} transition={{ duration: 1.2, ease: 'easeOut' }}
+      style={{ left: at.x - 60, top: top - 10, width: 120, textAlign: 'center', zIndex: 4001, fontSize: 34, color: NIGHT.gold,
+        textShadow: '0 0 14px rgba(243,196,107,0.8), 0 2px 6px rgba(0,0,0,0.9)' }}>+{pop.amount}</motion.span>}
+    {(gym.reviews_new ?? 0) > 0 && <button type="button" aria-label={`${gym.reviews_new} neue Bewertungen`} onClick={onReviews}
+      className="rg-building" style={{ position: 'absolute', left: at.x + 58, top: top + 18, width: 56, height: 50, zIndex: 4000 }}>
+      <span className="absolute inset-0 flex items-center justify-center rounded-[16px]"
+        style={{ background: 'rgba(232,238,249,0.94)', color: '#0a1120', boxShadow: '0 6px 14px rgba(0,0,0,0.55)' }}>
+        <MessageSquareText size={24} /><span className="forge-number ml-1 text-[20px]">{gym.reviews_new}</span>
+      </span>
+    </button>}
   </>;
 }

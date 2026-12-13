@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import RagnarokScreen from '../components/ragnarok/RagnarokScreen';
+import type { CityActions } from '../components/ragnarok/RagnarokScreen';
 import UnderConstruction from '../components/ragnarok/UnderConstruction';
 import { NIGHT } from '../components/ragnarok/theme';
 import { SCENARIOS } from './ragnarokMock';
 
 const BAR = 52;
+const wait = () => new Promise<void>((resolve) => { window.setTimeout(resolve, 300); });
+/** The preview's buttons do nothing but wait a moment; collecting shows a made-up amount. */
+const ACTIONS: CityActions = {
+  found: async () => { await wait(); return 3; }, place: wait, takeDown: wait, collect: async () => { await wait(); return 182; },
+  upgrade: wait, buy: wait, removeItem: wait, barPlace: wait, barRemove: wait, seenReviews: wait,
+};
 
 /** /preview/ragnarok: the city in its states with invented data. The bar at the bottom switches the state. */
 export default function RagnarokPreview() {
@@ -22,7 +29,7 @@ export default function RagnarokPreview() {
   };
   const scenario = SCENARIOS[current];
   return <div style={{ background: NIGHT.deep, minHeight: '100dvh' }}>
-    {scenario ? <RagnarokScreen key={`${current}-${run}`} state={scenario.state} bottom={`${BAR}px`} loadMore={async () => []} />
+    {scenario ? <RagnarokScreen key={`${current}-${run}`} state={scenario.state} bottom={`${BAR}px`} loadMore={async () => []} actions={ACTIONS} />
       : <UnderConstruction bottom={`${BAR}px`} />}
     <nav aria-label="Zustände" className="fixed inset-x-0 bottom-0 z-[80] flex items-center gap-5 overflow-x-auto px-4"
       style={{ height: BAR, background: '#05080f', borderTop: `1px solid ${NIGHT.line}`, scrollbarWidth: 'none' }}>

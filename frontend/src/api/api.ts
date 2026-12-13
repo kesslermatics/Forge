@@ -1416,3 +1416,15 @@ export const placeRagnarokHeart = (gymId: number, exerciseKey: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/hearts`, { method: 'POST', body: JSON.stringify({ exercise_key: exerciseKey }) });
 export const takeDownRagnarokHeart = (heartId: number) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/hearts/${heartId}`, { method: 'DELETE' });
+export const collectRagnarokGold = (gymId: number) =>
+  apiRequest<{ gold: number; wallet: number }>(`/api/ragnarok/gyms/${gymId}/collect`, { method: 'POST' });
+export const upgradeRagnarokGym = (gymId: number) => apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/upgrade`, { method: 'POST' });
+export const buyRagnarokItem = (gymId: number, item: string) =>
+  apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/equipment`, { method: 'POST', body: JSON.stringify({ item }) });
+export const removeRagnarokItem = (gymId: number, item: string) =>
+  apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/equipment/${item}`, { method: 'DELETE' });
+export const placeRagnarokBar = (gymId: number, stapleKey: string) =>
+  apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/bar`, { method: 'POST', body: JSON.stringify({ staple_key: stapleKey }) });
+export const removeRagnarokBar = (gymId: number, stapleKey: string) =>
+  apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/bar?staple_key=${encodeURIComponent(stapleKey)}`, { method: 'DELETE' });
+export const seenRagnarokReviews = (gymId: number) => apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/reviews-seen`, { method: 'POST' });

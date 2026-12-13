@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User
-from app.services.ragnarok import gyms, images, service
+from app.services.ragnarok import gyms, images, reviews, service
 
 router = APIRouter(prefix="/api/ragnarok", tags=["Ragnarök"])
 
@@ -22,6 +22,14 @@ class GymBody(BaseModel):
 
 class HeartBody(BaseModel):
     exercise_key: str
+
+
+class ItemBody(BaseModel):
+    item: str
+
+
+class StapleBody(BaseModel):
+    staple_key: str
 
 
 def _schedule(background: BackgroundTasks, jobs: list[gyms.Job]) -> None:
@@ -45,7 +53,64 @@ def get_state(background: BackgroundTasks, current_user: User = Depends(get_curr
     state = service.state(db, current_user)
     if state.get("access"):
         _schedule(background, gyms.stale_jobs(db, current_user.id))
+        for planned in service.review_jobs(db, current_user, state["city"]):
+            background.add_task(reviews.run, current_user.id, planned)
     return state
+
+
+def _act(work):
+    try:
+        return work()
+    except (service.RagnarokError, gyms.GymError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/gyms/{gym_id}/collect")
+def post_collect(gym_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    return _act(lambda: service.collect_gold(db, current_user, gym_id))
+
+
+@router.post("/gyms/{gym_id}/upgrade")
+def post_upgrade(gym_id: int, background: BackgroundTasks, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    _schedule(background, _act(lambda: service.upgrade_gym(db, current_user, gym_id)))
+    return {"ok": True}
+
+
+@router.post("/gyms/{gym_id}/equipment")
+def post_equipment(gym_id: int, body: ItemBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    _act(lambda: service.buy_item(db, current_user, gym_id, body.item))
+    return {"ok": True}
+
+
+@router.delete("/gyms/{gym_id}/equipment/{item}")
+def delete_equipment(gym_id: int, item: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    _act(lambda: service.remove_item(db, current_user, gym_id, item))
+    return {"ok": True}
+
+
+@router.post("/gyms/{gym_id}/bar")
+def post_bar(gym_id: int, body: StapleBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    _act(lambda: service.bar_place(db, current_user, gym_id, body.staple_key))
+    return {"ok": True}
+
+
+@router.delete("/gyms/{gym_id}/bar")
+def delete_bar(gym_id: int, staple_key: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    _act(lambda: service.bar_remove(db, current_user, gym_id, staple_key))
+    return {"ok": True}
+
+
+@router.post("/gyms/{gym_id}/reviews-seen")
+def post_reviews_seen(gym_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    _act(lambda: service.reviews_seen(db, current_user, gym_id))
+    return {"ok": True}
 
 
 @router.post("/gyms")

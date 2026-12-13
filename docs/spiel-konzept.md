@@ -345,3 +345,56 @@ Ersetzt die Gym-Teile der Abschnitte 3 und 4. Wie in Crave, wo aus Gerichten Kar
 - **Pflege:** aktiv bis 10 Tage, ruhend bis 21 Tage, danach staubig, bis ein Satz höchstens einen Gewichtsschritt unter dem Bestwert (ohne Gewicht: höchstens eine Wiederholung weniger) wieder gelingt.
 - **Karte:** Viertel öffnen in der Reihenfolge Markt, Hafen (vorn), Gelehrtenviertel, Altstadt, Kriegerviertel, Bauernland; geschlossene Viertel liegen dunkel mit „öffnet mit …“. Je Viertel 7 laufende Bewohner (15 Figuren in zwei Posen).
 - **Bilder:** 6 Viertel, Bauplatz, Rohbau, 30 Bewohner-Bilder (1,31 $) und ein echter Test der Pipeline (etwa 0,27 $). Die Testbilder liegen als Beispiele für `/preview/ragnarok` in `frontend/public/ragnarok/beispiel/`.
+
+## 14. Phase 3 und 4: Gold, Eisen, Ausstattung, Ausbau, Bewertungen, Theke (13.12.2026, lokal getestet)
+
+**Warum zwei Währungen:** Abkürzungen gibt es beim Training nicht, Gold kann keine Wiederholung ersetzen. Die Währungen bringen Entscheidungen (was die eigene Stadt wird), einen Grund zum täglichen Reinschauen (einsammeln, bevor der Speicher voll ist) und machen Taten sichtbar. Jede kommt aus anderen Taten:
+
+| Währung | kommt von | belohnt |
+|---|---|---|
+| **Gold** | Gästen in eröffneten Gyms; sammelt sich am Gym (Speicher: 2 Tage), wird per Tipp eingesammelt | dranbleiben und Pflege |
+| **Eisen** | 1 für jeden Trainingstag mit neuem Bestwert seit Spielstart, 2 für jede bestandene Prüfung | Fortschritt |
+
+**Gäste und Gold** (`ragnarok/economy.py`):
+- Gäste pro Tag = 20 × Anziehung × Qualität × Pflege × Ruf × Platz (× 0,7, wenn ein Gym gleichen Profils im selben Viertel steht) × (1 + 0,2 × Thekenwert).
+- Anziehung: wie sehr jeder Bewohnertyp das Profil mag (Tabelle) plus Ausstattung, gewichtet mit der Mischung des Viertels, gedeckelt.
+- Qualität 1 + 0,08 × Summe der Herzstück-Stufen (bis 2,5).
+- Pflege: aktiv 1, ruhend 0,7, staubig 0.
+- Ruf 0,85–1,15 aus den Sternen der letzten 8 Bewertungen.
+- Platz: +25 % je Ausbaustufe.
+- Gold pro Tag = Gäste × (2 + 1,5 × Thekenwert).
+- Ein frisches, passendes Gym bringt etwa 18 Gäste und 35 Gold am Tag, mit ein paar Stufen und Ausstattung 80–130.
+
+**Ausstattung** (nur Gold, wächst nie mit, öffnet für andere Gäste): Kreidestation 150, Dehnecke 150, Spiegelwand 200, Laufbänder 250, Boxsack 250, Reckgerüst 300, Kaminecke 300, Massagebank 350, Zirkelring 400, Heberplattform 450, Trophäenwand 500, Sauna 600. Plätze: 2, plus 1 je Ausbau.
+
+**Ausbau** (Gold und Eisen): II 300 + 3, III 800 + 6, IV 2.000 + 12, V 5.000 + 20. Jede Stufe: +1 Geräteplatz, +1 Ausstattungsplatz, +1 Thekenplatz, mehr Gäste und ein neues Bild vom selben Haus (das alte als Vorlage, Bildname pro Stufe, weil Links eine Woche gecacht werden). Ohne Bestwerte wächst kein Haus.
+
+**Bewertungen** (`ragnarok/reviews.py`):
+- Höchstens eine neue pro Gym alle 10 Stunden.
+- Python wählt den Gast aus den Bewohnern des Viertels, gewichtet nach Anziehung, dazu den Namen.
+- Python vergibt die Sterne: aus der Anziehung für diesen Typ und der Pflege, staubige Geräte kosten deutlich.
+- Python liefert die Fakten: Geräte mit Stufe und Pflege, Ausstattung, was dem Gast fehlt, die Theke.
+- Das LLM schreibt einen witzigen Satz aus der Sicht des Gastes. Ohne LLM steht eine eigene Zeile.
+- Auf der Karte erscheint ein Sprechblasen-Symbol mit der Zahl neuer Bewertungen.
+
+**Theke** (`ragnarok/bar.py`):
+- **Was ein Produkt ist:** Auf die Theke kommt nur, was man selbst isst. Ein Produkt ist ein Lebensmittel, das im letzten Jahr an mindestens 3 Tagen getrackt wurde. Es hat echte Werte: Die Portion ist der Median der getrackten Mengen, die Nährwerte ergeben sich aus dem Getrackten.
+- **Wechselndes Essen:** Das ist realistisch so gelöst: Was eine Weile nicht gegessen wurde, bleibt ein Jahr im Rezeptbuch. Neues kommt dazu, sobald es am dritten Tag getrackt ist. Was in den letzten 7 Tagen gegessen wurde, ist frisch und kommt etwas besser an.
+- **Was die Gäste wollen:**
+  - Krieger: Proteindichte.
+  - Arbeiter: satt machen.
+  - Ältere: Ballaststoffe, wenig Zucker.
+  - Studenten: Süßes und Schnelles.
+  - Händler: Abwechslung (verschiedene Kategorien).
+- **Bilder:** Das Bild kommt aus 12 Kategorien (Shake, Quark, Riegel, Hafer, Obst, Brot, Ei, Fleisch, Nüsse, Käse, Getränk, Teller) per Wortregel.
+- **Plätze:** 2, plus 1 je Ausbau.
+
+**Karte:**
+- Über jedem Gym eine Gold-Blase mit dem Speicherstand; sie leuchtet, wenn er voll ist, und beim Antippen steigt „+Gold“ auf.
+- In der Kopfzeile stehen Gold und Eisen.
+- Bewohner gehen sichtbar in Gyms mit Gästen hinein und kommen wieder heraus.
+- Herzstücke stehen vor dem Haus, mit ihrer Stufe in Gold.
+
+**Bilder:** 12 Ausstattungsstücke und 12 Theken-Kategorien, 0,96 $.
+
+**Noch offen** (spätere Phasen): Bewertungen mit Bezug auf die Karte der Theke ausbauen, Hinweis „neu im Rezeptbuch“, Heid weist auf einen möglichen Ausbau hin, Deko für die Stadt.

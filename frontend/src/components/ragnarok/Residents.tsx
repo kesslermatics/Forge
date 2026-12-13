@@ -21,6 +21,7 @@ interface Walker {
   moving: number;              // seconds of the current walk (0 = standing)
   facing: 1 | -1;
   talking: boolean;
+  inside: boolean;
 }
 
 /** A random point on the open square of a plate (its front half and middle), relative to the plate's centre. */
@@ -38,12 +39,14 @@ function seeded(seed: number) {
   return () => { value = (value * 16807) % 2147483647; return (value - 1) / 2147483646; };
 }
 
-export default function Residents({ district, mix, centre, half, count }: {
+export default function Residents({ district, mix, centre, half, count, doors = [] }: {
   district: string;
   mix: Partial<Record<ResidentType, number>>;
   centre: { x: number; y: number };
   half: { w: number; h: number };
   count: number;
+  /** Doors of open gyms with guests (relative to the plate's centre): now and then someone goes in. */
+  doors?: { x: number; y: number }[];
 }) {
   const reduce = useReducedMotion();
   const random = useMemo(() => seeded([...district].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0), 7)), [district]);
@@ -53,11 +56,13 @@ export default function Residents({ district, mix, centre, half, count }: {
       let pick = random();
       const type = types.find(([, share]) => (pick -= share) <= 0)?.[0] ?? types[0][0];
       const start = spot(random, half);
-      return { id: index, type, variant: 1 + Math.floor(random() * VARIANTS), x: start.x, y: start.y, moving: 0, facing: random() < 0.5 ? 1 : -1, talking: false };
+      return { id: index, type, variant: 1 + Math.floor(random() * VARIANTS), x: start.x, y: start.y, moving: 0, facing: random() < 0.5 ? 1 : -1, talking: false, inside: false };
     });
   });
   const timers = useRef<number[]>([]);
   const current = useRef(walkers);
+  const doorsRef = useRef(doors);
+  useEffect(() => { doorsRef.current = doors; }, [doors]);
   useEffect(() => { current.current = walkers; }, [walkers]);
 
   useEffect(() => {
@@ -75,6 +80,15 @@ export default function Residents({ district, mix, centre, half, count }: {
       later(() => {
         const w = current.current.find((item) => item.id === id);
         if (w?.talking) { wander(id); return; }
+        // A guest: walk to a gym's door, go in for a while, come out again.
+        if (doorsRef.current.length && random() < 0.28) {
+          const door = doorsRef.current[Math.floor(random() * doorsRef.current.length)];
+          walkTo(id, door, () => {
+            update(id, { inside: true });
+            later(() => { update(id, { inside: false }); wander(id); }, 7000 + random() * 9000);
+          });
+          return;
+        }
         walkTo(id, spot(random, half), () => wander(id));
       }, 1500 + random() * 5000);
     };
@@ -114,8 +128,8 @@ export default function Residents({ district, mix, centre, half, count }: {
       return <div key={w.id} aria-hidden="true" className="pointer-events-none absolute left-0 top-0"
         style={{
           transform: `translate3d(${centre.x + w.x}px, ${centre.y + w.y - HEIGHT}px, 0)`,
-          transition: w.moving ? `transform ${w.moving}s linear` : undefined,
-          zIndex: Math.round(centre.y + w.y), width: 1, height: HEIGHT,
+          transition: w.moving ? `transform ${w.moving}s linear, opacity 0.6s` : 'opacity 0.6s',
+          zIndex: Math.round(centre.y + w.y), width: 1, height: HEIGHT, opacity: w.inside ? 0 : 1,
         }}>
         <span className="absolute left-[-15px] top-[calc(100%-6px)] h-[10px] w-[30px] rounded-[50%]" style={{ background: 'rgba(0,0,0,0.45)', filter: 'blur(2px)' }} />
         <span className="absolute bottom-0 left-0 block" style={{ transform: `translateX(-50%) scaleX(${w.facing})` }}>

@@ -67,6 +67,20 @@ def gym_prompt(district: str, profile_key: str, heart_names: list[str]) -> str:
             f"windows. {STYLE} {CUTOUT}")
 
 
+EXTENSIONS = {
+    2: "a second wing has been added on one side, with its own door and windows",
+    3: "a second storey with a wooden balcony and a terrace has been added",
+    4: "a tall tower with a lookout and a large hall annex have been added",
+    5: "it has become a grand complex: a courtyard, banners on every roof, golden roof ridges and torches at the gate",
+}
+
+
+def extension_prompt(stage: int) -> str:
+    return ("Use the attached picture as the template: the very same gym building, same isometric camera angle, same style, lighting and "
+            f"colours, same position in the picture. Keep everything that is there and extend it: {EXTENSIONS.get(stage, EXTENSIONS[5])}. "
+            f"It now looks bigger and prouder, still clearly the same house. {STYLE} {CUTOUT}")
+
+
 def heart_prompt(name: str, equipment: str, area_label: str, description: str | None = None) -> str:
     kind = EQUIPMENT_WORDS.get(equipment, "training station")
     what = description or f"the {kind} for the exercise \"{name}\" ({area_label})"
@@ -205,15 +219,21 @@ async def run(kind: str, row_id: int) -> None:
         try:
             if kind == "gym":
                 hearts = db.query(RagnarokHeart).filter(RagnarokHeart.gym_id == row.id).order_by(RagnarokHeart.id).all()
-                prompt = gym_prompt(row.district, row.profile or "allround", [heart.name for heart in hearts])
-                raw = await generate(prompt, PLOT_REFERENCE.read_bytes())
+                if (row.extension or 1) > 1 and row.image_key:
+                    previous = await asyncio.to_thread(load, row.image_key)
+                    raw = await generate(extension_prompt(row.extension), previous)
+                else:
+                    prompt = gym_prompt(row.district, row.profile or "allround", [heart.name for heart in hearts])
+                    raw = await generate(prompt, PLOT_REFERENCE.read_bytes())
                 picture = await asyncio.to_thread(cutout, raw, 900)
             else:
                 info = _heart_facts(db, row)
                 description = await describe(row.name, info["equipment"])
                 raw = await generate(heart_prompt(row.name, info["equipment"], info["area"], description))
                 picture = await asyncio.to_thread(cutout, raw, 520)
-            key = f"ragnarok/{row.user_id}/{kind}-{row.id}-{row.image_attempts}.webp"
+            # A new name for every version: the links are cached for a week.
+            version = f"e{row.extension or 1}-" if kind == "gym" else ""
+            key = f"ragnarok/{row.user_id}/{kind}-{row.id}-{version}{row.image_attempts}.webp"
             await asyncio.to_thread(store, key, picture)
             row.image_key = key
             row.image_status = "ready"

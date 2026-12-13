@@ -93,6 +93,38 @@ export interface RagnarokHeart {
 
 export type GymProfile = 'eisenkeller' | 'formen' | 'zirkel' | 'freiluft' | 'allround';
 
+export interface GymEconomy {
+  guests_per_day: number;
+  gold_per_day: number;
+  stored: number;
+  capacity: number;
+  stars: number | null;
+  shared: boolean;
+  likes: Partial<Record<ResidentType, number>>;
+}
+
+export interface GymReview { id: number; guest: string; kind: ResidentType; kind_label: string; stars: number; text: string; date: string; new: boolean }
+
+export interface BarProduct {
+  key: string;
+  name: string;
+  brand?: string | null;
+  days?: number;
+  last?: string;
+  category: string;
+  portion?: number;
+  kcal?: number;
+  protein?: number;
+  sugar?: number;
+  fiber?: number;
+  line: string;
+  fresh: boolean;
+  fits: Partial<Record<ResidentType, number>>;
+  on_bars?: number[];
+}
+
+export interface CatalogueItem { key: string; name: string; price: number; line: string; likes: string[] }
+
 export interface RagnarokGym {
   id: number;
   district: string;
@@ -107,6 +139,17 @@ export interface RagnarokGym {
   capacity: number;
   hearts: RagnarokHeart[];
   level: number;
+  building?: boolean;
+  extension?: number;
+  next_extension?: { stage: number; gold: number; iron: number } | null;
+  equipment?: { key: string; name: string; line: string }[];
+  equipment_capacity?: number;
+  bar?: BarProduct[];
+  bar_capacity?: number;
+  bar_fit?: number;
+  economy?: GymEconomy;
+  reviews?: GymReview[];
+  reviews_new?: number;
 }
 
 export type ResidentType = 'arbeiter' | 'aeltere' | 'studenten' | 'haendler' | 'krieger';
@@ -141,6 +184,10 @@ export interface RagnarokCity {
   places: { total: number; used: number; next_title: string | null };
   hearts_per_gym: number;
   ready: ReadyExercise[];
+  wallet?: { gold: number; iron: number; iron_earned: number; iron_from_records: number; iron_from_trials: number };
+  catalogue?: CatalogueItem[];
+  recipes?: BarProduct[];
+  resident_labels?: Record<ResidentType, string>;
 }
 
 export interface RagnarokCeremony {

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import RagnarokBooking, RagnarokProfile, RagnarokTrial, User
-from app.services.ragnarok import city, data, engine, gyms, heid, ledger, rules, trials
+from app.services.ragnarok import bar, city, data, engine, gyms, heid, ledger, rules, trials
 
 CHRONICLE_LIMIT = 40
 RECENT_RESULT_DAYS = 3
@@ -193,6 +193,71 @@ def take_down_heart(db: Session, user: User, heart_id: int) -> None:
     db.commit()
 
 
+def _city(db: Session, user: User, moment: datetime | None = None) -> tuple[RagnarokProfile, dict, datetime, list]:
+    profile = db.get(RagnarokProfile, user.id)
+    if profile is None:
+        raise RagnarokError("Noch keine Stadt.")
+    moment = (moment or data.now_berlin()).astimezone(data.BERLIN)
+    snapshot = data.load_snapshot(db, user.id, profile.started_on, moment=moment)
+    staples = bar.staples(db, user.id, snapshot.today)
+    return profile, gyms.view(db, profile, snapshot, staples, moment), moment, staples
+
+
+def collect_gold(db: Session, user: User, gym_id: int, *, moment: datetime | None = None) -> dict:
+    ledger.lock_user(db, user.id)
+    profile, shown, moment, _ = _city(db, user, moment)
+    amount = gyms.collect(db, profile, gym_id, shown, moment)
+    db.commit()
+    return {"gold": amount, "wallet": profile.gold}
+
+
+def upgrade_gym(db: Session, user: User, gym_id: int, *, moment: datetime | None = None) -> list[gyms.Job]:
+    ledger.lock_user(db, user.id)
+    profile, shown, moment, _ = _city(db, user, moment)
+    jobs = gyms.upgrade(db, profile, gym_id, shown, moment)
+    db.commit()
+    return jobs
+
+
+def buy_item(db: Session, user: User, gym_id: int, item: str) -> None:
+    ledger.lock_user(db, user.id)
+    profile = db.get(RagnarokProfile, user.id)
+    if profile is None:
+        raise RagnarokError("Noch keine Stadt.")
+    gyms.buy(db, profile, gym_id, item)
+    db.commit()
+
+
+def remove_item(db: Session, user: User, gym_id: int, item: str) -> None:
+    gyms.remove_item(db, user.id, gym_id, item)
+    db.commit()
+
+
+def bar_place(db: Session, user: User, gym_id: int, staple_key: str, *, moment: datetime | None = None) -> None:
+    today = (moment or data.now_berlin()).astimezone(data.BERLIN).date()
+    gyms.bar_place(db, user.id, gym_id, staple_key, bar.staples(db, user.id, today))
+    db.commit()
+
+
+def bar_remove(db: Session, user: User, gym_id: int, staple_key: str) -> None:
+    gyms.bar_remove(db, user.id, gym_id, staple_key)
+    db.commit()
+
+
+def reviews_seen(db: Session, user: User, gym_id: int) -> None:
+    gyms.mark_reviews_seen(db, user.id, gym_id, datetime.now(data.BERLIN))
+    db.commit()
+
+
+def review_jobs(db: Session, user: User, shown: dict, *, moment: datetime | None = None) -> list[dict]:
+    profile = db.get(RagnarokProfile, user.id)
+    if profile is None:
+        return []
+    return gyms.due_reviews(db, profile, shown, (moment or data.now_berlin()).astimezone(data.BERLIN))
+
+
+
+
 def state(db: Session, user: User, *, moment: datetime | None = None) -> dict[str, Any]:
     if not allowed(user):
         return {"access": False}
@@ -222,7 +287,7 @@ def state(db: Session, user: User, *, moment: datetime | None = None) -> dict[st
         "trial": _trial(trial, snapshot) if trial else None,
         "last_trial": _trial(recent, snapshot) if recent else None,
         "heid": _heid(profile, trial, stage, snapshot, recent),
-        "city": gyms.view(db, profile, snapshot),
+        "city": gyms.view(db, profile, snapshot, bar.staples(db, user.id, snapshot.today), snapshot.now),
         "chronicle": chronicle(db, user.id),
     }
 

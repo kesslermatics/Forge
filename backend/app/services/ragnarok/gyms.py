@@ -1,12 +1,16 @@
-"""Gyms and Herzstücke (Phase 2): founding, setting up, taking down, and what the app shows of them."""
+"""Gyms and Herzstücke (Phase 2), their economy (Phase 3) and their bar (Phase 4): the player's actions and what
+the app shows of them. The rules themselves live in city.py and economy.py."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app.models import RagnarokGym, RagnarokHeart, RagnarokProfile
-from app.services.ragnarok import city, images
+from app.models import (
+    RagnarokBarItem, RagnarokEquipment, RagnarokGym, RagnarokHeart, RagnarokProfile, RagnarokReview, RagnarokTrial,
+)
+from app.services.ragnarok import city, economy, images, reviews
+from app.services.ragnarok.economy import Staple
 from app.services.ragnarok.engine import Snapshot, session_flags, valid_sessions
 
 
@@ -17,6 +21,10 @@ class GymError(ValueError):
 Job = tuple[str, int]
 
 
+def _aware(moment: datetime | None) -> datetime | None:
+    return moment if moment is None or moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
 def gyms_of(db: Session, user_id) -> list[RagnarokGym]:
     return db.query(RagnarokGym).filter(RagnarokGym.user_id == user_id).order_by(RagnarokGym.id).all()
 
@@ -24,6 +32,15 @@ def gyms_of(db: Session, user_id) -> list[RagnarokGym]:
 def hearts_of(db: Session, user_id) -> list[RagnarokHeart]:
     return db.query(RagnarokHeart).filter(RagnarokHeart.user_id == user_id).order_by(RagnarokHeart.id).all()
 
+
+def _own_gym(db: Session, user_id, gym_id: int) -> RagnarokGym:
+    gym = db.get(RagnarokGym, gym_id)
+    if gym is None or gym.user_id != user_id:
+        raise GymError("Gym nicht gefunden.")
+    return gym
+
+
+# ── Phase 2: founding and Herzstücke ─────────────────────────────────────────────
 
 def found(db: Session, profile: RagnarokProfile, district: str, plot: int) -> RagnarokGym:
     if district not in city.DISTRICTS:
@@ -38,7 +55,7 @@ def found(db: Session, profile: RagnarokProfile, district: str, plot: int) -> Ra
     if len(existing) >= city.gym_places(profile.stage):
         upcoming = city.next_place_title(profile.stage)
         raise GymError(f"Kein freier Gym-Platz. Der nächste kommt mit dem Titel {upcoming}." if upcoming else "Alle Gym-Plätze sind vergeben.")
-    gym = RagnarokGym(user_id=profile.user_id, district=district, plot=plot, image_status="none", image_attempts=0)
+    gym = RagnarokGym(user_id=profile.user_id, district=district, plot=plot, image_status="none", image_attempts=0, extension=1)
     db.add(gym)
     db.flush()
     return gym
@@ -47,9 +64,7 @@ def found(db: Session, profile: RagnarokProfile, district: str, plot: int) -> Ra
 def place(db: Session, user_id, gym_id: int, exercise_key: str, snapshot: Snapshot, now: datetime | None = None) -> list[Job]:
     """Set an exercise up as a Herzstück (or move it here from another gym). Returns the pictures to make."""
     now = now or datetime.now(timezone.utc)
-    gym = db.get(RagnarokGym, gym_id)
-    if gym is None or gym.user_id != user_id:
-        raise GymError("Gym nicht gefunden.")
+    gym = _own_gym(db, user_id, gym_id)
     infos = city.exercises(valid_sessions(snapshot, session_flags(snapshot.sessions)))
     info = infos.get(exercise_key)
     if info is None or len(info.days) < city.GRUNDSTEIN_SESSIONS:
@@ -58,8 +73,8 @@ def place(db: Session, user_id, gym_id: int, exercise_key: str, snapshot: Snapsh
     heart = db.query(RagnarokHeart).filter(RagnarokHeart.user_id == user_id, RagnarokHeart.exercise_key == exercise_key).first()
     if heart is not None and heart.gym_id == gym.id:
         return []
-    if len(hearts) >= city.HEARTS_PER_GYM:
-        raise GymError("Alle Geräteplätze dieses Gyms sind belegt.")
+    if len(hearts) >= economy.hearts_capacity(gym.extension or 1):
+        raise GymError("Alle Geräteplätze dieses Gyms sind belegt. Ein Ausbau bringt einen weiteren.")
     jobs: list[Job] = []
     if heart is None:
         heart = RagnarokHeart(user_id=user_id, gym_id=gym.id, exercise_key=exercise_key, name=info.name, image_status="none", image_attempts=0)
@@ -73,6 +88,7 @@ def place(db: Session, user_id, gym_id: int, exercise_key: str, snapshot: Snapsh
     hearts.append(heart)
     if gym.opened_at is None and len(hearts) >= city.HEARTS_PER_GYM:
         gym.opened_at = now
+        gym.gold_collected_at = now
         gym.profile = city.profile([infos[h.exercise_key] for h in hearts if h.exercise_key in infos]) or "allround"
         images.request(gym, now)
         jobs.append(("gym", gym.id))
@@ -94,22 +110,148 @@ def stale_jobs(db: Session, user_id, now: datetime | None = None) -> list[Job]:
     return [(images.kind_of(row), row.id) for row in images.stale(rows, now)]
 
 
+# ── Phase 3: gold, Eisen, equipment, extension ───────────────────────────────────
+
+def collect(db: Session, profile: RagnarokProfile, gym_id: int, view: dict, now: datetime) -> int:
+    gym = _own_gym(db, profile.user_id, gym_id)
+    shown = next((g for g in view["gyms"] if g["id"] == gym.id), None)
+    if shown is None or not gym.opened_at:
+        raise GymError("Dieses Gym hat noch nicht eröffnet.")
+    amount = shown["economy"]["stored"]
+    profile.gold = (profile.gold or 0) + amount
+    gym.gold_collected_at = now
+    db.flush()
+    return amount
+
+
+def upgrade(db: Session, profile: RagnarokProfile, gym_id: int, view: dict, now: datetime) -> list[Job]:
+    gym = _own_gym(db, profile.user_id, gym_id)
+    if not gym.opened_at:
+        raise GymError("Ausbauen kann man erst ein eröffnetes Gym.")
+    step = economy.next_extension(gym.extension or 1)
+    if step is None:
+        raise GymError("Dieses Gym ist voll ausgebaut.")
+    wallet = view["wallet"]
+    if wallet["gold"] < step["gold"] or wallet["iron"] < step["iron"]:
+        raise GymError(f"Für den Ausbau fehlen noch {max(0, step['gold'] - wallet['gold'])} Gold und {max(0, step['iron'] - wallet['iron'])} Eisen.")
+    profile.gold -= step["gold"]
+    profile.iron_spent = (profile.iron_spent or 0) + step["iron"]
+    gym.extension = step["stage"]
+    gym.image_attempts = 0
+    images.request(gym, now)
+    db.flush()
+    return [("gym", gym.id)]
+
+
+def buy(db: Session, profile: RagnarokProfile, gym_id: int, item_key: str) -> None:
+    gym = _own_gym(db, profile.user_id, gym_id)
+    item = economy.CATALOGUE.get(item_key)
+    if item is None:
+        raise GymError("Diese Ausstattung gibt es nicht.")
+    if not gym.opened_at:
+        raise GymError("Ausstattung gibt es erst für ein eröffnetes Gym.")
+    owned = db.query(RagnarokEquipment).filter(RagnarokEquipment.gym_id == gym.id).all()
+    if any(e.item == item_key for e in owned):
+        raise GymError("Das steht hier schon.")
+    if len(owned) >= economy.equipment_capacity(gym.extension or 1):
+        raise GymError("Alle Ausstattungsplätze sind belegt. Ein Ausbau bringt einen weiteren.")
+    if (profile.gold or 0) < item.price:
+        raise GymError(f"Dafür fehlen noch {item.price - (profile.gold or 0)} Gold.")
+    profile.gold -= item.price
+    db.add(RagnarokEquipment(user_id=profile.user_id, gym_id=gym.id, item=item_key))
+    db.flush()
+
+
+def remove_item(db: Session, user_id, gym_id: int, item_key: str) -> None:
+    gym = _own_gym(db, user_id, gym_id)
+    row = db.query(RagnarokEquipment).filter(RagnarokEquipment.gym_id == gym.id, RagnarokEquipment.item == item_key).first()
+    if row is None:
+        raise GymError("Das steht hier nicht.")
+    db.delete(row)
+    db.flush()
+
+
+# ── Phase 4: the bar ─────────────────────────────────────────────────────────────
+
+def bar_place(db: Session, user_id, gym_id: int, staple_key: str, staples: list[Staple]) -> None:
+    gym = _own_gym(db, user_id, gym_id)
+    staple = next((s for s in staples if s.key == staple_key), None)
+    if staple is None:
+        raise GymError("Das hast du noch nicht oft genug gegessen: Ein Produkt braucht 3 Tage im Tracking.")
+    if not gym.opened_at:
+        raise GymError("Die Theke öffnet mit dem Gym.")
+    items = db.query(RagnarokBarItem).filter(RagnarokBarItem.gym_id == gym.id).all()
+    if any(i.staple_key == staple_key for i in items):
+        return
+    if len(items) >= economy.bar_capacity(gym.extension or 1):
+        raise GymError("Die Theke ist voll. Ein Ausbau bringt einen weiteren Platz.")
+    db.add(RagnarokBarItem(user_id=user_id, gym_id=gym.id, staple_key=staple_key, name=staple.name))
+    db.flush()
+
+
+def bar_remove(db: Session, user_id, gym_id: int, staple_key: str) -> None:
+    gym = _own_gym(db, user_id, gym_id)
+    row = db.query(RagnarokBarItem).filter(RagnarokBarItem.gym_id == gym.id, RagnarokBarItem.staple_key == staple_key).first()
+    if row is None:
+        raise GymError("Das steht nicht auf der Theke.")
+    db.delete(row)
+    db.flush()
+
+
+def mark_reviews_seen(db: Session, user_id, gym_id: int, now: datetime) -> None:
+    gym = _own_gym(db, user_id, gym_id)
+    gym.reviews_seen_at = now
+    db.flush()
+
+
 # ── what the app shows ───────────────────────────────────────────────────────────
 
 def _picture(row: RagnarokGym | RagnarokHeart) -> str | None:
-    return images.link(row.image_key) if row.image_status == "ready" else None
+    return images.link(row.image_key) if row.image_key else None
 
 
-def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot) -> dict:
-    sessions = valid_sessions(snapshot, session_flags(snapshot.sessions))
+def _staple_view(staple: Staple, today_iso: str, on_bars: list[int]) -> dict:
+    fits = {kind: round(economy.product_fit(kind, staple), 2) for kind in economy.RESIDENT_LABEL}
+    return {
+        "key": staple.key, "name": staple.name, "brand": staple.brand, "days": staple.days, "last": staple.last,
+        "category": staple.category, "portion": round(staple.portion), "kcal": round(staple.kcal), "protein": round(staple.protein, 1),
+        "sugar": round(staple.sugar, 1), "fiber": round(staple.fiber, 1), "line": economy.portion_line(staple),
+        "fresh": economy._fresh(staple, today_iso), "fits": fits, "on_bars": on_bars,
+    }
+
+
+def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: list[Staple] | None = None,
+         now: datetime | None = None) -> dict:
+    now = now or (snapshot.now or datetime.now(timezone.utc))
+    staples = staples or []
+    today_iso = snapshot.today.isoformat()
     flags = session_flags(snapshot.sessions)
+    sessions = valid_sessions(snapshot, flags)
     infos = city.exercises(sessions)
     records = city.record_days(snapshot, flags)
     gyms = gyms_of(db, profile.user_id)
     hearts = hearts_of(db, profile.user_id)
+    equipment: dict[int, list[str]] = {}
+    for row in db.query(RagnarokEquipment).filter(RagnarokEquipment.user_id == profile.user_id).order_by(RagnarokEquipment.id).all():
+        equipment.setdefault(row.gym_id, []).append(row.item)
+    bar_rows: dict[int, list[RagnarokBarItem]] = {}
+    for row in db.query(RagnarokBarItem).filter(RagnarokBarItem.user_id == profile.user_id).order_by(RagnarokBarItem.id).all():
+        bar_rows.setdefault(row.gym_id, []).append(row)
+    gym_reviews: dict[int, list[RagnarokReview]] = {}
+    for row in (db.query(RagnarokReview).filter(RagnarokReview.user_id == profile.user_id)
+                .order_by(RagnarokReview.created_at.desc(), RagnarokReview.id.desc()).all()):
+        gym_reviews.setdefault(row.gym_id, []).append(row)
+    staples_by_key = {s.key: s for s in staples}
     by_gym: dict[int, list[RagnarokHeart]] = {}
     for heart in hearts:
         by_gym.setdefault(heart.gym_id, []).append(heart)
+
+    # Eisen: one per training day with a new best since the founding, two per passed trial.
+    record_dates = {day for days in records.values() for day in days}
+    passed = db.query(RagnarokTrial).filter(RagnarokTrial.user_id == profile.user_id, RagnarokTrial.status == "bestanden").count()
+    iron_earned = economy.iron_earned(len(record_dates), passed)
+    wallet = {"gold": profile.gold or 0, "iron": max(0, iron_earned - (profile.iron_spent or 0)), "iron_earned": iron_earned,
+              "iron_from_records": len(record_dates), "iron_from_trials": passed * economy.IRON_PER_TRIAL}
 
     def heart_view(heart: RagnarokHeart) -> dict:
         info = infos.get(heart.exercise_key)
@@ -125,17 +267,48 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot) -> dict:
             "image": _picture(heart), "image_status": heart.image_status,
         }
 
+    live_profiles = {g.id: city.profile([infos[h.exercise_key] for h in by_gym.get(g.id, []) if h.exercise_key in infos]) for g in gyms}
+
     def gym_view(gym: RagnarokGym) -> dict:
-        own = by_gym.get(gym.id, [])
-        live = city.profile([infos[h.exercise_key] for h in own if h.exercise_key in infos])
-        shown = gym.profile if gym.opened_at else live
+        own = [heart_view(h) for h in by_gym.get(gym.id, [])]
+        live = live_profiles[gym.id]
+        extension = gym.extension or 1
+        items = equipment.get(gym.id, [])
+        mix = city.DISTRICTS[gym.district]["residents"]
+        bar_staples = [staples_by_key[r.staple_key] for r in bar_rows.get(gym.id, []) if r.staple_key in staples_by_key]
+        fit = economy.bar_fit(mix, bar_staples, today_iso)
+        stars = reviews.reputation(gym_reviews.get(gym.id, []))
+        shared = any(o.id != gym.id and o.district == gym.district and o.opened_at and live_profiles[o.id] == live for o in gyms)
+        guests = economy.guests_per_day(mix=mix, profile=live if gym.opened_at else None, items=items, levels=[h["level"] for h in own],
+                                        states=[h["care"]["state"] for h in own], stars=stars, extension=extension, shared=shared, bar_fit=fit)
+        per_day = economy.gold_per_day(guests, fit)
+        since = _aware(gym.gold_collected_at) or now
+        hours = max(0.0, (now - since).total_seconds() / 3600)
+        seen = _aware(gym.reviews_seen_at)
+        latest = gym_reviews.get(gym.id, [])
         return {
             "id": gym.id, "district": gym.district, "district_name": city.DISTRICTS[gym.district]["name"], "plot": gym.plot,
-            "name": city.gym_name(shown, gym.district) if gym.opened_at else city.gym_name(None, gym.district),
+            "name": city.gym_name(gym.profile if gym.opened_at else None, gym.district),
             "profile": live, "profile_label": city.PROFILES.get(live or "", None),
-            "opened": gym.opened_at is not None, "image": _picture(gym), "image_status": gym.image_status,
-            "capacity": city.HEARTS_PER_GYM, "hearts": [heart_view(h) for h in own],
-            "level": sum(len(records.get(h.exercise_key, [])) for h in own),
+            "opened": gym.opened_at is not None, "image": _picture(gym) if gym.opened_at else None, "image_status": gym.image_status,
+            "building": gym.opened_at is not None and gym.image_status == "pending",
+            "capacity": economy.hearts_capacity(extension), "hearts": own, "level": sum(h["level"] for h in own),
+            "extension": extension, "next_extension": economy.next_extension(extension) if gym.opened_at else None,
+            "equipment": [{"key": i, "name": economy.CATALOGUE[i].name, "line": economy.CATALOGUE[i].line} for i in items if i in economy.CATALOGUE],
+            "equipment_capacity": economy.equipment_capacity(extension),
+            "bar": [_staple_view(staples_by_key[r.staple_key], today_iso, []) if r.staple_key in staples_by_key else
+                    {"key": r.staple_key, "name": r.name, "category": economy.category(r.name), "line": "", "fresh": False, "fits": {}}
+                    for r in bar_rows.get(gym.id, [])],
+            "bar_capacity": economy.bar_capacity(extension), "bar_fit": fit,
+            "economy": {
+                "guests_per_day": round(guests), "gold_per_day": round(per_day), "stored": economy.stored_gold(per_day, hours),
+                "capacity": economy.store_capacity(per_day), "stars": stars, "shared": shared,
+                "likes": {kind: round(economy.appeal(kind, live, items), 2) for kind in mix} if gym.opened_at else {},
+            },
+            "reviews": [{"id": r.id, "guest": r.guest, "kind": r.kind, "kind_label": economy.RESIDENT_LABEL.get(r.kind, r.kind),
+                         "stars": r.stars, "text": r.text, "date": (_aware(r.created_at) or now).date().isoformat(),
+                         "new": seen is None or (_aware(r.created_at) or now) > seen} for r in latest[:6]],
+            "reviews_new": sum(1 for r in latest if seen is None or (_aware(r.created_at) or now) > seen),
         }
 
     placed = {h.exercise_key: h.gym_id for h in hearts}
@@ -159,10 +332,37 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot) -> dict:
             "load": info.load, "compound": info.compound, "machine": info.machine_names.get(main), "machines": len(info.machines),
             "best": best[2] if best else None, "placed_in": placed.get(info.key), "level": len(records.get(info.key, [])),
         })
+    on_bars: dict[str, list[int]] = {}
+    for gym_id, rows in bar_rows.items():
+        for row in rows:
+            on_bars.setdefault(row.staple_key, []).append(gym_id)
     return {
         "districts": districts,
         "gyms": list(gym_views.values()),
         "places": {"total": city.gym_places(profile.stage), "used": len(gyms), "next_title": city.next_place_title(profile.stage)},
         "hearts_per_gym": city.HEARTS_PER_GYM,
         "ready": ready,
+        "wallet": wallet,
+        "catalogue": [{"key": i.key, "name": i.name, "price": i.price, "line": i.line,
+                       "likes": [economy.RESIDENT_LABEL[k] for k, v in sorted(i.likes.items(), key=lambda kv: -kv[1]) if v >= 0.15]}
+                      for i in economy.CATALOGUE.values()],
+        "recipes": [_staple_view(s, today_iso, on_bars.get(s.key, [])) for s in staples],
+        "resident_labels": economy.RESIDENT_LABEL,
     }
+
+
+def due_reviews(db: Session, profile: RagnarokProfile, shown: dict, now: datetime) -> list[dict]:
+    """The reviews to write now: one per opened gym when its last one is older than ten hours."""
+    out = []
+    for gym in gyms_of(db, profile.user_id):
+        latest = (db.query(RagnarokReview).filter(RagnarokReview.gym_id == gym.id)
+                  .order_by(RagnarokReview.created_at.desc()).first())
+        if not reviews.due(gym, latest, now):
+            continue
+        gym_view = next(g for g in shown["gyms"] if g["id"] == gym.id)
+        if not gym_view["hearts"]:
+            continue
+        items = [e["key"] for e in gym_view["equipment"]]
+        out.append(reviews.plan(db, gym, gym_view, city.DISTRICTS[gym.district]["residents"], items,
+                                [b["name"] for b in gym_view["bar"]], now))
+    return out

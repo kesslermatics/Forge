@@ -812,6 +812,8 @@ class RagnarokProfile(Base):
     seen_booking_id = Column(Integer, nullable=False, default=0)    # the city has shown every booking up to this one
     seen_stage = Column(Integer, nullable=False, default=1)         # the last stage-up ceremony shown
     welcomed = Column(Boolean, nullable=False, default=False)       # Heid's greeting on the first visit
+    gold = Column(Integer, nullable=False, default=0, server_default="0")        # collected from the gyms, not yet spent
+    iron_spent = Column(Integer, nullable=False, default=0, server_default="0")  # Eisen is earned by deeds (counted), only spending is stored
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -890,6 +892,9 @@ class RagnarokGym(Base):
     image_status = Column(String(12), nullable=False, default="none")  # none | pending | ready | failed
     image_attempts = Column(Integer, nullable=False, default=0)
     image_requested_at = Column(DateTime(timezone=True), nullable=True)
+    extension = Column(Integer, nullable=False, default=1, server_default="1")   # Ausbaustufe I–V
+    gold_collected_at = Column(DateTime(timezone=True), nullable=True)            # gold piles up from here (opening or last tap)
+    reviews_seen_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -909,4 +914,48 @@ class RagnarokHeart(Base):
     image_status = Column(String(12), nullable=False, default="none")
     image_attempts = Column(Integer, nullable=False, default=0)
     image_requested_at = Column(DateTime(timezone=True), nullable=True)
+    placed_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokEquipment(Base):
+    """Bought equipment of a gym (Phase 3): it never grows, it opens the gym to more kinds of guests."""
+
+    __tablename__ = "ragnarok_equipment"
+    __table_args__ = (UniqueConstraint("gym_id", "item", name="uq_ragnarok_equipment_item"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    gym_id = Column(Integer, ForeignKey("ragnarok_gyms.id", ondelete="CASCADE"), nullable=False, index=True)
+    item = Column(String(24), nullable=False)
+    bought_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokReview(Base):
+    """A guest's review of a gym (Phase 3). Python sets the guest and the stars, the LLM writes the text."""
+
+    __tablename__ = "ragnarok_reviews"
+    __table_args__ = (Index("ix_ragnarok_reviews_gym", "gym_id", "created_at"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    gym_id = Column(Integer, ForeignKey("ragnarok_gyms.id", ondelete="CASCADE"), nullable=False)
+    guest = Column(String(60), nullable=False)
+    kind = Column(String(16), nullable=False)                       # resident type
+    stars = Column(Integer, nullable=False)
+    text = Column(Text, nullable=False)
+    model = Column(String(80), nullable=True)                       # None: Python's own line
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokBarItem(Base):
+    """A product on a gym's bar (Phase 4): one of the player's staples, a food tracked on at least three days."""
+
+    __tablename__ = "ragnarok_bar"
+    __table_args__ = (UniqueConstraint("gym_id", "staple_key", name="uq_ragnarok_bar_item"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    gym_id = Column(Integer, ForeignKey("ragnarok_gyms.id", ondelete="CASCADE"), nullable=False, index=True)
+    staple_key = Column(String(100), nullable=False)                # source:source_id of the food
+    name = Column(String(300), nullable=False)
     placed_at = Column(DateTime(timezone=True), server_default=func.now())

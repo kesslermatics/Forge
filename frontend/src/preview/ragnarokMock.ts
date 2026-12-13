@@ -1,4 +1,4 @@
-import type { RagnarokCity, RagnarokDistrict, RagnarokGym, RagnarokHeart, RagnarokLine, RagnarokState, RagnarokTrial, ReadyExercise } from '../components/ragnarok/types';
+import type { BarProduct, RagnarokCity, RagnarokDistrict, RagnarokGym, RagnarokHeart, RagnarokLine, RagnarokState, RagnarokTrial, ReadyExercise } from '../components/ragnarok/types';
 
 /** Invented data only; /preview/ragnarok never touches the API. */
 const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -48,16 +48,53 @@ const gym = (id: number, district: string, plot: number, hearts: RagnarokHeart[]
   image_status: opened ? (opened.image ? 'ready' : 'pending') : 'none', capacity: 3, hearts, level: hearts.reduce((sum, h) => sum + h.level, 0),
 });
 
+const CATALOGUE: RagnarokCity['catalogue'] = [
+  ['kreide', 'Kreidestation', 150, 'Arbeiter und Krieger greifen gern fester zu.'], ['dehnen', 'Dehnecke', 150, 'Ältere und Studenten dehnen sich hier gern.'],
+  ['spiegel', 'Spiegelwand', 200, 'Studenten wollen sehen, was wächst.'], ['laufband', 'Laufbänder', 250, 'Ältere und Händler laufen sich warm.'],
+  ['boxsack', 'Boxsack', 250, 'Krieger lassen hier Dampf ab.'], ['reck', 'Reckgerüst', 300, 'Klimmzüge und Dips für Studenten und Krieger.'],
+  ['kamin', 'Kaminecke', 300, 'Händler bleiben gern noch auf ein Gespräch.'], ['massage', 'Massagebank', 350, 'Ältere und Händler lassen sich durchkneten.'],
+  ['zirkel', 'Zirkelring', 400, 'Der Zirkel, auf den die Älteren warten.'], ['plattform', 'Heberplattform', 450, 'Eine echte Plattform für schwere Lasten.'],
+  ['trophaeen', 'Trophäenwand', 500, 'Zeigt allen, was hier geleistet wird.'], ['sauna', 'Sauna', 600, 'Alle kommen ein bisschen lieber.'],
+].map(([key, name, price, line]) => ({ key: key as string, name: name as string, price: price as number, line: line as string, likes: [] }));
+
+const product = (key: string, name: string, category: string, line: string, days: number, fresh: boolean, fits: BarProduct['fits']): BarProduct =>
+  ({ key, name, category, line, days, fresh, fits, last: day(fresh ? -1 : -20) });
+const RECIPES: BarProduct[] = [
+  product('off:whey', 'Whey Protein Vanille', 'shake', '30 g · 118 kcal · 24 g Protein', 41, true, { krieger: 1, arbeiter: 0.6, studenten: 1 }),
+  product('bls:skyr', 'Skyr natur', 'quark', '250 g · 158 kcal · 28 g Protein', 33, true, { krieger: 1, aeltere: 0.7, studenten: 1 }),
+  product('bls:hafer', 'Haferflocken zart', 'hafer', '60 g · 222 kcal · 8 g Protein', 29, true, { aeltere: 0.9, arbeiter: 0.6 }),
+  product('bls:banane', 'Banane', 'obst', '120 g · 112 kcal · 1 g Protein', 22, false, { studenten: 1, aeltere: 0.5 }),
+  product('off:riegel', 'Protein Riegel Cookie', 'riegel', '45 g · 180 kcal · 16 g Protein', 12, false, { krieger: 0.9, studenten: 1 }),
+  product('bls:haehnchen', 'Hähnchenbrustfilet', 'fleisch', '180 g · 196 kcal · 42 g Protein', 18, true, { krieger: 1, arbeiter: 0.9 }),
+];
+const REVIEWS: RagnarokGym['reviews'] = [
+  { id: 1, guest: 'Bjarne', kind: 'arbeiter', kind_label: 'Arbeiter', stars: 5, text: 'Endlich ein Latzug, an dem man sich nicht schämen muss. Die Bank ächzt, ich auch. Perfekt.', date: day(0), new: true },
+  { id: 2, guest: 'Händlerin Ingrid', kind: 'haendler', kind_label: 'Händler', stars: 3, text: 'Solide Eisen, aber wo setzt man sich danach hin? Eine Kaminecke, und ich bringe meine Kundschaft mit.', date: day(-1), new: false },
+  { id: 3, guest: 'Schildmaid Brynja', kind: 'krieger', kind_label: 'Krieger', stars: 4, text: 'Die Klimmzugstation verstaubt langsam. Trotzdem: Der Skyr an der Theke hat mich gerettet.', date: day(-2), new: false },
+];
+
 const IRON = gym(1, 'hafen', 0, [
   heart(11, 'bank', `${B}/geraet-bankdruecken.webp`, 3, { state: 'aktiv', days: 1 }),
   heart(12, 'latzug', `${B}/geraet-latzug.webp`, 4, { state: 'aktiv', days: 3 }),
   heart(13, 'klimmzug', `${B}/geraet-klimmzuege.webp`, 2, { state: 'ruhend', days: 14 }),
 ], { name: 'Eisenkeller am Hafen', profile: 'eisenkeller', label: 'Eisenkeller', image: `${B}/gym-eisenkeller.webp` });
+Object.assign(IRON, {
+  extension: 2, next_extension: { stage: 3, gold: 800, iron: 6 }, capacity: 4,
+  equipment: [{ key: 'kreide', name: 'Kreidestation', line: 'Arbeiter und Krieger greifen gern fester zu.' }], equipment_capacity: 3,
+  bar: [RECIPES[0], RECIPES[1]], bar_capacity: 3, bar_fit: 0.72,
+  economy: { guests_per_day: 41, gold_per_day: 126, stored: 182, capacity: 252, stars: 4.2, shared: false, likes: { arbeiter: 1.25, haendler: 0.4, krieger: 1.2 } },
+  reviews: REVIEWS, reviews_new: 1,
+});
 const FORMS = gym(2, 'gelehrte', 1, [
   heart(21, 'seitheben', `${B}/geraet-seitheben.webp`, 5, { state: 'aktiv', days: 2 }),
   heart(22, 'curls', null, 1, { state: 'staubig', days: 26 }),
   heart(23, 'trizeps', null, 0, { state: 'aktiv', days: 4 }),
 ], { name: 'Halle der Formen im Gelehrtenviertel', profile: 'formen', label: 'Halle der Formen', image: `${B}/gym-formen.webp` });
+Object.assign(FORMS, {
+  extension: 1, next_extension: { stage: 2, gold: 300, iron: 3 }, equipment: [], equipment_capacity: 2, bar: [], bar_capacity: 2, bar_fit: 0,
+  economy: { guests_per_day: 19, gold_per_day: 38, stored: 76, capacity: 76, stars: null, shared: false, likes: { studenten: 1.0, aeltere: 0.4, haendler: 0.6 } },
+  reviews: [], reviews_new: 0,
+});
 const SHELL = gym(3, 'markt', 0, [heart(31, 'schraeg', null, 2, { state: 'aktiv', days: 1 }), heart(32, 'beinpresse', `${B}/geraet-latzug.webp`, 1, { state: 'aktiv', days: 5 })], null);
 const BUILDING = gym(4, 'altstadt', 1, [], { name: 'Zirkelhaus in der Altstadt', profile: 'zirkel', label: 'Zirkelhaus', image: null });
 
@@ -73,6 +110,8 @@ export function makeCity(stage: number, gyms: RagnarokGym[]): RagnarokCity {
     })),
     gyms, places: { total: PLACES[title], used: gyms.length, next_title: nextIndex >= 0 ? TITLES[nextIndex] : null }, hearts_per_gym: 3,
     ready: READY.map((item) => ({ ...item, placed_in: placed.get(item.key) ?? null })),
+    wallet: { gold: gyms.length ? 640 : 0, iron: gyms.length ? 4 : 0, iron_earned: gyms.length ? 7 : 0, iron_from_records: 5, iron_from_trials: 2 },
+    catalogue: CATALOGUE, recipes: RECIPES,
   };
 }
 

@@ -1,19 +1,21 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { ScrollText } from 'lucide-react';
 import type { RagnarokStage } from './types';
+import { GoldIcon, IronIcon } from './Money';
 import { NIGHT, fmt } from './theme';
 
 /**
  * The head of the city: Schmiede stage and title, the XP bar to the next stage and this week's XP. When the
  * XP reach the next stage the bar glows full: the trial waits at the Runenstein.
  */
-export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, trialWaiting }: {
+export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, trialWaiting, wallet }: {
   stage: RagnarokStage;
   shownXp: number;
   weekXp: number;
   onChronicle: () => void;
   onRunestone: () => void;
   trialWaiting: boolean;
+  wallet?: { gold: number; iron: number };
 }) {
   const reduce = useReducedMotion();
   const span = stage.next ? stage.next - stage.floor : 1;
@@ -46,6 +48,16 @@ export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, 
             Prüfung am Runenstein
           </button>}
         </div>
+        {wallet && <div className="mt-2 flex items-center gap-4 text-[13px]" style={{ color: NIGHT.dim }}>
+          <span className="flex items-center gap-1.5" aria-label={`${wallet.gold} Gold`}>
+            <GoldIcon size={17} />
+            <motion.span key={wallet.gold} initial={reduce ? false : { scale: 1.35, color: NIGHT.gold }} animate={{ scale: 1, color: NIGHT.text }}
+              className="forge-number text-[15px]">{fmt(wallet.gold)}</motion.span>
+          </span>
+          <span className="flex items-center gap-1.5" aria-label={`${wallet.iron} Eisen`}>
+            <IronIcon size={17} /><span className="forge-number text-[15px]" style={{ color: NIGHT.text }}>{fmt(wallet.iron)}</span>
+          </span>
+        </div>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2 pt-0.5">
         <button type="button" onClick={onChronicle} aria-label="Chronik öffnen"

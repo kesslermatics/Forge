@@ -1,0 +1,339 @@
+"""Ragnarök Phase 3 and 4 on SQLite: guests and gold (piling up, capped, collected), Eisen from bests and trials,
+equipment, extensions (gold and Eisen, more places, a new picture from the old one), reviews (guest, stars, the
+LLM's text or Python's own line, reputation, unseen) and the bar from the player's real staples.
+
+    cd backend && venv/bin/python -m pytest tests/test_ragnarok_economy.py
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+from datetime import timedelta
+
+for _key, _value in (("DATABASE_URL", "sqlite://"), ("JWT_SECRET_KEY", "test"), ("ENCRYPTION_KEY", "test"), ("OPENROUTER_API_KEY", "test")):
+    os.environ.setdefault(_key, _value)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from tests.test_ragnarok import TODAY, Gym, check, moment, setup_db  # noqa: E402
+from tests.test_ragnarok_city import founded, key_of, snap  # noqa: E402
+
+from app.models import NutritionEntry, RagnarokGym, RagnarokReview, RagnarokTrial, User  # noqa: E402
+from app.services.ragnarok import bar, economy, gyms, images, reviews, service  # noqa: E402
+from app.services.ragnarok.economy import Staple  # noqa: E402
+
+
+def staple(name: str, kcal: float, protein: float, sugar: float = 2, fiber: float = 1, category: str | None = None, last=None) -> Staple:
+    return Staple(f"bls:{name}", name, None, 5, (last or TODAY).isoformat(), 100, kcal, protein, sugar, fiber, category or economy.category(name))
+
+
+def test_pure_economy():
+    mix = {"arbeiter": 0.6, "haendler": 0.2, "krieger": 0.2}
+    check(economy.appeal("arbeiter", "eisenkeller", []) == 1.0 and economy.appeal("arbeiter", None, []) == 0.0, "appeal")
+    check(economy.appeal("aeltere", "zirkel", ["zirkel", "laufband", "sauna"]) == economy.APPEAL_CAP, "capped")
+    base = dict(mix=mix, profile="eisenkeller", items=[], levels=[0, 0, 0], states=["aktiv"] * 3, stars=None, extension=1, shared=False)
+    plain = economy.guests_per_day(**base)
+    check(15 < plain < 20, plain)                                        # about 18 guests (35 gold) in a fresh harbour gym
+    check(economy.guests_per_day(**{**base, "levels": [5, 5, 5]}) > plain * 2, "levels draw guests")
+    check(economy.guests_per_day(**{**base, "states": ["staubig"] * 3}) == 0.0, "dusty gyms are empty")
+    check(economy.guests_per_day(**{**base, "profile": "zirkel"}) < plain * 0.6, "a circuit house in the harbour is quiet")
+    check(economy.guests_per_day(**{**base, "shared": True}) == plain * economy.SAME_PROFILE_SHARE, "competition")
+    check(economy.guests_per_day(**{**base, "extension": 3}) == plain * 1.5, "room")
+    per_day = economy.gold_per_day(plain)
+    check(economy.stored_gold(per_day, 12) == int(per_day / 2) and economy.stored_gold(per_day, 500) == economy.store_capacity(per_day), "store")
+    check(economy.stars_for(1.2, 1.0) == 5 and economy.stars_for(0.3, 0.0) == 1, "stars")
+    check(economy.wishes("aeltere", []) == ["Zirkelring", "Laufbänder"], economy.wishes("aeltere", []))
+    check(economy.next_extension(1) == {"stage": 2, "gold": 300, "iron": 3} and economy.next_extension(5) is None, "extensions")
+    check(economy.hearts_capacity(3) == 5 and economy.equipment_capacity(1) == 2 and economy.bar_capacity(2) == 3, "capacities")
+    check(economy.iron_earned(5, 2) == 9, "iron")
+    check(economy.category("ESN Designer Whey Vanille") == "shake" and economy.category("Skyr natur") == "quark", "categories")
+    check(economy.category("Haferflocken zart") == "hafer" and economy.category("Hähnchenbrustfilet") == "fleisch", "categories 2")
+    check(economy.category("Gemüsepfanne") == "teller", "fallback")
+    whey = staple("Whey", 120, 24, sugar=2)
+    oats = staple("Haferflocken", 280, 10, sugar=1, fiber=8)
+    bar_ = staple("Protein Riegel", 200, 20, sugar=3)
+    check(economy.product_fit("krieger", whey) == 1.0 and economy.product_fit("aeltere", oats) > 0.8, "fits")
+    check(economy.bar_fit(mix, []) == 0.0 and economy.bar_fit(mix, [whey, oats, bar_]) > economy.bar_fit(mix, [oats]), "bar fit")
+    old = staple("Whey", 120, 24, last=TODAY - timedelta(days=30))
+    check(economy.bar_fit({"krieger": 1.0}, [staple("Skyr", 130, 9)], TODAY.isoformat()) > economy.bar_fit({"krieger": 1.0}, [old], TODAY.isoformat()) * 0.5, "fresh")
+
+
+def _opened(db, gym, stage: int = 4):
+    profile = founded(db, gym, stage)
+    first = gyms.found(db, profile, "hafen", 0)
+    snapshot = snap(db, gym)
+    for exercise in (gym.bench, gym.squat, gym.pullup):
+        gyms.place(db, gym.user.id, first.id, key_of(exercise), snapshot, now=moment(TODAY))
+    db.commit()
+    return profile, first
+
+
+def _view(db, gym, profile, hours: float = 0.0, staples=None):
+    at = moment(TODAY) + timedelta(hours=hours)
+    snapshot = data_snapshot(db, gym, at)
+    return gyms.view(db, profile, snapshot, staples or [], at), at
+
+
+def data_snapshot(db, gym, at):
+    from app.services.ragnarok import data
+
+    return data.load_snapshot(db, gym.user.id, TODAY, moment=at)
+
+
+def test_gold_eisen_equipment_and_extension():
+    Session = setup_db()
+    db = Session()
+    gym = Gym(db)
+    gym.history()
+    gym.session(TODAY, bench=(55.0, 10), pullups=10)             # two bests today: Eisen
+    profile, first = _opened(db, gym)
+    row = db.get(RagnarokGym, first.id)
+    row.gold_collected_at = moment(TODAY)
+    db.commit()
+
+    shown, at = _view(db, gym, profile, hours=12)
+    house = shown["gyms"][0]
+    check(house["economy"]["guests_per_day"] > 0 and 0 < house["economy"]["stored"] < house["economy"]["capacity"], house["economy"])
+    check(house["capacity"] == 3 and house["equipment_capacity"] == 2 and house["bar_capacity"] == 2, "capacities")
+    check(shown["wallet"]["iron_from_records"] == 1 and shown["wallet"]["iron"] == 1, shown["wallet"])     # one day with bests
+    amount = gyms.collect(db, profile, first.id, shown, at)
+    check(amount == house["economy"]["stored"] and profile.gold == amount, (amount, profile.gold))
+    again, _ = _view(db, gym, profile, hours=12)
+    check(again["gyms"][0]["economy"]["stored"] == 0, "collected")
+    full, _ = _view(db, gym, profile, hours=12 + 200)
+    check(full["gyms"][0]["economy"]["stored"] == full["gyms"][0]["economy"]["capacity"], "the store is full after two days")
+
+    # equipment for gold; the harbour's workers like chalk
+    try:
+        gyms.buy(db, profile, first.id, "sauna")
+        raise AssertionError("too expensive")
+    except gyms.GymError as error:
+        check("Gold" in str(error), error)
+    profile.gold = 1000
+    before = again["gyms"][0]["economy"]["likes"]["arbeiter"]
+    gyms.buy(db, profile, first.id, "kreide")
+    check(profile.gold == 850, profile.gold)
+    after, _ = _view(db, gym, profile, hours=12)
+    check(after["gyms"][0]["economy"]["likes"]["arbeiter"] > before, "chalk draws workers")
+    try:
+        gyms.buy(db, profile, first.id, "kreide")
+        raise AssertionError("twice")
+    except gyms.GymError:
+        pass
+    gyms.buy(db, profile, first.id, "boxsack")
+    try:
+        gyms.buy(db, profile, first.id, "spiegel")
+        raise AssertionError("no place left")
+    except gyms.GymError as error:
+        check("Ausbau" in str(error), error)
+
+    # an extension needs Eisen too: two passed trials bring four
+    try:
+        gyms.upgrade(db, profile, first.id, after, at)
+        raise AssertionError("not enough Eisen")
+    except gyms.GymError as error:
+        check("Eisen" in str(error), error)
+    for stage in (2, 3):
+        db.add(RagnarokTrial(user_id=gym.user.id, stage=stage, area="training", template="trainingstage", params={}, task="x",
+                             starts_at=at, due_on=TODAY, status="bestanden"))
+    db.commit()
+    rich, _ = _view(db, gym, profile, hours=12)
+    check(rich["wallet"]["iron"] == 5, rich["wallet"])
+    jobs = gyms.upgrade(db, profile, first.id, rich, at)
+    house = db.get(RagnarokGym, first.id)
+    check(jobs == [("gym", first.id)] and house.extension == 2 and house.image_status == "pending", jobs)
+    check(profile.gold == 850 - 250 - 300 and profile.iron_spent == 3, (profile.gold, profile.iron_spent))
+    bigger, _ = _view(db, gym, profile, hours=12)
+    check(bigger["gyms"][0]["capacity"] == 4 and bigger["gyms"][0]["equipment_capacity"] == 3 and bigger["wallet"]["iron"] == 2, bigger["wallet"])
+    gyms.buy(db, profile, first.id, "spiegel")
+
+
+def test_extension_picture_grows_from_the_old_one():
+    Session = setup_db()
+    db = Session()
+    gym = Gym(db)
+    gym.history()
+    profile, first = _opened(db, gym)
+    house = db.get(RagnarokGym, first.id)
+    house.image_key, house.image_status, house.extension = "ragnarok/x/gym-1-e1-1.webp", "pending", 2
+    db.commit()
+    seen = {}
+
+    async def fake_generate(prompt, reference=None):
+        seen["prompt"], seen["reference"] = prompt, reference
+        return b"raw"
+
+    import app.database as database
+    originals = {name: getattr(images, name) for name in ("generate", "cutout", "store", "load")}
+    original_session = database.SessionLocal
+    stored = {"ragnarok/x/gym-1-e1-1.webp": b"old house"}
+    try:
+        images.generate, images.cutout = fake_generate, (lambda raw, side: b"new house")
+        images.store, images.load = (lambda key, content: stored.__setitem__(key, content)), (lambda key: stored[key])
+        database.SessionLocal = Session
+        asyncio.run(images.run("gym", first.id))
+        db.expire_all()
+        house = db.get(RagnarokGym, first.id)
+        check(seen["reference"] == b"old house" and "second wing" in seen["prompt"], seen)
+        check(house.image_status == "ready" and "-e2-" in house.image_key and stored[house.image_key] == b"new house", house.image_key)
+    finally:
+        for name, value in originals.items():
+            setattr(images, name, value)
+        database.SessionLocal = original_session
+
+
+def test_reviews():
+    Session = setup_db()
+    db = Session()
+    gym = Gym(db)
+    gym.history()
+    profile, first = _opened(db, gym)
+    shown, at = _view(db, gym, profile)
+    house = db.get(RagnarokGym, first.id)
+    check(not gyms.due_reviews(db, profile, shown, at), "not yet: opened just now")
+    house.opened_at = at - timedelta(hours=11)
+    db.commit()
+    planned = gyms.due_reviews(db, profile, shown, at)
+    check(len(planned) == 1 and 1 <= planned[0]["stars"] <= 5 and planned[0]["kind"] in economy.RESIDENT_LABEL, planned)
+    check(planned[0]["facts"]["devices"] and "guest" in planned[0]["facts"], planned[0]["facts"])
+
+    import app.database as database
+    original_write, original_session = reviews.write, database.SessionLocal
+    try:
+        database.SessionLocal = Session
+
+        async def silent(fact, guest, stars):
+            return None
+
+        reviews.write = silent
+        asyncio.run(reviews.run(gym.user.id, planned[0]))
+        db.expire_all()
+        written = db.query(RagnarokReview).all()
+        check(len(written) == 1 and written[0].model is None and written[0].text, "Python's own line")
+
+        async def funny(fact, guest, stars):
+            return "Die Kreide fehlt, aber der Latzug ist ein Gedicht."
+
+        reviews.write = funny
+        asyncio.run(reviews.run(gym.user.id, planned[0]))
+        check(db.query(RagnarokReview).count() == 1, "not twice within ten hours")
+        row = db.query(RagnarokReview).first()
+        row.created_at = at - timedelta(hours=11)
+        db.commit()
+        asyncio.run(reviews.run(gym.user.id, planned[0]))
+        check(db.query(RagnarokReview).count() == 2, "a second one later")
+    finally:
+        reviews.write, database.SessionLocal = original_write, original_session
+    shown, at = _view(db, gym, profile)
+    house = shown["gyms"][0]
+    check(house["reviews_new"] == 2 and house["economy"]["stars"] is not None, house["economy"])
+    gyms.mark_reviews_seen(db, gym.user.id, first.id, at + timedelta(minutes=1))
+    db.commit()
+    shown, _ = _view(db, gym, profile, hours=0.1)
+    check(shown["gyms"][0]["reviews_new"] == 0, "seen")
+    check(reviews.fallback("aeltere", 2, {"wishes": ["Zirkelring"], "devices": [{"name": "Latzug", "care": "aktiv"}]}).startswith("Nicht meins"), "fallback")
+
+
+def test_bar_from_real_staples():
+    Session = setup_db()
+    db = Session()
+    gym = Gym(db)
+    gym.history()                                               # food on most days: Essen 0, 1, 2
+    once = NutritionEntry(user_id=gym.user.id, date=TODAY, source="bls", source_id="ONCE", name="Sachertorte", unit="g", amount=120,
+                          kcal=480, protein=6, carbs=60, fat=24, per_100={"kcal": 400})
+    db.add(once)
+    db.commit()
+    found = bar.staples(db, gym.user.id, TODAY)
+    names = {s.name for s in found}
+    check(names == {"Essen 0", "Essen 1", "Essen 2"}, names)      # eaten once is no staple
+    first = found[0]
+    check(first.days >= 3 and first.portion == 200 and first.kcal > 0 and first.protein > 0, first)
+    profile, house = _opened(db, gym)
+    try:
+        gyms.bar_place(db, gym.user.id, house.id, "bls:ONCE", found)
+        raise AssertionError("not a staple")
+    except gyms.GymError as error:
+        check("3 Tage" in str(error), error)
+    plain, _ = _view(db, gym, profile, staples=found)
+    gyms.bar_place(db, gym.user.id, house.id, first.key, found)
+    gyms.bar_place(db, gym.user.id, house.id, found[1].key, found)
+    try:
+        gyms.bar_place(db, gym.user.id, house.id, found[2].key, found)
+        raise AssertionError("bar full")
+    except gyms.GymError:
+        pass
+    served, _ = _view(db, gym, profile, staples=found)
+    gym_view = served["gyms"][0]
+    check(len(gym_view["bar"]) == 2 and gym_view["bar_fit"] > 0, gym_view["bar_fit"])
+    check(gym_view["economy"]["gold_per_day"] > plain["gyms"][0]["economy"]["gold_per_day"], "a bar earns")
+    check(served["recipes"][0]["on_bars"] == [house.id] and served["recipes"][0]["line"], served["recipes"][0])
+    gyms.bar_remove(db, gym.user.id, house.id, first.key)
+    check(len(_view(db, gym, profile, staples=found)[0]["gyms"][0]["bar"]) == 1, "removed")
+
+
+def test_api():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import app.database as database
+    from app.config import settings
+    from app.database import get_db
+    from app.dependencies import get_current_user
+    from app.routes import ragnarok
+
+    Session = setup_db()
+    db = Session()
+    settings.ragnarok_users = "robert"
+    gym = Gym(db)
+    gym.history()
+    app = FastAPI()
+    app.include_router(ragnarok.router)
+
+    def override_db():
+        session = Session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    async def fake_generate(prompt, reference=None):
+        return b"raw"
+
+    async def fake_describe(name, equipment):
+        return None
+
+    async def silent(fact, guest, stars):
+        return None
+
+    originals = {name: getattr(images, name) for name in ("describe", "generate", "cutout", "store", "load")}
+    original_write, original_session = reviews.write, database.SessionLocal
+    stored: dict[str, bytes] = {}
+    try:
+        images.describe, images.generate, images.cutout = fake_describe, fake_generate, (lambda raw, side: b"webp")
+        images.store, images.load = (lambda key, content: stored.__setitem__(key, content)), (lambda key: stored[key])
+        reviews.write = silent
+        database.SessionLocal = Session
+        app.dependency_overrides[get_db] = override_db
+        app.dependency_overrides[get_current_user] = lambda: Session().get(User, gym.user.id)
+        client = TestClient(app)
+        client.get("/api/ragnarok")
+        gym_id = client.post("/api/ragnarok/gyms", json={"district": "hafen", "plot": 0}).json()["id"]
+        for exercise in (gym.bench, gym.squat, gym.pullup):
+            client.post(f"/api/ragnarok/gyms/{gym_id}/hearts", json={"exercise_key": key_of(exercise)})
+        state = client.get("/api/ragnarok").json()
+        check(state["city"]["wallet"]["gold"] == 0 and len(state["city"]["catalogue"]) == 12, state["city"]["wallet"])
+        check(len(state["city"]["recipes"]) == 3, [r["name"] for r in state["city"]["recipes"]])
+        collected = client.post(f"/api/ragnarok/gyms/{gym_id}/collect")
+        check(collected.status_code == 200 and "gold" in collected.json(), collected.text)
+        check(client.post(f"/api/ragnarok/gyms/{gym_id}/equipment", json={"item": "sauna"}).status_code == 400, "too expensive")
+        check(client.post(f"/api/ragnarok/gyms/{gym_id}/upgrade").status_code == 400, "no Eisen yet")
+        key = state["city"]["recipes"][0]["key"]
+        check(client.post(f"/api/ragnarok/gyms/{gym_id}/bar", json={"staple_key": key}).status_code == 200, "bar")
+        check(client.delete(f"/api/ragnarok/gyms/{gym_id}/bar", params={"staple_key": key}).status_code == 200, "bar remove")
+        check(client.post(f"/api/ragnarok/gyms/{gym_id}/reviews-seen").status_code == 200, "seen")
+    finally:
+        for name, value in originals.items():
+            setattr(images, name, value)
+        reviews.write, database.SessionLocal = original_write, original_session
+        settings.ragnarok_users = ""
+    _ = service

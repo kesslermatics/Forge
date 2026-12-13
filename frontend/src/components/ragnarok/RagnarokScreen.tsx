@@ -5,6 +5,7 @@ import Chronicle from './Chronicle';
 import City from './City';
 import type { PlotTap } from './City';
 import { FoundSheet, GymSheet } from './GymSheets';
+import type { GymActions } from './GymSheets';
 import HeidDialog from './HeidDialog';
 import type { HeidPage } from './HeidDialog';
 import Hud from './Hud';
@@ -45,6 +46,13 @@ export interface CityActions {
   found: (district: string, plot: number) => Promise<number>;
   place: (gymId: number, exerciseKey: string) => Promise<void>;
   takeDown: (heartId: number) => Promise<void>;
+  collect: (gymId: number) => Promise<number>;
+  upgrade: (gymId: number) => Promise<void>;
+  buy: (gymId: number, item: string) => Promise<void>;
+  removeItem: (gymId: number, item: string) => Promise<void>;
+  barPlace: (gymId: number, stapleKey: string) => Promise<void>;
+  barRemove: (gymId: number, stapleKey: string) => Promise<void>;
+  seenReviews: (gymId: number) => Promise<void>;
 }
 
 /** The whole city screen from one state; RagnarokPage feeds it from the API, the preview with invented data. */
@@ -96,6 +104,17 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
     setSheet(tap.gym ? { kind: 'gym', gymId: tap.gym.id } : { kind: 'found', district: tap.district, plot: tap.plot });
   };
   const sheetGym = sheet?.kind === 'gym' ? state.city.gyms.find((gym) => gym.id === sheet.gymId) ?? null : null;
+  const gymActions = (gymId: number): GymActions => ({
+    place: (key) => run(async () => { await actions?.place(gymId, key); }),
+    takeDown: (heartId) => run(async () => { await actions?.takeDown(heartId); }),
+    collect: () => run(async () => { await actions?.collect(gymId); }),
+    upgrade: () => run(async () => { await actions?.upgrade(gymId); }),
+    buy: (item) => run(async () => { await actions?.buy(gymId, item); }),
+    removeItem: (item) => run(async () => { await actions?.removeItem(gymId, item); }),
+    barPlace: (key) => run(async () => { await actions?.barPlace(gymId, key); }),
+    barRemove: (key) => run(async () => { await actions?.barRemove(gymId, key); }),
+    seenReviews: () => { void actions?.seenReviews(gymId).catch(() => undefined); },
+  });
   const [heidTalk, setHeidTalk] = useState(false);
 
   const advance = useCallback((from: Phase) => {
@@ -123,9 +142,10 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
   return <div className="fixed inset-x-0 top-0 overflow-hidden" style={{ bottom, background: NIGHT.deep, color: NIGHT.text }}>
     <City stageImage={state.stage.image} stageName={state.stage.name} city={state.city}
       trialOpen={Boolean(trial && !trial.pending_start)} runeAlert={runeAlert} heidPose={heid.pose} onPlot={onPlot}
+      onCollect={actions ? (gym) => actions.collect(gym.id) : undefined}
       onRunestone={() => setRune(true)} onHeid={() => setHeidTalk(true)} onSchmiede={() => setSelection({ kind: 'schmiede' })} />
     <Hud stage={state.stage} shownXp={shownXp} weekXp={state.week_xp} onChronicle={() => setChronicle(true)} onRunestone={() => setRune(true)}
-      trialWaiting={Boolean(trial)} />
+      trialWaiting={Boolean(trial)} wallet={state.city.wallet} />
     {phase === 'flight' && <XpFlight arrived={state.arrived} onStep={(xp) => setShownXp((value) => value + xp)} onDone={finishFlight} />}
 
     {selection && <InfoCard onClose={() => setSelection(null)}><ForgeInfo state={state} /></InfoCard>}
@@ -135,9 +155,7 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
         const id = await actions.found(sheet.district.key, sheet.plot);
         setSheet({ kind: 'gym', gymId: id });
       })} />}
-    {sheetGym && <GymSheet gym={sheetGym} city={state.city} busy={busy} error={actionError} onClose={() => setSheet(null)}
-      onPlace={(key) => run(async () => { await actions?.place(sheetGym.id, key); })}
-      onTakeDown={(heartId) => void run(async () => { await actions?.takeDown(heartId); })} />}
+    {sheetGym && <GymSheet gym={sheetGym} city={state.city} busy={busy} error={actionError} onClose={() => setSheet(null)} actions={gymActions(sheetGym.id)} />}
     {opening && phase === 'idle' && <GymOpening name={opening.name} image={opening.image} onDone={() => { markOpened(opening.id); setOpening(null); }} />}
 
     {phase === 'welcome' && <HeidDialog pages={[{ pose: 'gruesst', text: state.heid.text }, ...WELCOME_TOUR]} onClose={finishWelcome} closeLabel="Los geht's" />}

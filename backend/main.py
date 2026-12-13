@@ -47,6 +47,7 @@ from migrate_add_forge_session_notes import STATEMENTS as _forge_session_note_mi
 from migrate_add_forge_session_training_note import STATEMENTS as _forge_session_training_note_migrations
 from migrate_add_weight_clothing_seeded import STATEMENTS as _weight_clothing_seeded_migrations
 from migrate_drop_feuerprobe import STATEMENTS as _drop_feuerprobe_migrations
+from migrate_add_ragnarok_economy import STATEMENTS as _ragnarok_economy_migrations
 
 with engine.connect() as _conn:
     _legacy_migrations = [
@@ -97,6 +98,8 @@ with engine.begin() as _conn:
         _conn.execute(_sql_text(stmt))
     # The Feuerprobe was removed completely; its tables go too (the backups keep the data).
     for stmt in _drop_feuerprobe_migrations:
+        _conn.execute(_sql_text(stmt))
+    for stmt in _ragnarok_economy_migrations:
         _conn.execute(_sql_text(stmt))
 
 # Forge course plans and Google Health are production capabilities. Do not hide

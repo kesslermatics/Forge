@@ -613,3 +613,6 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 @media (prefers-reduced-motion: reduce) {
   .rg-stars, .rg-rune-glow, .rg-bob, .rg-sheen, .rg-breathe, .rg-quill, .rg-emblem-idle, .rg-walk, .rg-idle, .rg-chat, .rg-building-up { animation: none; }
 }
+.rg-coin-full { animation: rg-coin-full 1.2s ease-in-out infinite; }
+@keyframes rg-coin-full { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-8px) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .rg-coin-full { animation: none; } }

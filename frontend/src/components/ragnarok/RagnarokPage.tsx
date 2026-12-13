@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
-  foundRagnarokGym, getRagnarok, getRagnarokChronicle, getRagnarokHeid, markRagnarokSeen, placeRagnarokHeart, takeDownRagnarokHeart,
+  buyRagnarokItem, collectRagnarokGold, foundRagnarokGym, getRagnarok, getRagnarokChronicle, getRagnarokHeid, markRagnarokSeen, placeRagnarokBar,
+  placeRagnarokHeart, removeRagnarokBar, removeRagnarokItem, seenRagnarokReviews, takeDownRagnarokHeart, upgradeRagnarokGym,
 } from '../../api/api';
 import RagnarokScreen from './RagnarokScreen';
 import type { CityActions } from './RagnarokScreen';
@@ -30,6 +31,13 @@ export default function RagnarokPage() {
     found: async (district, plot) => { const { id } = await foundRagnarokGym(district, plot); await reload(); return id; },
     place: async (gymId, key) => { await placeRagnarokHeart(gymId, key); await reload(); },
     takeDown: async (heartId) => { await takeDownRagnarokHeart(heartId); await reload(); },
+    collect: async (gymId) => { const { gold } = await collectRagnarokGold(gymId); await reload(); return gold; },
+    upgrade: async (gymId) => { await upgradeRagnarokGym(gymId); await reload(); },
+    buy: async (gymId, item) => { await buyRagnarokItem(gymId, item); await reload(); },
+    removeItem: async (gymId, item) => { await removeRagnarokItem(gymId, item); await reload(); },
+    barPlace: async (gymId, key) => { await placeRagnarokBar(gymId, key); await reload(); },
+    barRemove: async (gymId, key) => { await removeRagnarokBar(gymId, key); await reload(); },
+    seenReviews: async (gymId) => { await seenRagnarokReviews(gymId); await reload(); },
   }), [reload]);
 
   // While a house or a device is being made, look again every few seconds until it stands.
