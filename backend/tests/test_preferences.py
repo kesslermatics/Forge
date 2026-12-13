@@ -57,10 +57,14 @@ def test_preferences_through_the_api():
     client = TestClient(app)
 
     defaults = client.get("/api/preferences").json()
-    check(defaults == {"photo_card_due_first": True, "weigh_in_first_morning": True, "ragnarok_enabled": True}, defaults)
+    check(defaults == {"photo_card_due_first": True, "weigh_in_first_morning": True, "ragnarok_enabled": True,
+                      "ranks_enabled": True, "strength_sex": "m"}, defaults)
     changed = client.patch("/api/preferences", json={"photo_card_due_first": False}).json()
-    check(changed == {"photo_card_due_first": False, "weigh_in_first_morning": True, "ragnarok_enabled": True}, changed)
+    check(changed == {"photo_card_due_first": False, "weigh_in_first_morning": True, "ragnarok_enabled": True,
+                     "ranks_enabled": True, "strength_sex": "m"}, changed)
     check(client.get("/api/preferences").json() == changed, "the change is stored")
+    women = client.patch("/api/preferences", json={"strength_sex": "w"}).json()
+    check(women["strength_sex"] == "w" and client.patch("/api/preferences", json={"strength_sex": "x"}).status_code == 422, women)
     off = client.patch("/api/preferences", json={"ragnarok_enabled": False}).json()
     check(off["ragnarok_enabled"] is False and off["photo_card_due_first"] is False, off)
     current["user"] = second

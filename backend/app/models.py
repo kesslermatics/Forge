@@ -426,6 +426,12 @@ class ForgeExercise(Base):
     equipment = Column(String(16), nullable=False, server_default="other")
     primary_muscle_group = Column(String(64), nullable=False)
     secondary_muscle_groups = Column(JSON, nullable=False, default=list)
+    # Ranks (docs/raenge-konzept.md): the reference exercise of the strength standards, chosen once by the LLM.
+    rank_reference = Column(String(40), nullable=True)
+    rank_approximate = Column(Boolean, nullable=False, default=False, server_default="false")
+    rank_confidence = Column(String(8), nullable=True)                 # high | medium | low
+    rank_mapped_at = Column(DateTime(timezone=True), nullable=True)    # empty: not looked at yet
+    load_reading = Column(String(10), nullable=True)                   # single (one side/dumbbell) | combined | empty
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -1035,4 +1041,35 @@ class RagnarokPause(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     starts_on = Column(Date, nullable=False)
     ends_on = Column(Date, nullable=True)                           # the last paused day; empty while it lasts
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class ForgeExerciseRank(Base):
+    """The rank a user holds in one exercise: promoted at once, demoted only after 7 days below the line."""
+
+    __tablename__ = "forge_exercise_ranks"
+
+    exercise_id = Column(UUID(as_uuid=True), ForeignKey("forge_exercises.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    division = Column(Integer, nullable=False)                       # 0 Eisen I … 20 Meister III, 21 Legende
+    percent = Column(Float, nullable=False)
+    e1rm = Column(Float, nullable=True)
+    bodyweight = Column(Float, nullable=True)
+    below_since = Column(Date, nullable=True)                        # first day under the held division
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ForgeRankEvent(Base):
+    """A rank change, for the story after training, the history and the coach."""
+
+    __tablename__ = "forge_rank_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    exercise_id = Column(UUID(as_uuid=True), ForeignKey("forge_exercises.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_division = Column(Integer, nullable=True)
+    to_division = Column(Integer, nullable=False)
+    percent = Column(Float, nullable=False)
+    session_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    reason = Column(String(16), nullable=True)                        # kraft | koerpergewicht | pause
     created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -3274,6 +3274,15 @@ async def _complete_session(
                     plan_set.coach_suggested_reps = None
     db.commit()
     db.refresh(session)
+    # Ranks: this training's promotions are recorded with the session, for the story right after.
+    try:
+        from app.services import ranks
+
+        ranks.refresh(db, user, session_id=session.id)
+        db.commit()
+    except Exception:  # noqa: BLE001 - a rank must never block finishing a training
+        db.rollback()
+        logger.exception("Could not update ranks after session %s", session.id)
     # The local workout must stay completed even if Google is unavailable.
     # Export state and any error are persisted by the integration service.
     await export_completed_session(db, session)

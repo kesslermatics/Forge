@@ -178,6 +178,37 @@ async def get_workouts(
 
 
 @mcp.tool(annotations=READ_ONLY)
+async def list_ranks() -> dict[str, Any]:
+    """All exercises with their strength rank (Eisen I … Meister III, Legende) and "stronger than X %" from the
+    Strength Level standards at the user's sex and bodyweight; for exercises without a rank the reason."""
+    return await _call("list_ranks")
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def get_exercise_rank(exercise_name: Annotated[str, Field(min_length=1, max_length=120)]) -> dict[str, Any]:
+    """Why the user has a rank in one exercise: best estimated 1RM with set and date, bodyweight, the limits of every
+    step at their bodyweight and what is missing for the next step. Explain from these numbers, never estimate."""
+    return await _call("get_exercise_rank", {"exercise_name": exercise_name})
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def get_strength_standards(
+    reference: Annotated[str, Field(min_length=1, max_length=60, description="Reference key or name, e.g. bench-press")],
+    sex: Annotated[str | None, Field(description="m or w; default the user's setting")] = None,
+    bodyweight: Annotated[float | None, Field(ge=30, le=250, description="kg; default the user's 7-day average")] = None,
+) -> dict[str, Any]:
+    """The Strength Level table of one reference exercise: five levels with their percentiles and the derived rank
+    steps, plus who the comparison group is (self-reported lifters, not the general population)."""
+    return await _call("get_strength_standards", {"reference": reference, "sex": sex, "bodyweight": bodyweight})
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def get_rank_history(exercise_name: Annotated[str, Field(min_length=1, max_length=120)]) -> dict[str, Any]:
+    """Rank promotions and demotions of one exercise with dates."""
+    return await _call("get_rank_history", {"exercise_name": exercise_name})
+
+
+@mcp.tool(annotations=READ_ONLY)
 async def get_exercise_history(
     exercise_name: Annotated[str, Field(min_length=1, max_length=120)],
     start_date: Annotated[str | None, Field(description="YYYY-MM-DD, inclusive")] = None,

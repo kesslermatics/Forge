@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.models import ChatConversation, ChatMessage, User, GoogleHealthConnection
 from app.services.analytics_tools import ANALYTICS_DECLARATIONS, ANALYTICS_STATUS_TEXT, ANALYTICS_TOOLS
+from app.services.ranks import RANK_DECLARATIONS, RANK_STATUS_TEXT, RANK_TOOLS
 from app.services.coach_range_tools import exercise_history_in_range, nutrition_in_range, workouts_in_range
 from app.services.forge_session_adapter import completed_forge_workouts, forge_training_plan_context
 from app.services.nutrition_native import berlin_today, day_summary, goal_for_day, goals_native, load_goals
@@ -235,6 +236,8 @@ TOOL_DECLARATIONS = TOOL_DECLARATIONS + ANALYTICS_DECLARATIONS + [{
     },
 }]
 TOOL_STATUS_TEXT.update(ANALYTICS_STATUS_TEXT)
+TOOL_DECLARATIONS = TOOL_DECLARATIONS + RANK_DECLARATIONS
+TOOL_STATUS_TEXT.update(RANK_STATUS_TEXT)
 
 
 def tool_status_text(name: str) -> str:
@@ -296,6 +299,9 @@ async def execute_coach_tool(name: str, args: dict, user: User, db: Session) -> 
     analytics_tool = ANALYTICS_TOOLS.get(name)
     if analytics_tool is not None:
         return await analytics_tool(db, user, args)
+    rank_tool = RANK_TOOLS.get(name)
+    if rank_tool is not None:
+        return await rank_tool(db, user, args)
 
     if name == "get_user_profile":
         result = {

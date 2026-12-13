@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
+from typing import Literal
+
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -11,13 +13,16 @@ from app.models import User, UserUiPreference
 
 router = APIRouter(prefix="/api/preferences", tags=["Preferences"])
 
-PREFERENCE_DEFAULTS = {"photo_card_due_first": True, "weigh_in_first_morning": True, "ragnarok_enabled": True}
+PREFERENCE_DEFAULTS = {"photo_card_due_first": True, "weigh_in_first_morning": True, "ragnarok_enabled": True,
+                       "ranks_enabled": True, "strength_sex": "m"}
 
 
 class PreferencesUpdate(BaseModel):
     photo_card_due_first: bool | None = None
     weigh_in_first_morning: bool | None = None
     ragnarok_enabled: bool | None = None          # off: no tab, no Home card, no page in the training story
+    ranks_enabled: bool | None = None             # off: no ranks in training, no rank page in the story
+    strength_sex: Literal["m", "w"] | None = None  # which strength standards the ranks use
 
 
 @router.get("")

@@ -61,6 +61,9 @@ TOOLS = [
         "equipment": {"type": "string", "description": "e.g. machine, cable, barbell, dumbbell, none"},
     }),
     _function("list_machine_profiles", "List the user's machine profiles with loading system, load basis, available weights and linked exercises.", {}),
+    _function("get_exercise_rank", "The user's strength rank in one exercise (Strength Level standards): rank, 'stronger than X %', best estimated 1RM, the limits of every step at their bodyweight and what is missing for the next step, e.g. reps at a weight.", {
+        "exercise_name": {"type": "string", "description": "Exact or partial exercise name"},
+    }, ["exercise_name"]),
     _function("get_exercise_history", "Read recent completed sets of one library exercise (optionally one machine profile), including the user's in-workout notes.", {
         "exercise_id": _UUID,
         "machine_profile_id": _UUID,
@@ -123,6 +126,7 @@ TOOL_LABELS = {
     "get_session_state": "Session gelesen",
     "search_exercises": "Übungen durchsucht",
     "list_machine_profiles": "Geräteprofile geprüft",
+    "get_exercise_rank": "Rang geprüft",
     "get_exercise_history": "Verlauf geladen",
 }
 
@@ -262,6 +266,11 @@ class SessionAgentTools:
                 "machine_profile_ids": [str(profile.id) for profile in getattr(exercise, "machine_profiles", []) or []],
             })
         return {"count": len(results), "exercises": results[:60]}
+
+    def get_exercise_rank(self, args: dict) -> dict:
+        from app.services import ranks
+
+        return ranks.exercise_rank_info(self.db, self.user, args)
 
     def list_machine_profiles(self, _args: dict) -> dict:
         profiles = self.db.query(ForgeMachineProfile).filter(
