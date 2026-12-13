@@ -152,8 +152,11 @@ def wishes(kind: str, items: list[str]) -> list[str]:
 IRON_PER_TRIAL = 2
 
 
-def iron_earned(record_days: int, passed_trials: int) -> int:
-    return record_days + IRON_PER_TRIAL * passed_trials
+IRON_PER_BEAST = 2
+
+
+def iron_earned(record_days: int, passed_trials: int, beasts_won: int = 0) -> int:
+    return record_days + IRON_PER_TRIAL * passed_trials + IRON_PER_BEAST * beasts_won
 
 
 # ── the bar (Phase 4) ────────────────────────────────────────────────────────────

@@ -321,6 +321,12 @@ def test_api():
     stored: dict[str, bytes] = {}
     try:
         images.describe, images.generate, images.cutout = fake_describe, fake_generate, (lambda raw, side: b"webp")
+        from app.services.ragnarok import beasts
+
+        async def fake_choose(used):
+            return dict(beasts.FALLBACK[0])
+
+        beasts.choose = fake_choose
         images.describe_food = fake_food
         images.store, images.load = (lambda key, content: stored.__setitem__(key, content)), (lambda key: stored[key])
         reviews.write = silent

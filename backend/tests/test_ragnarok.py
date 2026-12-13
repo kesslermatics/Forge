@@ -348,6 +348,12 @@ def test_api_gate_and_state():
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user] = lambda: Session().get(User, current["user"].id)
+    from app.services.ragnarok import images
+
+    async def no_picture(kind, row_id):          # the creature of the week is drawn elsewhere (test_ragnarok_beasts)
+        return None
+
+    original_run, images.run = images.run, no_picture
     client = TestClient(app)
     body = client.get("/api/ragnarok").json()
     check(body["access"] is True and body["stage"]["name"] == "Knecht I", body.get("stage"))
@@ -361,6 +367,7 @@ def test_api_gate_and_state():
     settings.ragnarok_users = "*"
     check(client.get("/api/ragnarok").json()["access"] is True, "open for everyone with *")
     settings.ragnarok_users = ""
+    images.run = original_run
 
 
 if __name__ == "__main__":

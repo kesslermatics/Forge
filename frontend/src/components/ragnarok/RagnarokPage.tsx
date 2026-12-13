@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   buyRagnarokItem, collectRagnarokGold, foundRagnarokGym, getRagnarok, getRagnarokChronicle, getRagnarokHeid, markRagnarokSeen, placeRagnarokBar,
-  placeRagnarokHeart, removeRagnarokBar, removeRagnarokItem, seenRagnarokReviews, takeDownRagnarokHeart, upgradeRagnarokGym,
+  placeRagnarokHeart, removeRagnarokBar, removeRagnarokItem, seenRagnarokBeast, seenRagnarokReviews, takeDownRagnarokHeart, upgradeRagnarokGym,
 } from '../../api/api';
 import RagnarokScreen from './RagnarokScreen';
 import type { CityActions } from './RagnarokScreen';
@@ -38,13 +38,15 @@ export default function RagnarokPage() {
     barPlace: async (gymId, key) => { await placeRagnarokBar(gymId, key); await reload(); },
     barRemove: async (gymId, key) => { await removeRagnarokBar(gymId, key); await reload(); },
     seenReviews: async (gymId) => { await seenRagnarokReviews(gymId); await reload(); },
+    seenBeast: async (fightId, damage) => { await seenRagnarokBeast(fightId, damage); },
   }), [reload]);
 
   // While a house or a device is being made, look again every few seconds until it stands.
   useEffect(() => {
     if (!data?.access) return;
     const pending = data.city.gyms.some((gym) => (gym.opened && gym.image_status === 'pending')
-      || gym.hearts.some((heart) => heart.image_status === 'pending') || (gym.bar ?? []).some((product) => product.image_pending));
+      || gym.hearts.some((heart) => heart.image_status === 'pending') || (gym.bar ?? []).some((product) => product.image_pending))
+      || Boolean(data.beast?.image_pending);
     if (!pending) return;
     const timer = window.setTimeout(() => { void reload().catch(() => undefined); }, 8000);
     return () => window.clearTimeout(timer);

@@ -15,6 +15,7 @@ STATEMENTS = [
     "ALTER TABLE ragnarok_gyms ADD COLUMN IF NOT EXISTS extension INTEGER NOT NULL DEFAULT 1;",
     "ALTER TABLE ragnarok_gyms ADD COLUMN IF NOT EXISTS gold_collected_at TIMESTAMP WITH TIME ZONE;",
     "ALTER TABLE ragnarok_gyms ADD COLUMN IF NOT EXISTS reviews_seen_at TIMESTAMP WITH TIME ZONE;",
+    "ALTER TABLE ragnarok_gyms ADD COLUMN IF NOT EXISTS ruined_at TIMESTAMP WITH TIME ZONE;",              # Phase 5
     # Gyms opened before Phase 3 start piling up gold from their opening.
     "UPDATE ragnarok_gyms SET gold_collected_at = opened_at WHERE gold_collected_at IS NULL AND opened_at IS NOT NULL;",
 ]

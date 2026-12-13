@@ -8,7 +8,7 @@ import { NIGHT, fmt } from './theme';
  * The head of the city: Schmiede stage and title, the XP bar to the next stage and this week's XP. When the
  * XP reach the next stage the bar glows full: the trial waits at the Runenstein.
  */
-export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, trialWaiting, wallet }: {
+export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, trialWaiting, wallet, children }: {
   stage: RagnarokStage;
   shownXp: number;
   weekXp: number;
@@ -16,6 +16,7 @@ export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, 
   onRunestone: () => void;
   trialWaiting: boolean;
   wallet?: { gold: number; iron: number };
+  children?: React.ReactNode;
 }) {
   const reduce = useReducedMotion();
   const span = stage.next ? stage.next - stage.floor : 1;
@@ -58,6 +59,7 @@ export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, 
             <IronIcon size={17} /><span className="forge-number text-[15px]" style={{ color: NIGHT.text }}>{fmt(wallet.iron)}</span>
           </span>
         </div>}
+        {children}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2 pt-0.5">
         <button type="button" onClick={onChronicle} aria-label="Chronik öffnen"

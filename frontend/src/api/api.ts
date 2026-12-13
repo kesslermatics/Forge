@@ -1423,6 +1423,8 @@ export const buyRagnarokItem = (gymId: number, item: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/equipment`, { method: 'POST', body: JSON.stringify({ item }) });
 export const removeRagnarokItem = (gymId: number, item: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/equipment/${item}`, { method: 'DELETE' });
+export const seenRagnarokBeast = (fightId: number, damage: number) =>
+  apiRequest<{ ok: boolean }>('/api/ragnarok/beast/seen', { method: 'POST', body: JSON.stringify({ fight_id: fightId, damage }) });
 export const placeRagnarokBar = (gymId: number, stapleKey: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/bar`, { method: 'POST', body: JSON.stringify({ staple_key: stapleKey }) });
 export const removeRagnarokBar = (gymId: number, stapleKey: string) =>

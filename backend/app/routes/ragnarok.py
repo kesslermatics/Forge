@@ -50,9 +50,10 @@ def _require(user: User) -> None:
 
 @router.get("")
 def get_state(background: BackgroundTasks, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    state = service.state(db, current_user)
+    fresh: list[gyms.Job] = []
+    state = service.state(db, current_user, jobs=fresh)
     if state.get("access"):
-        _schedule(background, gyms.stale_jobs(db, current_user.id))
+        _schedule(background, fresh + [job for job in gyms.stale_jobs(db, current_user.id) if job not in fresh])
         for planned in service.review_jobs(db, current_user, state["city"]):
             background.add_task(reviews.run, current_user.id, planned)
     return state
@@ -104,6 +105,18 @@ def post_bar(gym_id: int, body: StapleBody, background: BackgroundTasks, current
 def delete_bar(gym_id: int, staple_key: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _require(current_user)
     _act(lambda: service.bar_remove(db, current_user, gym_id, staple_key))
+    return {"ok": True}
+
+
+class BeastSeenBody(BaseModel):
+    fight_id: int
+    damage: float
+
+
+@router.post("/beast/seen")
+def post_beast_seen(body: BeastSeenBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    service.beast_seen(db, current_user, body.fight_id, body.damage)
     return {"ok": True}
 
 

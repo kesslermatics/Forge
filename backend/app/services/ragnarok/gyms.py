@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models import (
-    RagnarokBarItem, RagnarokEquipment, RagnarokGym, RagnarokHeart, RagnarokProductImage, RagnarokProfile, RagnarokReview,
+    RagnarokBarItem, RagnarokBeast, RagnarokEquipment, RagnarokFight, RagnarokGym, RagnarokHeart, RagnarokProductImage,
+    RagnarokProfile, RagnarokReview,
     RagnarokTrial,
 )
 from app.services.ragnarok import city, economy, images, reviews
@@ -108,7 +109,8 @@ def take_down(db: Session, user_id, heart_id: int) -> None:
 def stale_jobs(db: Session, user_id, now: datetime | None = None) -> list[Job]:
     now = now or datetime.now(timezone.utc)
     products = db.query(RagnarokProductImage).filter(RagnarokProductImage.user_id == user_id).all()
-    rows = [*gyms_of(db, user_id), *hearts_of(db, user_id), *products]
+    fought = db.query(RagnarokBeast).join(RagnarokFight, RagnarokFight.beast_id == RagnarokBeast.id).filter(RagnarokFight.user_id == user_id).all()
+    rows = [*gyms_of(db, user_id), *hearts_of(db, user_id), *products, *fought]
     return [(images.kind_of(row), row.id) for row in images.stale(rows, now)]
 
 
@@ -271,9 +273,11 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
     # Eisen: one per training day with a new best since the founding, two per passed trial.
     record_dates = {day for days in records.values() for day in days}
     passed = db.query(RagnarokTrial).filter(RagnarokTrial.user_id == profile.user_id, RagnarokTrial.status == "bestanden").count()
-    iron_earned = economy.iron_earned(len(record_dates), passed)
+    won = db.query(RagnarokFight).filter(RagnarokFight.user_id == profile.user_id, RagnarokFight.outcome == "gewonnen").count()
+    iron_earned = economy.iron_earned(len(record_dates), passed, won)
     wallet = {"gold": profile.gold or 0, "iron": max(0, iron_earned - (profile.iron_spent or 0)), "iron_earned": iron_earned,
-              "iron_from_records": len(record_dates), "iron_from_trials": passed * economy.IRON_PER_TRIAL}
+              "iron_from_records": len(record_dates), "iron_from_trials": passed * economy.IRON_PER_TRIAL,
+              "iron_from_beasts": won * economy.IRON_PER_BEAST}
 
     def heart_view(heart: RagnarokHeart) -> dict:
         info = infos.get(heart.exercise_key)
@@ -304,6 +308,8 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
         guests = economy.guests_per_day(mix=mix, profile=live if gym.opened_at else None, items=items, levels=[h["level"] for h in own],
                                         states=[h["care"]["state"] for h in own], stars=stars, extension=extension, shared=shared, bar_fit=fit)
         per_day = economy.gold_per_day(guests, fit)
+        if gym.ruined_at:                                   # in ruins: no guests, no gold until a Herzstück is trained
+            guests = per_day = 0.0
         since = _aware(gym.gold_collected_at) or now
         hours = max(0.0, (now - since).total_seconds() / 3600)
         seen = _aware(gym.reviews_seen_at)
@@ -313,6 +319,7 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
             "name": city.gym_name(gym.profile if gym.opened_at else None, gym.district),
             "profile": live, "profile_label": city.PROFILES.get(live or "", None),
             "opened": gym.opened_at is not None, "image": _picture(gym) if gym.opened_at else None, "image_status": gym.image_status,
+            "ruined": gym.ruined_at is not None,
             "building": gym.opened_at is not None and gym.image_status == "pending",
             "capacity": economy.hearts_capacity(extension), "hearts": own, "level": sum(h["level"] for h in own),
             "extension": extension, "next_extension": economy.next_extension(extension) if gym.opened_at else None,
@@ -380,7 +387,7 @@ def due_reviews(db: Session, profile: RagnarokProfile, shown: dict, now: datetim
     for gym in gyms_of(db, profile.user_id):
         latest = (db.query(RagnarokReview).filter(RagnarokReview.gym_id == gym.id)
                   .order_by(RagnarokReview.created_at.desc()).first())
-        if not reviews.due(gym, latest, now):
+        if gym.ruined_at or not reviews.due(gym, latest, now):
             continue
         gym_view = next(g for g in shown["gyms"] if g["id"] == gym.id)
         if not gym_view["hearts"]:

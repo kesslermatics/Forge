@@ -255,8 +255,12 @@ export function GymSheet({ gym, city, busy, error, actions, onClose }: {
     <h2 className="forge-display mt-1 text-[30px] leading-[1.05]">{gym.name}</h2>
   </>}>
     <div className="relative mx-auto mt-2 flex h-48 w-full items-end justify-center">
-      <img src={gym.opened && gym.image ? picture(gym.image) : asset('rohbau')} alt="" className={`max-h-full w-auto object-contain ${gym.building ? 'rg-building-up' : ''}`} />
+      <img src={gym.opened && gym.image && !gym.ruined ? picture(gym.image) : asset('rohbau')} alt="" className={`max-h-full w-auto object-contain ${gym.building ? 'rg-building-up' : ''}`}
+        style={{ filter: gym.ruined ? 'grayscale(0.9) brightness(0.45) sepia(0.3)' : undefined }} />
     </div>
+    {gym.ruined && <p className="mt-2 text-[14px] leading-relaxed" style={{ color: NIGHT.danger }}>
+      In Trümmern. Keine Gäste, kein Gold. Trainiere eins seiner Herzstücke, dann steht das Haus wieder.
+    </p>}
     {gym.building && <p className="mt-1 text-center text-[12.5px]" style={{ color: NIGHT.rune }}>{gym.image ? 'Der Ausbau läuft …' : 'Das Haus wird gerade gebaut …'}</p>}
     {!gym.opened && <p className="mt-3 text-[14px]" style={{ color: NIGHT.dim }}>Noch {free} {free === 1 ? 'Herzstück' : 'Herzstücke'} bis zur Eröffnung.</p>}
     {gym.opened && gym.profile && gym.profile_label && gym.name.indexOf(gym.profile_label) !== 0 && <p className="mt-3 text-[13.5px]" style={{ color: NIGHT.dim }}>

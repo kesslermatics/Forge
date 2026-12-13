@@ -183,7 +183,7 @@ Jede Phase wird vor dem Bau einzeln komplett durchgesprochen, wie bei der Reise 
 
 **Phase 4 – Theke:** Die Karte des Gyms aus dem, was man selbst oft trackt (Shakes, Isolate, Snacks mit echten Nährwerten); wird eigens durchgesprochen.
 
-**Phase 5 – Bosse**
+**Phase 5 – Bosse** (gebaut am 13.12.2026, vereinfacht, siehe Abschnitt 15)
 - **5a Bestiarium und Wesen der Woche:** Ein Scheduler lässt jeden Montag das LLM ein neues Wesen aus einer echten Mythologie wählen, mit Steckbrief und Bild (Stil C, hochkant, freigestellt), etwa 3–4 Cent pro Woche.
 - **5b Der Angriff:** Das Wesen steht groß und halb durchsichtig hinter der Stadt; Lebenspunkte aus dem eigenen Vier-Wochen-Mittel.
 - **5c Schaden:** passiv vor allem aus den aktuellen Sätzen an den Herzstücken, die Stufe gibt nur einen abflachenden Bonus (Wurzelkurve), dazu aktiv aus Training, Bestwerten, Essen, Wiegen und Trend.
@@ -398,3 +398,16 @@ Ersetzt die Gym-Teile der Abschnitte 3 und 4. Wie in Crave, wo aus Gerichten Kar
 **Bilder:** 12 Ausstattungsstücke und 12 Theken-Kategorien, 0,96 $.
 
 **Noch offen** (spätere Phasen): Bewertungen mit Bezug auf die Karte der Theke ausbauen, Hinweis „neu im Rezeptbuch“, Heid weist auf einen möglichen Ausbau hin, Deko für die Stadt.
+
+## 15. Phase 5: Das Wesen der Woche (13.12.2026, entschieden und gebaut)
+
+Gegenüber Abschnitt 5 vereinfacht, nach der Frage, ob das Spiel das Training stört: keine Challenges, kein Maximalversuch.
+
+- **Ein Wesen pro Woche für alle** (`ragnarok_beasts`), beim ersten Öffnen der Woche angelegt, ohne Scheduler. Das LLM wählt eins aus einer echten Mythologie, das es noch nicht gab (Name, Mythologie, Beiname, Steckbrief, englische Beschreibung); ohne Antwort eins aus einer festen Liste. Die Bildpipeline zeichnet es (etwa 4 Cent pro Woche).
+- **Jeder kämpft allein** (`ragnarok_fights`): bis Sonntag 24 Uhr; erscheint es später als Freitag, bis zum Sonntag danach.
+- **Leben:** 85 % der eigenen XP pro Woche aus den 28 Tagen vor dem Kampf, aus den echten Daten gerechnet (auch vor dem Spielstart), ohne Meilensteine, mindestens 150 pro Woche; auf die Kampftage umgerechnet.
+- **Schaden = die XP der Kampftage** aus dem Spielprotokoll, dazu pro Satz an einem Herzstück 3 × (1 + 0,5 × √Stufe). Kein passiver Schaden.
+- **Ziel:** ein zufälliges Viertel mit eröffnetem Gym.
+- **Sieg:** sobald das Leben null ist; 30 % des Lebens als Gold (mindestens 150), 2 Eisen, goldener Eintrag im Bestiarium.
+- **Niederlage:** Die Gyms des Viertels liegen in Trümmern (keine Gäste, kein Gold, nicht eingesammeltes Gold ist weg, keine Bewertungen). Wiederaufbau mit einem ganz normalen Training, in dem ein Herzstück des Gyms vorkommt.
+- **Karte:** Lebensleiste unter der Kopfzeile, beim Öffnen laufen die Treffer seit dem letzten Besuch ab (Bestwerte erschüttern den Bildschirm), das Wesen ragt halb durchsichtig hinter dem angegriffenen Viertel auf und zuckt bei Treffern. Steckbrief mit allen Treffern und dem Bestiarium. Trümmer zeigen den Rohbau grau.

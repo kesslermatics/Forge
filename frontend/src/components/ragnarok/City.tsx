@@ -2,11 +2,12 @@ import { Fragment, useCallback, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { MessageSquareText, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
+import { BeastBehind } from './Beast';
 import { GoldIcon } from './Money';
 import { haptic } from '../navigation';
 import Residents from './Residents';
 import Rune from './Rune';
-import type { HeidPose, RagnarokCity, RagnarokDistrict, RagnarokGym } from './types';
+import type { HeidPose, RagnarokBeastView, RagnarokCity, RagnarokDistrict, RagnarokGym } from './types';
 import { NIGHT, asset, picture } from './theme';
 import { useCamera } from './useCamera';
 import type { Camera } from './useCamera';
@@ -41,7 +42,7 @@ const place = (x: number, y: number, w: number, extra?: CSSProperties): CSSPrope
 
 export type PlotTap = { district: RagnarokDistrict; plot: number; gym: RagnarokGym | null };
 
-export default function City({ stageImage, stageName, city, trialOpen, runeAlert, heidPose, onPlot, onRunestone, onHeid, onSchmiede, onCollect }: {
+export default function City({ stageImage, stageName, city, trialOpen, runeAlert, heidPose, onPlot, onRunestone, onHeid, onSchmiede, onCollect, beast, flinch = 0 }: {
   stageImage: string;
   stageName: string;
   city: RagnarokCity;
@@ -53,6 +54,8 @@ export default function City({ stageImage, stageName, city, trialOpen, runeAlert
   onHeid: () => void;
   onSchmiede: () => void;
   onCollect?: (gym: RagnarokGym) => Promise<number>;
+  beast?: RagnarokBeastView | null;
+  flinch?: number;
 }) {
   const backdrop = useRef<HTMLDivElement>(null);
   const moveBackdrop = useCallback((cam: Camera) => {
@@ -97,7 +100,9 @@ export default function City({ stageImage, stageName, city, trialOpen, runeAlert
         })}
       </svg>
 
-      {city.districts.map((district) => <District key={district.key} district={district} freePlace={freePlace} onPlot={onPlot} onCollect={onCollect} />)}
+      {city.districts.map((district) => <District key={district.key} district={district} freePlace={freePlace} onPlot={onPlot} onCollect={onCollect}
+        attacker={beast && beast.outcome === 'offen' && beast.district === district.key ? (beast.name ?? 'Ein Schatten') : null}
+        beast={beast && beast.district === district.key ? beast : null} flinch={flinch} />)}
 
       <button type="button" aria-label={`Schmiede, ${stageName}`} onClick={() => { haptic('tap'); onSchmiede(); }}
         className="rg-building" style={place(CENTRE.x, CENTRE.y - 290, 540, { height: 480 })}>
@@ -122,21 +127,24 @@ export default function City({ stageImage, stageName, city, trialOpen, runeAlert
   </div>;
 }
 
-function District({ district, freePlace, onPlot, onCollect }: {
+function District({ district, freePlace, onPlot, onCollect, attacker, beast, flinch = 0 }: {
   district: RagnarokDistrict; freePlace: boolean; onPlot: (tap: PlotTap) => void; onCollect?: (gym: RagnarokGym) => Promise<number>;
+  attacker?: string | null; beast?: RagnarokBeastView | null; flinch?: number;
 }) {
   const point = districtPoint(district.key);
   const top = point.y - PLATE.h * PLATE.square;
   return <>
+    {beast && <BeastBehind beast={beast} flinch={flinch}
+      style={{ position: 'absolute', left: point.x - 420, top: top - 640, width: 840, height: 900, zIndex: Math.round(top) - 1 }} />}
     <img src={asset(`viertel-${district.key}`)} alt="" draggable={false} aria-hidden="true" className="pointer-events-none"
       style={{ position: 'absolute', left: point.x - PLATE.w / 2, top, width: PLATE.w, height: PLATE.h, zIndex: Math.round(top),
-        filter: district.open ? undefined : 'grayscale(0.7) brightness(0.38)', opacity: district.open ? 1 : 0.8 }} />
+        filter: !district.open ? 'grayscale(0.7) brightness(0.38)' : attacker ? 'drop-shadow(0 0 34px rgba(224,87,58,0.55))' : undefined, opacity: district.open ? 1 : 0.8 }} />
     {district.open && district.plots.map(({ plot, gym }) => {
       const at = { x: point.x + PLOTS[plot].x, y: point.y + PLOTS[plot].y };
       return <Fragment key={plot}>
         <Plot at={at} gym={gym} inviting={!gym && freePlace} label={district.name} onTap={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />
         {gym && gym.hearts.length > 0 && <Devices at={at} gym={gym} onTap={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />}
-        {gym?.opened && <GymSignals at={at} gym={gym} onCollect={onCollect} onReviews={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />}
+        {gym?.opened && !gym.ruined && <GymSignals at={at} gym={gym} onCollect={onCollect} onReviews={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />}
       </Fragment>;
     })}
     {district.open && <Residents district={district.key} mix={district.residents} centre={point} half={HALF} count={7}
@@ -146,6 +154,7 @@ function District({ district, freePlace, onPlot, onCollect }: {
         {district.name}
       </p>
       {!district.open && district.opens_with && <p style={{ fontSize: 20, color: NIGHT.faint, textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>öffnet mit {district.opens_with}</p>}
+      {attacker && <p style={{ fontSize: 21, color: '#f08a6e', textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>{attacker} greift hier an</p>}
     </div>
   </>;
 }
@@ -157,18 +166,19 @@ function Plot({ at, gym, inviting, label, onTap }: {
   label: string;
   onTap: () => void;
 }) {
-  const ready = Boolean(gym?.opened && gym.image);
+  const ruined = Boolean(gym?.ruined);
+  const ready = Boolean(gym?.opened && gym.image && !ruined);
   const width = ready ? GYM_W : PLOT_W;
   const height = ready ? GYM_W : PLOT_W * 0.8;
-  const name = !gym ? `Bauplatz ${label}` : ready ? gym.name : `Rohbau ${label}`;
+  const name = !gym ? `Bauplatz ${label}` : ruined ? `Trümmer von ${gym.name}` : ready ? gym.name : `Rohbau ${label}`;
   const src = ready && gym?.image ? picture(gym.image) : asset(gym ? 'rohbau' : 'bauplatz');
   return <button type="button" aria-label={inviting ? `${name}: Gym gründen` : name} onClick={onTap}
     className="rg-building" style={place(at.x, at.y - height * 0.62, width, { height })}>
     {ready && <span aria-hidden="true" className="pointer-events-none absolute left-[2%] right-[2%] top-[55%] h-[50%] rounded-[50%]"
       style={{ background: 'radial-gradient(closest-side, rgba(255,170,80,0.38), transparent)' }} />}
     <img src={src} alt="" draggable={false}
-      className={`pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom ${gym?.opened && !ready ? 'rg-building-up' : ''}`}
-      style={{ filter: ready ? 'drop-shadow(0 18px 22px rgba(0,0,0,0.55))' : 'drop-shadow(0 8px 10px rgba(0,0,0,0.5))', opacity: !gym && !inviting ? 0.7 : 1 }} />
+      className={`pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom ${gym?.opened && !ready && !ruined ? 'rg-building-up' : ''}`}
+      style={{ filter: ruined ? 'grayscale(0.9) brightness(0.45) sepia(0.3)' : ready ? 'drop-shadow(0 18px 22px rgba(0,0,0,0.55))' : 'drop-shadow(0 8px 10px rgba(0,0,0,0.5))', opacity: !gym && !inviting ? 0.7 : 1 }} />
     {inviting && <span aria-hidden="true" className="rg-bob absolute left-1/2 top-[18%] flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full"
       style={{ background: 'rgba(15,24,44,0.85)', border: `2px solid ${NIGHT.rune}`, color: NIGHT.rune, boxShadow: '0 0 18px rgba(255,154,60,0.55)' }}>
       <Plus size={30} strokeWidth={2.6} />

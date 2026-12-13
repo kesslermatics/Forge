@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import RagnarokBooking, RagnarokProfile, RagnarokTrial, User
-from app.services.ragnarok import bar, city, data, engine, gyms, heid, ledger, rules, trials
+from app.services.ragnarok import bar, beasts, city, data, engine, gyms, heid, ledger, rules, trials
 
 CHRONICLE_LIMIT = 40
 RECENT_RESULT_DAYS = 3
@@ -245,6 +245,11 @@ def bar_remove(db: Session, user: User, gym_id: int, staple_key: str) -> None:
     db.commit()
 
 
+def beast_seen(db: Session, user: User, fight_id: int, damage: float) -> None:
+    beasts.mark_seen(db, user.id, fight_id, damage)
+    db.commit()
+
+
 def reviews_seen(db: Session, user: User, gym_id: int) -> None:
     gyms.mark_reviews_seen(db, user.id, gym_id, datetime.now(data.BERLIN))
     db.commit()
@@ -259,10 +264,12 @@ def review_jobs(db: Session, user: User, shown: dict, *, moment: datetime | None
 
 
 
-def state(db: Session, user: User, *, moment: datetime | None = None) -> dict[str, Any]:
+def state(db: Session, user: User, *, moment: datetime | None = None, jobs: list | None = None) -> dict[str, Any]:
     if not allowed(user):
         return {"access": False}
     profile, snapshot, ctx, advance, total = sync(db, user, moment=moment)
+    fight = beasts.update(db, profile, snapshot, snapshot.now, jobs if jobs is not None else [])
+    db.commit()
     trial = trials.open_trial(db, user.id)
     decided = (db.query(RagnarokTrial).filter(RagnarokTrial.user_id == user.id, RagnarokTrial.status != "offen")
                .order_by(RagnarokTrial.id.desc()).first())
@@ -289,6 +296,7 @@ def state(db: Session, user: User, *, moment: datetime | None = None) -> dict[st
         "last_trial": _trial(recent, snapshot) if recent else None,
         "heid": _heid(profile, trial, stage, snapshot, recent),
         "city": gyms.view(db, profile, snapshot, bar.staples(db, user.id, snapshot.today), snapshot.now),
+        "beast": beasts.view(db, fight, snapshot.today),
         "chronicle": chronicle(db, user.id),
     }
 

@@ -895,6 +895,7 @@ class RagnarokGym(Base):
     extension = Column(Integer, nullable=False, default=1, server_default="1")   # Ausbaustufe I–V
     gold_collected_at = Column(DateTime(timezone=True), nullable=True)            # gold piles up from here (opening or last tap)
     reviews_seen_at = Column(DateTime(timezone=True), nullable=True)
+    ruined_at = Column(DateTime(timezone=True), nullable=True)                    # lost to a creature (Phase 5), until a Herzstück is trained
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -976,4 +977,44 @@ class RagnarokProductImage(Base):
     image_status = Column(String(12), nullable=False, default="none")
     image_attempts = Column(Integer, nullable=False, default=0)
     image_requested_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokBeast(Base):
+    """The creature of the week (Phase 5): one for every player, chosen by the LLM on the first visit of the week."""
+
+    __tablename__ = "ragnarok_beasts"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    week_start = Column(Date, nullable=False, unique=True)          # Monday of its week
+    name = Column(String(80), nullable=True)                        # empty until the LLM has chosen
+    mythology = Column(String(80), nullable=True)
+    epithet = Column(String(120), nullable=True)
+    lore = Column(Text, nullable=True)
+    look = Column(Text, nullable=True)                              # English, for the image model
+    image_key = Column(String(200), nullable=True)
+    image_status = Column(String(12), nullable=False, default="none")
+    image_attempts = Column(Integer, nullable=False, default=0)
+    image_requested_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class RagnarokFight(Base):
+    """One player's fight against a creature: its life from their own past weeks, its target a random district."""
+
+    __tablename__ = "ragnarok_fights"
+    __table_args__ = (UniqueConstraint("user_id", "beast_id", name="uq_ragnarok_fight"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    beast_id = Column(Integer, ForeignKey("ragnarok_beasts.id", ondelete="CASCADE"), nullable=False)
+    district = Column(String(16), nullable=False)
+    starts_on = Column(Date, nullable=False)
+    ends_on = Column(Date, nullable=False)                          # the last day that counts
+    hp = Column(Integer, nullable=False)
+    seen_damage = Column(Float, nullable=False, default=0.0)        # the hits up to here were already played on the map
+    outcome = Column(String(12), nullable=False, default="offen")   # offen | gewonnen | verloren
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    loot_gold = Column(Integer, nullable=False, default=0)
+    loot_iron = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

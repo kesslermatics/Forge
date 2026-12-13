@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.config import settings
-from app.models import RagnarokGym, RagnarokHeart, RagnarokProductImage
+from app.models import RagnarokBeast, RagnarokGym, RagnarokHeart, RagnarokProductImage
 from app.services import muscles
 from app.services.ragnarok import city
 
@@ -198,8 +198,8 @@ def load(key: str) -> bytes:
 
 # ── jobs ─────────────────────────────────────────────────────────────────────────
 
-Row = RagnarokGym | RagnarokHeart | RagnarokProductImage
-KINDS = {"gym": RagnarokGym, "heart": RagnarokHeart, "product": RagnarokProductImage}
+Row = RagnarokGym | RagnarokHeart | RagnarokProductImage | RagnarokBeast
+KINDS = {"gym": RagnarokGym, "heart": RagnarokHeart, "product": RagnarokProductImage, "beast": RagnarokBeast}
 
 
 def request(row: Row, now: datetime) -> None:
@@ -250,6 +250,13 @@ async def run(kind: str, row_id: int) -> None:
                     prompt = gym_prompt(row.district, row.profile or "allround", [heart.name for heart in hearts])
                     raw = await generate(prompt, PLOT_REFERENCE.read_bytes())
                 picture = await asyncio.to_thread(cutout, raw, 900)
+            elif kind == "beast":
+                from app.services.ragnarok import beasts
+
+                if not row.name:
+                    await beasts.fill(db, row)
+                raw = await generate(beasts.picture_prompt(row))
+                picture = await asyncio.to_thread(cutout, raw, 900)
             elif kind == "product":
                 description = await describe_food(row.name, row.brand) or f'a portion of "{row.name}"'
                 raw = await generate(product_prompt(description))
@@ -261,7 +268,8 @@ async def run(kind: str, row_id: int) -> None:
                 picture = await asyncio.to_thread(cutout, raw, 520)
             # A new name for every version: the links are cached for a week.
             version = f"e{row.extension or 1}-" if kind == "gym" else ""
-            key = f"ragnarok/{row.user_id}/{kind}-{row.id}-{version}{row.image_attempts}.webp"
+            owner = getattr(row, "user_id", None) or "welt"
+            key = f"ragnarok/{owner}/{kind}-{row.id}-{version}{row.image_attempts}.webp"
             await asyncio.to_thread(store, key, picture)
             row.image_key = key
             row.image_status = "ready"

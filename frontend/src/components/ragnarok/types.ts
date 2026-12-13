@@ -130,6 +130,8 @@ export interface CatalogueItem { key: string; name: string; price: number; line:
 
 export interface RagnarokGym {
   id: number;
+  /** Lost to a creature: no guests, no gold until one of its Herzstücke is trained. */
+  ruined?: boolean;
   district: string;
   district_name: string;
   plot: number;
@@ -220,6 +222,41 @@ export interface RagnarokState {
   heid: RagnarokHeid;
   city: RagnarokCity;
   chronicle: RagnarokLine[];
+  beast?: RagnarokBeastView | null;
+}
+
+export interface BeastHit { label: string; damage: number; crit: boolean; day: string }
+
+export interface BestiaryEntry {
+  name: string | null;
+  mythology: string | null;
+  epithet: string | null;
+  lore: string | null;
+  image: string | null;
+  image_pending: boolean;
+  week: string;
+  outcome?: 'offen' | 'gewonnen' | 'verloren';
+  hp?: number;
+}
+
+/** The creature of the week (Phase 5) and this player's fight against it. */
+export interface RagnarokBeastView extends BestiaryEntry {
+  id: number;
+  district: string;
+  district_name: string;
+  district_acc: string;
+  hp: number;
+  damage: number;
+  seen_damage: number;
+  hits: BeastHit[];
+  starts_on: string;
+  ends_on: string;
+  days_left: number;
+  outcome: 'offen' | 'gewonnen' | 'verloren';
+  loot_gold: number;
+  loot_iron: number;
+  bestiary: BestiaryEntry[];
+  previous: { name: string | null; outcome: string; district_name: string; district_acc: string; loot_gold: number; loot_iron: number } | null;
 }
 
 export type RagnarokResponse = RagnarokState | { access: false };
