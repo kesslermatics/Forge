@@ -2,7 +2,9 @@ import { useState } from 'react';
 import StoryPlayer from '../components/recap/StoryPlayer';
 import RankUpSlide from '../components/sessionStory/RankUpSlide';
 import RankStrip from '../components/ranks/RankStrip';
-import type { ForgeSessionSet, RankEvent, RankExercise, RankThreshold } from '../api/api';
+import RanksSheet from '../components/ranks/RanksSheet';
+import Emblem from '../components/ranks/Emblem';
+import type { ForgeSessionSet, RankEvent, RankExercise, RankOverview, RankThreshold } from '../api/api';
 import { TIERS } from '../components/ranks/rankMath';
 import '../components/recap/recap.css';
 
@@ -28,9 +30,29 @@ const EVENTS: RankEvent[] = [
   { exercise_id: 'c', name: 'Shrugs', from: step(13), to: step(14), percent: 60.3, first: false },
 ];
 
+const ranked = (name: string, division: number, percent: number, weight: number, reps: number): RankExercise => ({
+  ...row, exercise_id: name, name, rank: { ...step(division), percent, live_division: division, falling: false, below_since: null }, best: { weight, reps, date: '2026-12-10', e1rm: 0 },
+});
+const OVERVIEW: RankOverview = {
+  enabled: true, sex: 'm', bodyweight: 63.3, source: '', comparison: 'Nutzer von Strength Level, die ihre Werte selbst eintragen: eher Trainierende als die Gesamtbevölkerung.',
+  overall: { ...step(13), percent: 52.4, count: 8 }, mapping_pending: false,
+  exercises: [ranked('Schrägbank-Curl (KH)', 14, 63.9, 16, 8), ranked('Langhantel-Rudern', 13, 60.0, 62.5, 8), ranked('Shrugs', 13, 59.4, 90, 6),
+    ranked('Schrägbankdrücken', 13, 55.7, 60, 5), ranked('Bizeps-Curl (KH)', 12, 53.9, 16, 7), ranked('Trizepsdrücken', 12, 54.4, 40, 6),
+    ranked('Rumänisches Kreuzheben', 4, 29.7, 65, 6), ranked('EZ-Curl', 3, 23.1, 22.5, 8),
+    { ...row, exercise_id: 'z', name: 'Cable Crunch', rank: null, reason: 'Für diese Übung gibt es keine Normtabelle.', reference: 'x' }],
+};
+
 export default function RanksPreview() {
   const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('view') ?? 'strip');
   const [heavy, setHeavy] = useState(false);
+  if (view === 'home') return <div style={{ background: '#100d0a', minHeight: '100dvh', padding: 20 }}>
+    <header className="flex items-center justify-between gap-3">
+      <div className="min-w-0 flex-1"><p className="text-[13px]" style={{ color: 'rgba(242,236,226,0.55)' }}>Guten Abend,</p><h1 className="forge-display mt-1 truncate text-[38px]" style={{ color: '#f2ece0' }}>Robert</h1></div>
+      <button type="button" className="tap flex shrink-0 flex-col items-center" onClick={() => setView('sheet')}><Emblem tier="platin" step={2} size={46} /><span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]" style={{ color: '#bfe0f2' }}>Platin II</span></button>
+      <span className="flex h-11 w-24 items-center justify-center rounded-full text-[11px]" style={{ color: 'rgba(242,236,226,0.5)', border: '1px dashed rgba(255,154,60,0.3)' }}>Streak</span>
+    </header>
+  </div>;
+  if (view === 'sheet') return <RanksSheet data={OVERVIEW} onClose={() => setView('home')} />;
   if (view === 'story') return <StoryPlayer title="Vorschau" onClose={() => setView('strip')} slides={[{ id: 'ranks', label: 'Neuer Rang', theme: 'night', duration: null, node: <RankUpSlide events={EVENTS} /> }]} />;
   return <div style={{ background: '#100d0a', minHeight: '100dvh', paddingTop: 24 }}>
     <RankStrip row={row} todaySets={[set(70, 8, true), set(75, heavy ? 10 : 6, heavy)]} live />

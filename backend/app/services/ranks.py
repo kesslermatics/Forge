@@ -356,13 +356,23 @@ def exercise_view(row: Standing, held: ForgeExerciseRank | None, context: dict) 
     return out
 
 
+def overall_of(views: list[dict]) -> dict | None:
+    """The average rank: the mean 'stronger than' of every exercise with a rank, on the same ladder."""
+    percents = [row["rank"]["percent"] for row in views if row.get("rank")]
+    if not percents:
+        return None
+    mean = round(sum(percents) / len(percents), 1)
+    return {**describe(division_of(mean)), "percent": mean, "count": len(percents)}
+
+
 def overview(db: Session, user: User) -> dict:
     rows, context = standings(db, user)
     held = {row.exercise_id: row for row in db.query(ForgeExerciseRank).filter(ForgeExerciseRank.user_id == user.id)}
+    views = [exercise_view(row, held.get(row.exercise.id), context) for row in rows]
     return {
         "enabled": context["enabled"], "sex": context["sex"], "bodyweight": context["bodyweight"],
         "source": standards()["source"], "comparison": standards()["comparison"],
-        "exercises": [exercise_view(row, held.get(row.exercise.id), context) for row in rows],
+        "overall": overall_of(views), "exercises": views,
         "mapping_pending": any(row.reason == "unmapped" for row in rows),
     }
 
@@ -488,7 +498,9 @@ def _find(rows: list[dict], name: str) -> dict | None:
 
 async def tool_list_ranks(db: Session, user: User, _args: dict) -> dict:
     data = overview(db, user)
+    overall = data["overall"]
     return {"sex": data["sex"], "bodyweight_kg_7d": data["bodyweight"], "source": data["source"], "comparison_group": data["comparison"],
+            "overall_rank": {"rank": overall["label"], "average_stronger_than_percent": overall["percent"], "from_exercises": overall["count"]} if overall else None,
             "exercises": [{"name": row["name"], "rank": row["rank"]["label"] if row["rank"] else None,
                            "stronger_than_percent": row["rank"]["percent"] if row["rank"] else None,
                            "reference": row["reference_name"], "approximate": row["approximate"], "why_no_rank": row["reason"]}
@@ -552,7 +564,7 @@ RANK_TOOLS = {"list_ranks": tool_list_ranks, "get_exercise_rank": tool_exercise_
 RANK_STATUS_TEXT = {"list_ranks": "Ich schaue mir deine Ränge an.", "get_exercise_rank": "Ich prüfe deinen Rang in dieser Übung.",
                     "get_strength_standards": "Ich lese die Normtabelle.", "get_rank_history": "Ich schaue mir deine Auf- und Abstiege an."}
 RANK_DECLARATIONS = [
-    _declaration("list_ranks", "All exercises with their strength rank (Eisen I … Meister III, Legende) and 'stronger than X %' from the Strength Level standards; for exercises without a rank the reason.", {}),
+    _declaration("list_ranks", "The overall rank (average of all ranked exercises) and every exercise with its strength rank (Eisen I … Meister III, Legende) and 'stronger than X %' from the Strength Level standards; for exercises without a rank the reason.", {}),
     _declaration("get_exercise_rank", "Why the user has a rank in one exercise: best estimated 1RM with set and date, bodyweight, the limits of every step at their bodyweight and what is missing for the next step. Explain from these numbers, never estimate yourself.",
                  {"exercise_name": {"type": "string", "description": "Exact or partial exercise name"}}, ["exercise_name"]),
     _declaration("get_strength_standards", "The Strength Level table of one reference exercise at a sex and bodyweight: the five levels with their percentiles and the derived steps. Says who the comparison group is.",

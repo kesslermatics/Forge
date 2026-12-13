@@ -1432,7 +1432,12 @@ export interface RankExercise {
   best?: { weight: number; reps: number; date: string; e1rm: number };
   next?: RankStep & { table_value: number; reps_at_weight: { weight: number; reps: number } | null; weight_at_reps: Record<string, number> };
 }
-export interface RankOverview { enabled: boolean; sex: 'm' | 'w'; bodyweight: number | null; source: string; comparison: string; exercises: RankExercise[]; mapping_pending: boolean }
+export interface RankOverview {
+  enabled: boolean; sex: 'm' | 'w'; bodyweight: number | null; source: string; comparison: string;
+  /** The average rank: the mean 'stronger than' of all ranked exercises. */
+  overall: (RankStep & { percent: number; count: number }) | null;
+  exercises: RankExercise[]; mapping_pending: boolean;
+}
 export interface RankEvent { exercise_id: string; name: string; from: RankStep | null; to: RankStep; percent: number; first: boolean }
 export const getRanks = () => apiRequest<RankOverview>('/api/forge/ranks', { cache: 'no-store' });
 export const getSessionRanks = (sessionId: string) => apiRequest<{ events: RankEvent[] }>(`/api/forge/ranks/session/${sessionId}`, { cache: 'no-store' });

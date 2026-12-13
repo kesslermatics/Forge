@@ -139,6 +139,9 @@ def test_who_gets_a_rank_promotion_demotion_and_story():
     check({e.reason for e in events} == {"start"} and len(events) == 4, [(e.exercise_id, e.reason) for e in events])
 
     view = ranks.overview(db, user)
+    ranked = [row["rank"]["percent"] for row in view["exercises"] if row["rank"]]
+    check(view["overall"]["count"] == len(ranked) == 4 and abs(view["overall"]["percent"] - sum(ranked) / 4) < 0.06, view["overall"])
+    check(view["overall"]["label"] == ranks.describe(ranks.division_of(view["overall"]["percent"]))["label"], "the average on the same ladder")
     bench_view = next(row for row in view["exercises"] if row["name"] == "Bankdrücken")
     check(bench_view["rank"]["label"].startswith(("Gold", "Platin")) and bench_view["next"]["label"], bench_view["rank"])
     check(len(bench_view["thresholds"]) == 22 and bench_view["thresholds"][0]["label"] == "Eisen I", "every step with its limit")
