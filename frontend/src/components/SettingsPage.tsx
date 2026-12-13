@@ -14,6 +14,7 @@ import { dayMonth, kg } from './profile/format';
 import { DailyTargetsSheet, RulesSheet, WeightGoalSheet } from './profile/GoalSheets';
 import { ApiKeysSheet, GoogleHealthSheet, PersonSheet } from './profile/AccountSheets';
 import ConfirmDialog from './ConfirmDialog';
+import PendingAccounts from './profile/PendingAccounts';
 
 type LayoutContext = { user: UserInfo | null; refreshUser: () => Promise<UserInfo> };
 type Sheet = 'person' | 'weight' | 'targets' | 'rules' | 'health' | 'keys' | null;
@@ -187,6 +188,8 @@ export default function SettingsPage() {
                 detail="Aus: kein Ragnarök-Tab, keine Karte auf Home und keine Seite in der Story nach dem Training. Deine Stadt bleibt erhalten."
                 value={preferences?.ragnarok_enabled} onChange={(value) => void changePreference({ ragnarok_enabled: value })} />
         </Section>
+
+        {user?.is_admin && <PendingAccounts />}
 
         <Section title="App">
             <Row divider={false} icon={<Globe size={18} />} label="Sprache" trailing={

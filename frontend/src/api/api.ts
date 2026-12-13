@@ -104,7 +104,15 @@ export interface UserInfo {
   confirm_weight_increases: boolean;
   /** Warm-up sets keep last time's weight and reps; the coach never changes them. */
   fixed_warmups: boolean;
+  /** Approves new accounts (ADMIN_USERS). */
+  is_admin?: boolean;
 }
+
+/* ── Admin: new accounts wait for approval ─────────────── */
+export interface PendingUser { id: string; username: string; first_name: string | null; created_at: string | null }
+export const getPendingUsers = () => apiRequest<PendingUser[]>('/api/admin/pending-users', { cache: 'no-store' });
+export const approveUser = (id: string) => apiRequest<{ ok: boolean }>(`/api/admin/users/${id}/approve`, { method: 'POST' });
+export const deleteWaitingUser = (id: string) => apiRequest<void>(`/api/admin/users/${id}`, { method: 'DELETE' });
 
 export const getMe = () => apiRequest<UserInfo>('/user/me');
 

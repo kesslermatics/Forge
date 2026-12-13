@@ -33,6 +33,7 @@ class UserResponse(BaseModel):
     training_plan: Optional[list[str]] = None
     confirm_weight_increases: bool = False
     fixed_warmups: bool = False
+    is_admin: bool = False                      # approves new accounts (ADMIN_USERS)
 
     class Config:
         from_attributes = True

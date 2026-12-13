@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
 from app.schemas import UserCreate, UserLogin, UserResponse, Token, MessageResponse
+from app.config import settings
+from app.dependencies import WAITING
 from app.security import hash_password, verify_password, create_access_token
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -29,15 +31,19 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
 
     # Create new user with hashed password
     hashed_pwd = hash_password(user_data.password)
+    admins = {name.strip().casefold() for name in (settings.admin_users or "").split(",") if name.strip()}
     new_user = User(
         username=user_data.username,
-        hashed_password=hashed_pwd
+        hashed_password=hashed_pwd,
+        approved=user_data.username.casefold() in admins,     # everyone else waits for an admin
     )
 
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
 
+    if not new_user.approved:
+        return MessageResponse(message="Konto angelegt. Es wird freigeschaltet, bevor du dich einloggen kannst.")
     return MessageResponse(message="User registered successfully")
 
 
@@ -67,6 +73,8 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if not user.approved:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=WAITING)
     # Create access token
     access_token = create_access_token(data={"sub": str(user.id)})
 

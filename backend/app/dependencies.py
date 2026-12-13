@@ -1,10 +1,12 @@
 """Authentication dependencies for JWT sessions and personal API keys."""
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models import ApiKey, User
 from app.security import api_key_id, decode_access_token, parse_and_verify_api_key
@@ -21,6 +23,18 @@ def _credentials_exception() -> HTTPException:
     )
 
 
+WAITING = "Dein Konto wartet auf Freischaltung."
+
+
+def _waiting_exception() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=WAITING)
+
+
+def is_admin(user: User) -> bool:
+    names = {name.strip().casefold() for name in (settings.admin_users or "").split(",") if name.strip()}
+    return (user.username or "").casefold() in names
+
+
 def _user_from_jwt(credentials: HTTPAuthorizationCredentials | None, db: Session) -> User:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _credentials_exception()
@@ -28,9 +42,15 @@ def _user_from_jwt(credentials: HTTPAuthorizationCredentials | None, db: Session
     user_id = payload.get("sub") if payload is not None else None
     if not user_id:
         raise _credentials_exception()
+    try:
+        user_id = UUID(str(user_id))
+    except ValueError:
+        raise _credentials_exception() from None
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise _credentials_exception()
+    if not user.approved:
+        raise _waiting_exception()
     return user
 
 
@@ -47,6 +67,8 @@ def resolve_api_key_user(value: str | None, db: Session) -> User:
     user = db.query(User).filter(User.id == stored_key.user_id).first()
     if user is None:
         raise _credentials_exception()
+    if not user.approved:
+        raise _waiting_exception()
 
     now = datetime.now(timezone.utc)
     if stored_key.last_used_at is None or stored_key.last_used_at < now - timedelta(hours=1):

@@ -21,7 +21,7 @@ const translations = {
     'login.submitting': { de: 'Wird angemeldet…', en: 'Signing in…' },
     'login.noAccount': { de: 'Noch kein Konto?', en: "Don't have an account?" },
     'login.createOne': { de: 'Registrieren', en: 'Create one' },
-    'login.justRegistered': { de: 'Konto erstellt! Bitte melde dich an.', en: 'Account created! Please sign in.' },
+    'login.justRegistered': { de: 'Konto erstellt! Du kannst dich anmelden, sobald es freigeschaltet ist.', en: 'Account created! You can sign in once it has been approved.' },
 
     'register.subtitle': { de: 'Erstelle dein Konto', en: 'Create your account' },
     'register.username': { de: 'Benutzername', en: 'Username' },

@@ -18,6 +18,7 @@ from app.routes import goals as goals_router
 from app.routes import recaps as recaps_router
 from app.routes import preferences as preferences_router
 from app.routes import ragnarok as ragnarok_router
+from app.routes import admin as admin_router
 from app.mcp_server import mcp, mcp_http_app
 from app.config import settings
 
@@ -48,6 +49,7 @@ from migrate_add_forge_session_training_note import STATEMENTS as _forge_session
 from migrate_add_weight_clothing_seeded import STATEMENTS as _weight_clothing_seeded_migrations
 from migrate_drop_feuerprobe import STATEMENTS as _drop_feuerprobe_migrations
 from migrate_add_ragnarok_economy import STATEMENTS as _ragnarok_economy_migrations
+from migrate_add_user_approval import STATEMENTS as _user_approval_migrations
 
 with engine.connect() as _conn:
     _legacy_migrations = [
@@ -100,6 +102,9 @@ with engine.begin() as _conn:
     for stmt in _drop_feuerprobe_migrations:
         _conn.execute(_sql_text(stmt))
     for stmt in _ragnarok_economy_migrations:
+        _conn.execute(_sql_text(stmt))
+    # users.approved is read by every login and request: migrate before serving.
+    for stmt in _user_approval_migrations:
         _conn.execute(_sql_text(stmt))
 
 # Forge course plans and Google Health are production capabilities. Do not hide
@@ -192,6 +197,7 @@ app.include_router(goals_router.router)
 app.include_router(recaps_router.router)
 app.include_router(preferences_router.router)
 app.include_router(ragnarok_router.router)
+app.include_router(admin_router.router)
 
 
 @app.get("/", tags=["Health"])

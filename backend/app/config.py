@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     recap_model: str = os.getenv("RECAP_MODEL", "")
     # Ragnarök while it is being built: comma-separated usernames that see the game ("*" = everyone).
     ragnarok_users: str = os.getenv("RAGNAROK_USERS", "")
+    # Usernames (comma-separated) that approve new accounts; they are approved themselves when they register.
+    admin_users: str = os.getenv("ADMIN_USERS", "")
     # Pictures made while playing (gym houses, Herzstück devices); about 3.5 US cents each.
     ragnarok_image_model: str = os.getenv("RAGNAROK_IMAGE_MODEL", "google/gemini-3.1-flash-lite-image")
 

@@ -43,6 +43,7 @@ class User(Base):
     # True: warm-up sets keep last time's weight and reps; the coach never changes them.
     fixed_warmups = Column(Boolean, nullable=False, server_default="false", default=False)
     language = Column(String(5), nullable=False, server_default="de")  # "de" or "en"
+    approved = Column(Boolean, nullable=False, default=False, server_default="false")  # new accounts wait for an admin
     weight_clothing_seeded = Column(Boolean, nullable=False, server_default="false")  # default clothing list was created once
     training_plan = Column(JSON, nullable=True)                          # List of workout names in current plan
     created_at = Column(DateTime(timezone=True), server_default=func.now())

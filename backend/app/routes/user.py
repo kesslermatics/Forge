@@ -22,7 +22,7 @@ from app.schemas import (
     TrainingPlanUpdate, TrainingPlanResponse,
     ProfileUpdate, ProfileResponse,
 )
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, is_admin
 from app.security import API_KEY_PREFIX, generate_api_key
 from app.encryption import encrypt_value
 from app.services.google_health_service import (
@@ -55,6 +55,7 @@ async def get_current_user_info(current_user: User = Depends(get_current_user), 
         training_plan=current_user.training_plan,
         confirm_weight_increases=bool(current_user.confirm_weight_increases),
         fixed_warmups=bool(current_user.fixed_warmups),
+        is_admin=is_admin(current_user),
     )
 
 
@@ -143,6 +144,7 @@ async def update_profile(
         height_cm=current_user.height_cm,
         confirm_weight_increases=bool(current_user.confirm_weight_increases),
         fixed_warmups=bool(current_user.fixed_warmups),
+        is_admin=is_admin(current_user),
     )
 
 
