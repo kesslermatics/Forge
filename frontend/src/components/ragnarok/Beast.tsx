@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { GoldIcon, IronIcon } from './Money';
+import { GoldIcon } from './Money';
 import NightSheet from './NightSheet';
 import type { BeastHit, RagnarokBeastView } from './types';
 import { NIGHT, fmt, picture, shortDate } from './theme';
@@ -84,7 +84,7 @@ export function BeastBar({ beast, play, onOpen, onHit, onSeen }: {
         style={{ background: fallen ? NIGHT.goldDeep : `linear-gradient(90deg, #8f2a1c, ${BLOOD})`, boxShadow: share > 0 ? '0 0 10px rgba(224,87,58,0.45)' : undefined }} />
     </div>
     <p className="mt-1 text-[11.5px]" style={{ color: NIGHT.dim }}>
-      {fallen ? <>Beute: {fmt(beast.loot_gold)} Gold und {beast.loot_iron} Eisen</>
+      {fallen ? <>Beute: {fmt(beast.loot_gold)} Gold</>
         : <><span className="forge-number" style={{ color: NIGHT.text }}>{fmt(left)}</span> Leben · greift {beast.district_acc} an</>}
     </p>
     <AnimatePresence>
@@ -103,7 +103,7 @@ export function BeastSheet({ beast, onClose }: { beast: RagnarokBeastView; onClo
   const left = Math.max(0, beast.hp - beast.damage);
   return <NightSheet label={who(beast)} onClose={onClose} title={<>
     <p className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: BLOOD }}>
-      Wesen der Woche{beast.mythology ? ` · ${beast.mythology}` : ''}
+      {beast.wave ? `Ragnarök · Welle ${beast.wave} von 3` : `Wesen der Woche${beast.mythology ? ` · ${beast.mythology}` : ''}`}
     </p>
     <h2 className="forge-display mt-1 text-[30px] leading-[1.05]">{who(beast)}</h2>
     {beast.epithet && <p className="text-[14px]" style={{ color: NIGHT.dim }}>{beast.epithet}</p>}
@@ -116,12 +116,13 @@ export function BeastSheet({ beast, onClose }: { beast: RagnarokBeastView; onClo
     {beast.lore && <p className="mt-3 text-[14.5px] leading-relaxed" style={{ color: NIGHT.text }}>{beast.lore}</p>}
     <p className="mt-4 text-[14px] leading-relaxed" style={{ color: NIGHT.dim }}>
       {fallen
-        ? <>Besiegt. Die Beute liegt schon in deiner Schatzkammer: <span style={{ color: NIGHT.gold }}>{fmt(beast.loot_gold)} Gold</span> und {beast.loot_iron} Eisen. Das nächste Wesen kommt am Montag.</>
+        ? <>Besiegt. Die Beute liegt schon in deiner Schatzkammer: <span style={{ color: NIGHT.gold }}>{fmt(beast.loot_gold)} Gold</span>.{beast.wave ? '' : ' Das nächste Wesen kommt am Montag.'}</>
         : <>Es greift <span style={{ color: NIGHT.text }}>{beast.district_acc}</span> an. Fällt es nicht bis {shortDate(beast.ends_on)}, liegen die Gyms dort in Trümmern,
           bis du eins ihrer Herzstücke wieder trainierst. Noch <span className="forge-number" style={{ color: NIGHT.text }}>{fmt(left)}</span> von {fmt(beast.hp)} Leben.</>}
     </p>
     <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: NIGHT.faint }}>
-      Jeder XP ist ein Treffer: Sätze, Bestwerte, Essen, Protein, Wiegen und dein Trend. Sätze an Herzstücken treffen härter.
+      Jeder XP ist ein Treffer: Sätze, Bestwerte, Essen, Protein, Wiegen und dein Trend. Sätze an Herzstücken treffen härter,
+      {beast.power && beast.power > 1 ? ` und deine Wehrkraft ×${beast.power.toFixed(2).replace('.', ',')} verstärkt jeden Treffer.` : ' und mit jedem Ausbau wächst deine Wehrkraft.'}
     </p>
 
     {beast.hits.length > 0 && <section className="mt-5">
@@ -156,7 +157,7 @@ export function BeastAftermath({ beast }: { beast: RagnarokBeastView }) {
   if (!previous || previous.outcome === 'offen') return null;
   return <p className="mt-1.5 text-[11.5px]" style={{ color: previous.outcome === 'gewonnen' ? NIGHT.gold : NIGHT.danger }}>
     {previous.outcome === 'gewonnen'
-      ? <><GoldIcon size={12} /> {previous.name} besiegt: {fmt(previous.loot_gold)} Gold, <IronIcon size={12} /> {previous.loot_iron} Eisen</>
+      ? <><GoldIcon size={12} /> {previous.name} besiegt: {fmt(previous.loot_gold)} Gold</>
       : <>{previous.name} hat {previous.district_acc} verwüstet. Trainiere dort ein Herzstück, dann steht alles wieder.</>}
   </p>;
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   buyRagnarokItem, collectRagnarokGold, foundRagnarokGym, getRagnarok, getRagnarokChronicle, getRagnarokHeid, markRagnarokSeen, placeRagnarokBar,
-  placeRagnarokHeart, removeRagnarokBar, removeRagnarokItem, seenRagnarokBeast, seenRagnarokReviews, takeDownRagnarokHeart, upgradeRagnarokGym,
+  placeRagnarokHeart, removeRagnarokBar, removeRagnarokItem, buildRagnarokWalhall, seenRagnarokBeast, seenRagnarokReviews, takeDownRagnarokHeart, upgradeRagnarokGym,
 } from '../../api/api';
 import RagnarokScreen from './RagnarokScreen';
 import type { CityActions } from './RagnarokScreen';
@@ -39,6 +39,7 @@ export default function RagnarokPage() {
     barRemove: async (gymId, key) => { await removeRagnarokBar(gymId, key); await reload(); },
     seenReviews: async (gymId) => { await seenRagnarokReviews(gymId); await reload(); },
     seenBeast: async (fightId, damage) => { await seenRagnarokBeast(fightId, damage); },
+    buildWalhall: async () => { await buildRagnarokWalhall(); await reload(); },
   }), [reload]);
 
   // While a house or a device is being made, look again every few seconds until it stands.

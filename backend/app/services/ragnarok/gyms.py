@@ -57,6 +57,10 @@ def found(db: Session, profile: RagnarokProfile, district: str, plot: int) -> Ra
     if len(existing) >= city.gym_places(profile.stage):
         upcoming = city.next_place_title(profile.stage)
         raise GymError(f"Kein freier Gym-Platz. Der nächste kommt mit dem Titel {upcoming}." if upcoming else "Alle Gym-Plätze sind vergeben.")
+    cost = economy.found_cost(len(existing))
+    if (profile.gold or 0) < cost:
+        raise GymError(f"Für ein weiteres Gym fehlen noch {cost - (profile.gold or 0)} Gold.")
+    profile.gold = (profile.gold or 0) - cost
     gym = RagnarokGym(user_id=profile.user_id, district=district, plot=plot, image_status="none", image_attempts=0, extension=1)
     db.add(gym)
     db.flush()
@@ -135,11 +139,9 @@ def upgrade(db: Session, profile: RagnarokProfile, gym_id: int, view: dict, now:
     step = economy.next_extension(gym.extension or 1)
     if step is None:
         raise GymError("Dieses Gym ist voll ausgebaut.")
-    wallet = view["wallet"]
-    if wallet["gold"] < step["gold"] or wallet["iron"] < step["iron"]:
-        raise GymError(f"Für den Ausbau fehlen noch {max(0, step['gold'] - wallet['gold'])} Gold und {max(0, step['iron'] - wallet['iron'])} Eisen.")
+    if (profile.gold or 0) < step["gold"]:
+        raise GymError(f"Für den Ausbau fehlen noch {step['gold'] - (profile.gold or 0)} Gold.")
     profile.gold -= step["gold"]
-    profile.iron_spent = (profile.iron_spent or 0) + step["iron"]
     gym.extension = step["stage"]
     gym.image_attempts = 0
     images.request(gym, now)
@@ -273,11 +275,8 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
     # Eisen: one per training day with a new best since the founding, two per passed trial.
     record_dates = {day for days in records.values() for day in days}
     passed = db.query(RagnarokTrial).filter(RagnarokTrial.user_id == profile.user_id, RagnarokTrial.status == "bestanden").count()
-    won = db.query(RagnarokFight).filter(RagnarokFight.user_id == profile.user_id, RagnarokFight.outcome == "gewonnen").count()
-    iron_earned = economy.iron_earned(len(record_dates), passed, won)
-    wallet = {"gold": profile.gold or 0, "iron": max(0, iron_earned - (profile.iron_spent or 0)), "iron_earned": iron_earned,
-              "iron_from_records": len(record_dates), "iron_from_trials": passed * economy.IRON_PER_TRIAL,
-              "iron_from_beasts": won * economy.IRON_PER_BEAST}
+    wallet = {"gold": profile.gold or 0, "record_days": len(record_dates), "passed_trials": passed}
+    year = year_view(db, profile, gyms, snapshot.today)
 
     def heart_view(heart: RagnarokHeart) -> dict:
         info = infos.get(heart.exercise_key)
@@ -373,6 +372,8 @@ def view(db: Session, profile: RagnarokProfile, snapshot: Snapshot, staples: lis
         "hearts_per_gym": city.HEARTS_PER_GYM,
         "ready": ready,
         "wallet": wallet,
+        "year": year,
+        "found_cost": economy.found_cost(len(gyms)),
         "catalogue": [{"key": i.key, "name": i.name, "price": i.price, "line": i.line,
                        "likes": [economy.RESIDENT_LABEL[k] for k, v in sorted(i.likes.items(), key=lambda kv: -kv[1]) if v >= 0.15]}
                       for i in economy.CATALOGUE.values()],
@@ -396,3 +397,58 @@ def due_reviews(db: Session, profile: RagnarokProfile, shown: dict, now: datetim
         out.append(reviews.plan(db, gym, gym_view, city.DISTRICTS[gym.district]["residents"], items,
                                 [b["name"] for b in gym_view["bar"]], now))
     return out
+
+
+# ── the year 2027: gold for deeds, Wehrkraft, Walhall ────────────────────────────
+
+def power_of(gyms: list[RagnarokGym], walhall: int) -> float:
+    """Wehrkraft: opened gyms that stand (ruins do not fight), their extensions and Walhall."""
+    return economy.wehrkraft([g.extension or 1 for g in gyms if g.opened_at and not g.ruined_at], walhall or 0)
+
+
+def credit_deeds(db: Session, profile: RagnarokProfile, record_days: int) -> int:
+    """Gold for every record day and passed trial, paid once. The first time, the old Eisen is changed into gold."""
+    passed = db.query(RagnarokTrial).filter(RagnarokTrial.user_id == profile.user_id, RagnarokTrial.status == "bestanden").count()
+    if not profile.deeds_synced:
+        won = db.query(RagnarokFight).filter(RagnarokFight.user_id == profile.user_id, RagnarokFight.outcome == "gewonnen").count()
+        old_iron = max(0, record_days + 2 * passed + 2 * won - (profile.iron_spent or 0))
+        paid = economy.GOLD_PER_OLD_IRON * old_iron
+        profile.records_paid, profile.trials_paid, profile.deeds_synced = record_days, passed, True
+    else:
+        paid = (economy.GOLD_PER_RECORD_DAY * max(0, record_days - (profile.records_paid or 0))
+                + economy.GOLD_PER_TRIAL * max(0, passed - (profile.trials_paid or 0)))
+        profile.records_paid = max(profile.records_paid or 0, record_days)
+        profile.trials_paid = max(profile.trials_paid or 0, passed)
+    profile.gold = (profile.gold or 0) + paid
+    db.flush()
+    return paid
+
+
+def build_walhall(db: Session, profile: RagnarokProfile) -> int:
+    cost = economy.walhall_next(profile.walhall or 0)
+    if cost is None:
+        raise GymError("Walhall ist vollendet.")
+    if (profile.gold or 0) < cost:
+        raise GymError(f"Für den nächsten Abschnitt fehlen noch {cost - (profile.gold or 0)} Gold.")
+    profile.gold -= cost
+    profile.walhall = (profile.walhall or 0) + 1
+    db.flush()
+    return profile.walhall
+
+
+def year_view(db: Session, profile: RagnarokProfile, gyms: list[RagnarokGym], today) -> dict:
+    power = power_of(gyms, profile.walhall or 0)
+    fights = (db.query(RagnarokFight, RagnarokBeast).join(RagnarokBeast, RagnarokFight.beast_id == RagnarokBeast.id)
+              .filter(RagnarokFight.user_id == profile.user_id, RagnarokBeast.week_start >= economy.RAGNAROK_START).all())
+    waves = []
+    for wave in economy.RAGNAROK:
+        fought = next((f for f, b in fights if b.week_start == wave["start"]), None)
+        waves.append({"name": wave["name"], "start": wave["start"].isoformat(), "end": wave["end"].isoformat(), "factor": wave["factor"],
+                      "outcome": fought.outcome if fought else None, "beats": power >= wave["factor"]})
+    return {
+        "season": economy.season(today), "walhall": profile.walhall or 0, "walhall_stages": economy.WALHALL_STAGES,
+        "walhall_next": economy.walhall_next(profile.walhall or 0), "wehrkraft": power, "forecast": economy.forecast(power),
+        "ragnarok_start": economy.RAGNAROK_START.isoformat(), "year_end": economy.YEAR_END.isoformat(),
+        "weeks_left": max(0, -(-(economy.RAGNAROK_START - today).days // 7)), "waves": waves,
+        "won_waves": sum(1 for w in waves if w["outcome"] == "gewonnen"),
+    }

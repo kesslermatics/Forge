@@ -8,7 +8,7 @@ import { haptic } from '../navigation';
 import Residents from './Residents';
 import Rune from './Rune';
 import type { HeidPose, RagnarokBeastView, RagnarokCity, RagnarokDistrict, RagnarokGym } from './types';
-import { NIGHT, asset, picture } from './theme';
+import { NIGHT, asset, picture, walhallImage } from './theme';
 import { useCamera } from './useCamera';
 import type { Camera } from './useCamera';
 
@@ -42,7 +42,7 @@ const place = (x: number, y: number, w: number, extra?: CSSProperties): CSSPrope
 
 export type PlotTap = { district: RagnarokDistrict; plot: number; gym: RagnarokGym | null };
 
-export default function City({ stageImage, stageName, city, trialOpen, runeAlert, heidPose, onPlot, onRunestone, onHeid, onSchmiede, onCollect, beast, flinch = 0 }: {
+export default function City({ stageImage, stageName, city, trialOpen, runeAlert, heidPose, onPlot, onRunestone, onHeid, onSchmiede, onCollect, beast, flinch = 0, onWalhall }: {
   stageImage: string;
   stageName: string;
   city: RagnarokCity;
@@ -56,6 +56,7 @@ export default function City({ stageImage, stageName, city, trialOpen, runeAlert
   onCollect?: (gym: RagnarokGym) => Promise<number>;
   beast?: RagnarokBeastView | null;
   flinch?: number;
+  onWalhall?: () => void;
 }) {
   const backdrop = useRef<HTMLDivElement>(null);
   const moveBackdrop = useCallback((cam: Camera) => {
@@ -103,6 +104,15 @@ export default function City({ stageImage, stageName, city, trialOpen, runeAlert
       {city.districts.map((district) => <District key={district.key} district={district} freePlace={freePlace} onPlot={onPlot} onCollect={onCollect}
         attacker={beast && beast.outcome === 'offen' && beast.district === district.key ? (beast.name ?? 'Ein Schatten') : null}
         beast={beast && beast.district === district.key ? beast : null} flinch={flinch} />)}
+
+      {city.year && <button type="button" aria-label={`Walhall, Abschnitt ${city.year.walhall} von ${city.year.walhall_stages}`}
+        onClick={() => { haptic('tap'); onWalhall?.(); }} className="rg-building"
+        style={{ ...place(CENTRE.x, 150, city.year.walhall ? 520 : 300, { height: city.year.walhall ? 470 : 240 }), zIndex: 1 }}>
+        <img src={walhallImage(city.year.walhall)} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom"
+          style={{ filter: city.year.walhall ? 'drop-shadow(0 0 40px rgba(243,196,107,0.35))' : 'brightness(0.75)', opacity: city.year.walhall ? 1 : 0.85 }} />
+        <span className="forge-display pointer-events-none absolute inset-x-0 -bottom-9 text-center uppercase"
+          style={{ fontSize: 30, letterSpacing: '0.14em', color: NIGHT.gold, textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>Walhall</span>
+      </button>}
 
       <button type="button" aria-label={`Schmiede, ${stageName}`} onClick={() => { haptic('tap'); onSchmiede(); }}
         className="rg-building" style={place(CENTRE.x, CENTRE.y - 290, 540, { height: 480 })}>

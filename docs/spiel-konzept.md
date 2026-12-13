@@ -419,3 +419,17 @@ Gegenüber Abschnitt 5 vereinfacht, nach der Frage, ob das Spiel das Training st
 - **Karte auf Home** (`GET /api/ragnarok/summary`): das Wesen mit Leiste und Ziel, darunter eine Zeile nur, wenn etwas wartet (Trümmer, Prüfung, mindestens 20 Gold, neue Bewertungen). Tipp öffnet Ragnarök.
 - **Heid erklärt alles**: feste Texte zu Trümmern, Gyms, Wesen, Herzstücken und Pflege, Gold und Ruf, Ausstattung und Theke, Ausbau und Eisen, Schmiede und Prüfungen. Jedes Thema einmal von selbst, sobald es zählt (eins pro Besuch, gespeichert in `ragnarok_profiles.tutorials`), und jederzeit über „Frag Heid“ (Tipp auf Heid).
 - **Offen:** Rückblicke mit Stadt und Kämpfen (7c), Saisons.
+
+## 17. Das Jahr 2027: eine Währung, Walhall, Ragnarök (13.12.2026, entschieden und gebaut)
+
+Ragnarök ist ein Event für ein Jahr: Dezember 2026 ist der Prolog, am 31.12.2027 wird die Stadt archiviert, danach kommt ein neues Spiel. Matti spielt dasselbe Event in seiner eigenen Stadt.
+
+- **Nur noch Gold.** Eisen ist weg (das vorhandene wurde einmal zu je 100 Gold). Gold kommt von Gästen, für jeden Tag mit neuem Bestwert (60), jede bestandene Prüfung (400) und jedes besiegte Wesen (so viel wie seine Kraft, mindestens 300).
+- **Investition:** Gyms gründen (das erste gratis, dann 1.000 / 4.000 / 9.000 / 16.000 …), Ausbau II bis V (1.200 / 3.500 / 8.000 / 16.000, jede Stufe +55 % Gäste), Ausstattung 500 bis 2.000. Herzstück-Stufen zählen das ganze Jahr (Qualität 1 + 0,22 · √Summe der Stufen, ohne Deckel).
+- **Walhall** hinter der Schmiede, das Ziel des Jahres: 8 Abschnitte für zusammen 340.000 Gold (13.000 bis 72.000), jeder mit eigenem Bild.
+- **Wehrkraft** multipliziert jeden Treffer: +4 % je Ausbaustufe, +5 % je weiterem eröffneten Gym, +6 % je Walhall-Abschnitt; Gyms in Trümmern zählen nicht.
+- **Die Wesen wachsen** bis Ragnarök um 80 %. Eine Niederlage legt das Viertel in Trümmer und kostet jedes Gym dort sein teuerstes Stück Ausstattung.
+- **Ragnarök** vor Weihnachten: Fenrir (15.–21.11.), Jörmungandr (22.–28.11.), Surtr (29.11.–5.12.), Leben das 1,6- / 1,9- / 2,3-fache einer normalen Woche des Spielers. Danach Julfrieden ohne Wesen bis Silvester.
+- **Im Blick:** Kopfzeile „Walhall 3/8 · ×1,42 · noch 41 Wochen“; das Walhall-Blatt zeigt, welche Welle mit einer normalen Woche schon fällt.
+- **Durchgerechnet** (Simulation, 3 Spielertypen × 20 Läufe): regulär (3 Einheiten pro Woche) vollendet Walhall Mitte November, stark im September, schwach schafft etwa 6 von 8. Niederlagen im Jahr: etwa 6 / 2 / 13.
+- **Noch offen:** Epilog mit Schlussgemälde je nach geschafften Wellen und das Archiv am 31.12.2027 (vor November 2027 bauen), Pause (Phase 8).

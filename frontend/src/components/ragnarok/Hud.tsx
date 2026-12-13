@@ -1,21 +1,23 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { ScrollText } from 'lucide-react';
-import type { RagnarokStage } from './types';
-import { GoldIcon, IronIcon } from './Money';
+import type { RagnarokStage, RagnarokYear } from './types';
+import { GoldIcon } from './Money';
 import { NIGHT, fmt } from './theme';
 
 /**
  * The head of the city: Schmiede stage and title, the XP bar to the next stage and this week's XP. When the
  * XP reach the next stage the bar glows full: the trial waits at the Runenstein.
  */
-export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, trialWaiting, wallet, children }: {
+export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, trialWaiting, wallet, year, onWalhall, children }: {
   stage: RagnarokStage;
   shownXp: number;
   weekXp: number;
   onChronicle: () => void;
   onRunestone: () => void;
   trialWaiting: boolean;
-  wallet?: { gold: number; iron: number };
+  wallet?: { gold: number };
+  year?: RagnarokYear;
+  onWalhall?: () => void;
   children?: React.ReactNode;
 }) {
   const reduce = useReducedMotion();
@@ -55,10 +57,13 @@ export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, 
             <motion.span key={wallet.gold} initial={reduce ? false : { scale: 1.35, color: NIGHT.gold }} animate={{ scale: 1, color: NIGHT.text }}
               className="forge-number text-[15px]">{fmt(wallet.gold)}</motion.span>
           </span>
-          <span className="flex items-center gap-1.5" aria-label={`${wallet.iron} Eisen`}>
-            <IronIcon size={17} /><span className="forge-number text-[15px]" style={{ color: NIGHT.text }}>{fmt(wallet.iron)}</span>
-          </span>
+
         </div>}
+        {year && <button type="button" onClick={onWalhall} aria-label="Walhall und Ragnarök" className="tap pointer-events-auto mt-1 block max-w-full truncate text-left text-[12.5px]" style={{ color: NIGHT.dim }}>
+          Walhall <span className="forge-number" style={{ color: NIGHT.gold }}>{year.walhall}/{year.walhall_stages}</span>
+          {' · '}×{year.wehrkraft.toFixed(2).replace('.', ',')}
+          {' · '}{yearLine(year)}
+        </button>}
         {children}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2 pt-0.5">
@@ -74,4 +79,11 @@ export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, 
       </div>
     </div>
   </div>;
+}
+
+function yearLine(year: RagnarokYear): string {
+  if (year.season === 'ragnarok') return 'Ragnarök hat begonnen';
+  if (year.season === 'julfrieden') return 'Julfrieden';
+  if (year.season === 'vorbei') return 'Das Jahr ist vorbei';
+  return year.weeks_left === 1 ? 'Ragnarök in einer Woche' : `noch ${year.weeks_left} Wochen`;
 }

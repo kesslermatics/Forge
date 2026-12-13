@@ -65,7 +65,14 @@ def test_founding_and_herzstuecke():
     except gyms.GymError as error:
         check("Bonde" in str(error), error)
     profile.stage = 4
+    try:
+        gyms.found(db, profile, "markt", 0)
+        raise AssertionError("the second gym costs gold")
+    except gyms.GymError as error:
+        check("Gold" in str(error), error)
+    profile.gold = 1000
     second = gyms.found(db, profile, "markt", 0)
+    check(profile.gold == 0, "paid for the second gym")
     try:
         gyms.found(db, profile, "hafen", 1)
         raise AssertionError("plot taken")

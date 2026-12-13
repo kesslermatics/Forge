@@ -1,5 +1,5 @@
-"""Ragnarök Phase 3 and 4 on SQLite: guests and gold (piling up, capped, collected), Eisen from bests and trials,
-equipment, extensions (gold and Eisen, more places, a new picture from the old one), reviews (guest, stars, the
+"""Ragnarök Phase 3 and 4 on SQLite: guests and gold (piling up, capped, collected), gold for bests and trials,
+equipment, extensions (gold, more places, a new picture from the old one), Walhall and the year, reviews (guest, stars, the
 LLM's text or Python's own line, reputation, unseen) and the bar from the player's real staples.
 
     cd backend && venv/bin/python -m pytest tests/test_ragnarok_economy.py
@@ -34,18 +34,27 @@ def test_pure_economy():
     base = dict(mix=mix, profile="eisenkeller", items=[], levels=[0, 0, 0], states=["aktiv"] * 3, stars=None, extension=1, shared=False)
     plain = economy.guests_per_day(**base)
     check(15 < plain < 20, plain)                                        # about 18 guests (35 gold) in a fresh harbour gym
-    check(economy.guests_per_day(**{**base, "levels": [5, 5, 5]}) > plain * 2, "levels draw guests")
+    check(economy.guests_per_day(**{**base, "levels": [5, 5, 5]}) > plain * 1.8, "levels draw guests")
     check(economy.guests_per_day(**{**base, "states": ["staubig"] * 3}) == 0.0, "dusty gyms are empty")
     check(economy.guests_per_day(**{**base, "profile": "zirkel"}) < plain * 0.6, "a circuit house in the harbour is quiet")
     check(economy.guests_per_day(**{**base, "shared": True}) == plain * economy.SAME_PROFILE_SHARE, "competition")
-    check(economy.guests_per_day(**{**base, "extension": 3}) == plain * 1.5, "room")
+    check(abs(economy.guests_per_day(**{**base, "extension": 3}) - plain * 2.1) < 1e-9, "room: +55 % a stage")
+    check(economy.quality([25]) == 2.1 and economy.quality([100]) > economy.quality([50]) > economy.quality([25]), "levels count all year")
     per_day = economy.gold_per_day(plain)
     check(economy.stored_gold(per_day, 12) == int(per_day / 2) and economy.stored_gold(per_day, 500) == economy.store_capacity(per_day), "store")
     check(economy.stars_for(1.2, 1.0) == 5 and economy.stars_for(0.3, 0.0) == 1, "stars")
     check(economy.wishes("aeltere", []) == ["Zirkelring", "Laufbänder"], economy.wishes("aeltere", []))
-    check(economy.next_extension(1) == {"stage": 2, "gold": 300, "iron": 3} and economy.next_extension(5) is None, "extensions")
+    check(economy.next_extension(1) == {"stage": 2, "gold": 1200} and economy.next_extension(5) is None, "extensions")
+    check(economy.found_cost(0) == 0 and economy.found_cost(1) == 1000 and economy.found_cost(2) == 4000, "founding")
     check(economy.hearts_capacity(3) == 5 and economy.equipment_capacity(1) == 2 and economy.bar_capacity(2) == 3, "capacities")
-    check(economy.iron_earned(5, 2) == 9, "iron")
+    check(economy.wehrkraft([1], 0) == 1.0 and economy.wehrkraft([4, 4, 3], 8) == 1.9, "Wehrkraft")
+    check(economy.forecast(1.0) == 0 and economy.forecast(1.95) == 2 and economy.forecast(2.4) == 3, "forecast")
+    from datetime import date
+    check(economy.season(date(2026, 12, 20)) == "prolog" and economy.season(date(2027, 6, 1)) == "jahr", "seasons")
+    check(economy.season(date(2027, 11, 20)) == "ragnarok" and economy.season(date(2027, 12, 24)) == "julfrieden", "no creatures at Christmas")
+    check(economy.growth(economy.YEAR_START) == 1.0 and economy.growth(date(2027, 11, 15)) == 1.8, "creatures grow")
+    check(economy.wave_on(date(2027, 11, 23))["name"] == "Jörmungandr" and economy.wave_on(date(2027, 12, 6)) is None, "waves")
+    check(sum(economy.WALHALL_COSTS) == 340000 and economy.walhall_next(8) is None, "Walhall")
     check(economy.category("ESN Designer Whey Vanille") == "shake" and economy.category("Skyr natur") == "quark", "categories")
     check(economy.category("Haferflocken zart") == "hafer" and economy.category("Hähnchenbrustfilet") == "fleisch", "categories 2")
     check(economy.category("Gemüsepfanne") == "teller", "fallback")
@@ -80,12 +89,12 @@ def data_snapshot(db, gym, at):
     return data.load_snapshot(db, gym.user.id, TODAY, moment=at)
 
 
-def test_gold_eisen_equipment_and_extension():
+def test_gold_deeds_equipment_extension_and_walhall():
     Session = setup_db()
     db = Session()
     gym = Gym(db)
     gym.history()
-    gym.session(TODAY, bench=(55.0, 10), pullups=10)             # two bests today: Eisen
+    gym.session(TODAY, bench=(55.0, 10), pullups=10)             # two bests today: a record day
     profile, first = _opened(db, gym)
     row = db.get(RagnarokGym, first.id)
     row.gold_collected_at = moment(TODAY)
@@ -95,7 +104,7 @@ def test_gold_eisen_equipment_and_extension():
     house = shown["gyms"][0]
     check(house["economy"]["guests_per_day"] > 0 and 0 < house["economy"]["stored"] < house["economy"]["capacity"], house["economy"])
     check(house["capacity"] == 3 and house["equipment_capacity"] == 2 and house["bar_capacity"] == 2, "capacities")
-    check(shown["wallet"]["iron_from_records"] == 1 and shown["wallet"]["iron"] == 1, shown["wallet"])     # one day with bests
+    check(shown["wallet"]["record_days"] == 1 and shown["year"]["walhall"] == 0 and shown["year"]["wehrkraft"] == 1.0, shown["year"])
     amount = gyms.collect(db, profile, first.id, shown, at)
     check(amount == house["economy"]["stored"] and profile.gold == amount, (amount, profile.gold))
     again, _ = _view(db, gym, profile, hours=12)
@@ -109,10 +118,10 @@ def test_gold_eisen_equipment_and_extension():
         raise AssertionError("too expensive")
     except gyms.GymError as error:
         check("Gold" in str(error), error)
-    profile.gold = 1000
+    profile.gold = 2000
     before = again["gyms"][0]["economy"]["likes"]["arbeiter"]
     gyms.buy(db, profile, first.id, "kreide")
-    check(profile.gold == 850, profile.gold)
+    check(profile.gold == 1500, profile.gold)
     after, _ = _view(db, gym, profile, hours=12)
     check(after["gyms"][0]["economy"]["likes"]["arbeiter"] > before, "chalk draws workers")
     try:
@@ -127,24 +136,33 @@ def test_gold_eisen_equipment_and_extension():
     except gyms.GymError as error:
         check("Ausbau" in str(error), error)
 
-    # an extension needs Eisen too: two passed trials bring four
+    # an extension costs gold only; deeds pay gold: the first time old Eisen is changed, then every new record day and trial
     try:
         gyms.upgrade(db, profile, first.id, after, at)
-        raise AssertionError("not enough Eisen")
+        raise AssertionError("not enough gold")
     except gyms.GymError as error:
-        check("Eisen" in str(error), error)
+        check("Gold" in str(error), error)
+    gold = profile.gold
+    check(gyms.credit_deeds(db, profile, 1) == 100 and profile.gold == gold + 100, profile.gold)    # one old Eisen
     for stage in (2, 3):
         db.add(RagnarokTrial(user_id=gym.user.id, stage=stage, area="training", template="trainingstage", params={}, task="x",
                              starts_at=at, due_on=TODAY, status="bestanden"))
     db.commit()
-    rich, _ = _view(db, gym, profile, hours=12)
-    check(rich["wallet"]["iron"] == 5, rich["wallet"])
-    jobs = gyms.upgrade(db, profile, first.id, rich, at)
+    check(gyms.credit_deeds(db, profile, 2) == 60 + 2 * 400 and gyms.credit_deeds(db, profile, 2) == 0, "paid once")
+    jobs = gyms.upgrade(db, profile, first.id, after, at)
     house = db.get(RagnarokGym, first.id)
     check(jobs == [("gym", first.id)] and house.extension == 2 and house.image_status == "pending", jobs)
-    check(profile.gold == 850 - 250 - 300 and profile.iron_spent == 3, (profile.gold, profile.iron_spent))
+    check(profile.gold == 1500 - 800 + 100 + 860 - 1200, profile.gold)
     bigger, _ = _view(db, gym, profile, hours=12)
-    check(bigger["gyms"][0]["capacity"] == 4 and bigger["gyms"][0]["equipment_capacity"] == 3 and bigger["wallet"]["iron"] == 2, bigger["wallet"])
+    check(bigger["gyms"][0]["capacity"] == 4 and bigger["gyms"][0]["equipment_capacity"] == 3 and bigger["year"]["wehrkraft"] == 1.04, bigger["year"])
+    profile.gold = 13000
+    check(gyms.build_walhall(db, profile) == 1 and profile.gold == 0, "the first stage of Walhall")
+    try:
+        gyms.build_walhall(db, profile)
+        raise AssertionError("Walhall needs gold")
+    except gyms.GymError as error:
+        check("Gold" in str(error), error)
+    profile.gold = 2000
     gyms.buy(db, profile, first.id, "spiegel")
 
 
@@ -344,7 +362,8 @@ def test_api():
         collected = client.post(f"/api/ragnarok/gyms/{gym_id}/collect")
         check(collected.status_code == 200 and "gold" in collected.json(), collected.text)
         check(client.post(f"/api/ragnarok/gyms/{gym_id}/equipment", json={"item": "sauna"}).status_code == 400, "too expensive")
-        check(client.post(f"/api/ragnarok/gyms/{gym_id}/upgrade").status_code == 400, "no Eisen yet")
+        check(client.post(f"/api/ragnarok/gyms/{gym_id}/upgrade").status_code == 400, "not enough gold yet")
+        check(client.post("/api/ragnarok/walhall").status_code == 400, "Walhall needs gold")
         key = state["city"]["recipes"][0]["key"]
         check(client.post(f"/api/ragnarok/gyms/{gym_id}/bar", json={"staple_key": key}).status_code == 200, "bar")
         check(any("gym bar" in p and "a bowl of" in p for p in prompts), prompts[-1:])

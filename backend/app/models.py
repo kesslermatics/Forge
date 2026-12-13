@@ -815,6 +815,10 @@ class RagnarokProfile(Base):
     gold = Column(Integer, nullable=False, default=0, server_default="0")        # collected from the gyms, not yet spent
     iron_spent = Column(Integer, nullable=False, default=0, server_default="0")  # Eisen is earned by deeds (counted), only spending is stored
     tutorials = Column(JSON, nullable=False, default=list, server_default="[]")  # Heid's explanations already shown (Phase 7)
+    walhall = Column(Integer, nullable=False, default=0, server_default="0")      # built stages of Walhall (0–8), the goal of 2027
+    records_paid = Column(Integer, nullable=False, default=0, server_default="0")  # record days already paid out in gold
+    trials_paid = Column(Integer, nullable=False, default=0, server_default="0")   # passed trials already paid out in gold
+    deeds_synced = Column(Boolean, nullable=False, default=False, server_default="false")  # old Eisen changed into gold
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 

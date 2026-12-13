@@ -1444,6 +1444,7 @@ export interface RagnarokStrike {
 }
 export const getRagnarokSummary = () => apiRequest<RagnarokSummary>('/api/ragnarok/summary', { cache: 'no-store' });
 export const getRagnarokStrike = (sessionId: string) => apiRequest<{ strike: RagnarokStrike | null }>(`/api/ragnarok/strike/${sessionId}`, { cache: 'no-store' });
+export const buildRagnarokWalhall = () => apiRequest<{ walhall: number }>('/api/ragnarok/walhall', { method: 'POST' });
 export const seenRagnarokBeast = (fightId: number, damage: number) =>
   apiRequest<{ ok: boolean }>('/api/ragnarok/beast/seen', { method: 'POST', body: JSON.stringify({ fight_id: fightId, damage }) });
 export const placeRagnarokBar = (gymId: number, stapleKey: string) =>

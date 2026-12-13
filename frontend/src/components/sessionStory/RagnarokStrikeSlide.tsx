@@ -31,7 +31,7 @@ export default function RagnarokStrikeSlide({ strike }: { strike: RagnarokStrike
           style={{ background: `linear-gradient(90deg, #8f2a1c, ${BLOOD})` }} />
       </div>
       <p className="mt-2 text-[14px]" style={{ color: 'var(--recap-dim)' }}>
-        {strike.fell ? <span style={{ color: GOLD }}>{name} ist gefallen. Beute: {fmt(strike.beast.loot_gold)} Gold und {strike.beast.loot_iron} Eisen.</span>
+        {strike.fell ? <span style={{ color: GOLD }}>{name} ist gefallen. Beute: {fmt(strike.beast.loot_gold)} Gold.</span>
           : strike.outcome === 'gewonnen' ? `${name} war schon besiegt.`
           : <>Noch <span className="forge-number" style={{ color: 'var(--recap-fg)' }}>{fmt(Math.max(0, strike.hp - strike.after))}</span> Leben · greift {strike.beast.district_acc} an · {strike.beast.days_left === 1 ? 'letzter Tag' : `noch ${strike.beast.days_left} Tage`}</>}
       </p>

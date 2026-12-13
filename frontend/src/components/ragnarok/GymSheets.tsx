@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { GoldIcon, IronIcon, Stars } from './Money';
+import { GoldIcon, Stars } from './Money';
 import NightSheet from './NightSheet';
 import type { BarProduct, CatalogueItem, RagnarokCity, RagnarokDistrict, RagnarokGym, RagnarokHeart, ReadyExercise, ResidentType } from './types';
 import { NIGHT, asset, fmt, picture, shortDate } from './theme';
@@ -63,7 +63,10 @@ export function FoundSheet({ district, city, busy, error, onFound, onClose }: {
       {city.places.next_title ? ` Der nächste kommt mit dem Titel ${city.places.next_title}.` : ''}
     </p>}
     {error && <p className="mt-3 text-[13px]" style={{ color: NIGHT.danger }}>{error}</p>}
-    {free && <div className="mt-5 flex justify-end"><Action onClick={onFound} busy={busy}>Gym gründen</Action></div>}
+    {free && (city.found_cost ?? 0) > 0 && <p className="mt-3 text-[14px]" style={{ color: NIGHT.dim }}>
+      Ein weiteres Gym kostet <span style={{ color: NIGHT.gold }}>{fmt(city.found_cost ?? 0)} Gold</span>. Es bringt ein ganz neues Einkommen.
+    </p>}
+    {free && <div className="mt-5 flex justify-end"><Action onClick={onFound} busy={busy} disabled={(city.wallet?.gold ?? 0) < (city.found_cost ?? 0)}>Gym gründen</Action></div>}
   </NightSheet>;
 }
 
@@ -142,7 +145,7 @@ export function GymSheet({ gym, city, busy, error, actions, onClose }: {
 }) {
   const [mode, setMode] = useState<'main' | 'pick' | 'shop' | 'bar'>('main');
   const free = gym.capacity - gym.hearts.length;
-  const wallet = city.wallet ?? { gold: 0, iron: 0, iron_earned: 0, iron_from_records: 0, iron_from_trials: 0 };
+  const wallet = city.wallet ?? { gold: 0 };
   const economy = gym.economy;
   const areas = useMemo(() => {
     const out = new Map<string, RagnarokHeart[]>();
@@ -245,7 +248,7 @@ export function GymSheet({ gym, city, busy, error, actions, onClose }: {
   }
 
   const next = gym.next_extension ?? null;
-  const canUpgrade = Boolean(next && wallet.gold >= next.gold && wallet.iron >= next.iron);
+  const canUpgrade = Boolean(next && wallet.gold >= next.gold);
   const equipment = gym.equipment ?? [];
   const bar = gym.bar ?? [];
   const likes = Object.entries(economy?.likes ?? {}) as [ResidentType, number][];
@@ -340,12 +343,11 @@ export function GymSheet({ gym, city, busy, error, actions, onClose }: {
 
     {gym.opened && next && <Section title={`Ausbau auf Stufe ${ROMAN[next.stage]}`}>
       <p className="mt-2 text-[13px] leading-relaxed" style={{ color: NIGHT.dim }}>
-        Ein Geräteplatz, ein Ausstattungsplatz und ein Thekenplatz mehr, Platz für mehr Gäste und ein größeres Haus. Eisen gibt es nur für Bestwerte
-        und bestandene Prüfungen.
+        Ein Geräteplatz, ein Ausstattungsplatz und ein Thekenplatz mehr, 55 % mehr Platz für Gäste, ein größeres Haus und mehr Wehrkraft gegen
+        die Wesen. Eine Investition, die sich das ganze Jahr auszahlt.
       </p>
       <div className="mt-3 space-y-2">
         <Meter have={wallet.gold} need={next.gold} icon={<GoldIcon size={18} />} />
-        <Meter have={wallet.iron} need={next.iron} icon={<IronIcon size={18} />} />
       </div>
       <div className="mt-3 flex justify-end"><Action onClick={() => { void actions.upgrade(); }} busy={busy} disabled={!canUpgrade}>Ausbauen</Action></div>
     </Section>}

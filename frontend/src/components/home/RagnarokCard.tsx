@@ -41,7 +41,7 @@ export default function RagnarokCard() {
         <div className="h-full rounded-full" style={{ width: `${(left / Math.max(1, beast.hp)) * 100}%`, background: fallen ? NIGHT.goldDeep : `linear-gradient(90deg, #8f2a1c, ${BLOOD})` }} />
       </div>
       <p className="mt-1.5 text-[12.5px]" style={{ color: NIGHT.dim }}>
-        {fallen ? <>Beute: {fmt(beast.loot_gold)} Gold und {beast.loot_iron} Eisen</>
+        {fallen ? <>Beute: {fmt(beast.loot_gold)} Gold</>
           : <><span className="forge-number" style={{ color: NIGHT.text }}>{fmt(left)}</span> Leben · greift {beast.district_acc} an</>}
       </p>
       {notes.map((note) => <p key={note.text} className="mt-1 text-[12.5px]" style={{ color: note.color }}>{note.text}</p>)}

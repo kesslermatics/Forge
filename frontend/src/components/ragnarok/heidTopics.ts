@@ -19,6 +19,13 @@ export const HEID_TOPICS: HeidTopic[] = [
     ],
   },
   {
+    key: 'ragnarok', title: 'Die Wellen von Ragnarök',
+    due: (state) => state.city.year?.season === 'ragnarok',
+    pages: [
+      { pose: 'mahnt', text: 'Es ist so weit. Jede Woche eine Welle, und jede ist stärker als ein normales Wesen. Deine Wehrkraft trägt dich, den Rest musst du in diesen drei Wochen liefern.' },
+    ],
+  },
+  {
     key: 'gyms', title: 'Gyms gründen',
     due: (state) => state.city.gyms.length === 0 && state.city.places.total > 0,
     pages: [
@@ -32,7 +39,8 @@ export const HEID_TOPICS: HeidTopic[] = [
     pages: [
       { pose: 'prophezeit', text: 'Jeden Montag steigt ein Wesen aus den alten Sagen vor der Stadt auf und greift ein Viertel an. Seine Leiste siehst du oben, unter deinen Münzen.' },
       { pose: 'zeigt', text: 'Jeder XP ist ein Treffer: Sätze, Bestwerte, Essen tracken, Kalorien, Protein, Wiegen, dein Trend. Sätze an Herzstücken treffen härter. Seine Kraft richtet sich nach deinen letzten vier Wochen. Bleib, wie du bist, und es fällt.' },
-      { pose: 'mahnt', text: 'Fällt es bis Sonntag, gibt es Gold und zwei Eisen. Steht es dann noch, liegt das angegriffene Viertel in Trümmern, bis du dort wieder ein Herzstück trainierst.' },
+      { pose: 'mahnt', text: 'Fällt es bis Sonntag, gibt es Gold, so viel wie seine Kraft. Steht es dann noch, liegt das Viertel in Trümmern, bis du dort ein Herzstück trainierst, und jedes Gym dort verliert sein teuerstes Stück Ausstattung.' },
+      { pose: 'gruebelt', text: 'Die Wesen werden mit dem Jahr stärker. Halte mit: Jeder Ausbau, jedes Gym und jeder Abschnitt von Walhall erhöht deine Wehrkraft, und die verstärkt jeden Treffer.' },
     ],
   },
   {
@@ -54,6 +62,15 @@ export const HEID_TOPICS: HeidTopic[] = [
     ],
   },
   {
+    key: 'walhall', title: 'Walhall und Ragnarök',
+    due: (state) => opened(state).length > 0 && Boolean(state.city.year),
+    pages: [
+      { pose: 'prophezeit', text: 'Hör mir zu, Schmied. Am 15. November kommt Ragnarök, das Ende der Welt. Drei Wellen, drei Wochen: Fenrir, Jörmungandr und Surtr.' },
+      { pose: 'zeigt', text: 'Hinter der Schmiede liegt der Bauplatz von Walhall. Acht Abschnitte bis zur Halle der Götter. Jeder macht deine Stadt stärker, wenn die Wellen kommen.' },
+      { pose: 'liest', text: 'Steck dein Gold zuerst in die Gyms, denn sie bringen mehr Gold. Wenn dein Imperium steht, gehört das Gold nach Walhall. Wer Ende 2027 noch steht, erlebt, wie eine neue Welt aufsteigt.' },
+    ],
+  },
+  {
     key: 'laden', title: 'Ausstattung und Theke',
     due: (state) => opened(state).length > 0 && (state.city.wallet?.gold ?? 0) >= 150,
     pages: [
@@ -62,11 +79,18 @@ export const HEID_TOPICS: HeidTopic[] = [
     ],
   },
   {
-    key: 'ausbau', title: 'Ausbau und Eisen',
-    due: (state) => opened(state).length > 0 && (state.city.wallet?.iron ?? 0) >= 3,
+    key: 'ausbau', title: 'Ausbau und Investition',
+    due: (state) => opened(state).length > 0 && (state.city.wallet?.gold ?? 0) >= 1200,
     pages: [
-      { pose: 'prophezeit', text: 'Eisen bekommst du nur für Taten: jeder Tag mit neuem Bestwert, jede bestandene Prüfung, jedes besiegte Wesen. Kaufen kann man es nicht.' },
-      { pose: 'zeigt', text: 'Gold und Eisen zusammen bauen ein Gym aus: Platz für mehr Herzstücke, Ausstattung und Theke, mehr Gäste, und das Haus wächst sichtbar mit.' },
+      { pose: 'zeigt', text: 'Gold arbeitet für dich. Jede Ausbaustufe bringt 55 % mehr Gäste, ein weiteres Gym ein ganz neues Einkommen. Was du früh investierst, zahlt sich das ganze Jahr aus.' },
+      { pose: 'prophezeit', text: 'Gold gibt es auch für Taten: für jeden Tag mit neuem Bestwert, jede bestandene Prüfung und jedes besiegte Wesen.' },
+    ],
+  },
+  {
+    key: 'julfrieden', title: 'Julfrieden',
+    due: (state) => state.city.year?.season === 'julfrieden',
+    pages: [
+      { pose: 'verneigt', text: 'Ragnarök ist vorüber. Bis Silvester herrscht Julfrieden: keine Wesen mehr. Am Ende des Jahres schließe ich die Chronik deiner Stadt.' },
     ],
   },
   {

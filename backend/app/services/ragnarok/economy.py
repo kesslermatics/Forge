@@ -4,9 +4,10 @@
   gym's profile and equipment suit the residents of its neighbourhood, on the Herzstück levels, on their care, on
   the gym's reputation and on its extension. It piles up at the gym (at most two days' worth) and is collected
   with a tap.
-* **Eisen** comes from progress: one for every training day with a new best since the founding, two for every
-  passed trial. Nothing else makes it.
-* Gold buys equipment (it never grows, it opens the gym to more guests); gold and Eisen together buy an extension.
+* Gold also comes from deeds: every training day with a new best, every passed trial, every creature beaten.
+* One currency for the whole year 2027 (docs/spiel-konzept.md section 17): gold founds gyms, extends them and buys
+  equipment, an investment that brings more gold, until the empire is big enough to pour the gold into Walhall.
+  The prices are balanced on a simulated year (3 player types, 20 runs each).
 * The bar (Phase 4) sells what the player really eats: a staple is a food tracked on at least three days.
 """
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from datetime import date
 
 # ── guests ───────────────────────────────────────────────────────────────────────
 
@@ -43,25 +45,27 @@ class Item:
 
 
 CATALOGUE: dict[str, Item] = {item.key: item for item in (
-    Item("kreide", "Kreidestation", 150, {"arbeiter": 0.25, "krieger": 0.2}, "Arbeiter und Krieger greifen gern fester zu."),
-    Item("dehnen", "Dehnecke", 150, {"aeltere": 0.2, "studenten": 0.15}, "Ältere und Studenten dehnen sich hier gern."),
-    Item("spiegel", "Spiegelwand", 200, {"studenten": 0.3, "haendler": 0.1}, "Studenten wollen sehen, was wächst."),
-    Item("laufband", "Laufbänder", 250, {"aeltere": 0.3, "haendler": 0.2}, "Ältere und Händler laufen sich warm."),
-    Item("boxsack", "Boxsack", 250, {"krieger": 0.35, "studenten": 0.1}, "Krieger lassen hier Dampf ab."),
-    Item("reck", "Reckgerüst", 300, {"studenten": 0.2, "krieger": 0.2}, "Klimmzüge und Dips für Studenten und Krieger."),
-    Item("kamin", "Kaminecke", 300, {"haendler": 0.25, "aeltere": 0.1}, "Händler bleiben gern noch auf ein Gespräch."),
-    Item("massage", "Massagebank", 350, {"aeltere": 0.2, "haendler": 0.2}, "Ältere und Händler lassen sich durchkneten."),
-    Item("zirkel", "Zirkelring", 400, {"aeltere": 0.4}, "Der Zirkel, auf den die Älteren warten."),
-    Item("plattform", "Heberplattform", 450, {"arbeiter": 0.3, "krieger": 0.2}, "Eine echte Plattform für schwere Lasten."),
-    Item("trophaeen", "Trophäenwand", 500, {"arbeiter": 0.06, "aeltere": 0.06, "studenten": 0.06, "haendler": 0.06, "krieger": 0.06},
+    Item("kreide", "Kreidestation", 500, {"arbeiter": 0.25, "krieger": 0.2}, "Arbeiter und Krieger greifen gern fester zu."),
+    Item("dehnen", "Dehnecke", 500, {"aeltere": 0.2, "studenten": 0.15}, "Ältere und Studenten dehnen sich hier gern."),
+    Item("spiegel", "Spiegelwand", 650, {"studenten": 0.3, "haendler": 0.1}, "Studenten wollen sehen, was wächst."),
+    Item("laufband", "Laufbänder", 800, {"aeltere": 0.3, "haendler": 0.2}, "Ältere und Händler laufen sich warm."),
+    Item("boxsack", "Boxsack", 800, {"krieger": 0.35, "studenten": 0.1}, "Krieger lassen hier Dampf ab."),
+    Item("reck", "Reckgerüst", 1000, {"studenten": 0.2, "krieger": 0.2}, "Klimmzüge und Dips für Studenten und Krieger."),
+    Item("kamin", "Kaminecke", 1000, {"haendler": 0.25, "aeltere": 0.1}, "Händler bleiben gern noch auf ein Gespräch."),
+    Item("massage", "Massagebank", 1150, {"aeltere": 0.2, "haendler": 0.2}, "Ältere und Händler lassen sich durchkneten."),
+    Item("zirkel", "Zirkelring", 1300, {"aeltere": 0.4}, "Der Zirkel, auf den die Älteren warten."),
+    Item("plattform", "Heberplattform", 1500, {"arbeiter": 0.3, "krieger": 0.2}, "Eine echte Plattform für schwere Lasten."),
+    Item("trophaeen", "Trophäenwand", 1650, {"arbeiter": 0.06, "aeltere": 0.06, "studenten": 0.06, "haendler": 0.06, "krieger": 0.06},
          "Zeigt allen, was hier geleistet wird."),
-    Item("sauna", "Sauna", 600, {"arbeiter": 0.12, "aeltere": 0.12, "studenten": 0.12, "haendler": 0.12, "krieger": 0.12},
+    Item("sauna", "Sauna", 2000, {"arbeiter": 0.12, "aeltere": 0.12, "studenten": 0.12, "haendler": 0.12, "krieger": 0.12},
          "Alle kommen ein bisschen lieber."),
 )}
 
-# Extension stages: I is the opening. Each further stage costs gold and Eisen and brings one more device place,
-# one more equipment place, one more bar place, more room for guests and a new picture of the house.
-EXTENSIONS = {2: (300, 3), 3: (800, 6), 4: (2000, 12), 5: (5000, 20)}
+# Extension stages: I is the opening. Each further stage costs gold and brings one more device place, one more
+# equipment place, one more bar place, 55 % more room for guests and a new picture of the house.
+EXTENSIONS = {2: 1200, 3: 3500, 4: 8000, 5: 16000}
+ROOM_PER_STAGE = 0.55
+FOUND_COSTS = (0, 1000, 4000, 9000, 16000, 26000, 40000)      # the first gym is free, every further one costs more
 MAX_EXTENSION = 5
 HEARTS_BASE = 3
 EQUIPMENT_BASE = 2
@@ -83,8 +87,11 @@ def bar_capacity(extension: int) -> int:
 def next_extension(extension: int) -> dict | None:
     if extension >= MAX_EXTENSION:
         return None
-    gold, iron = EXTENSIONS[extension + 1]
-    return {"stage": extension + 1, "gold": gold, "iron": iron}
+    return {"stage": extension + 1, "gold": EXTENSIONS[extension + 1]}
+
+
+def found_cost(existing: int) -> int:
+    return FOUND_COSTS[min(existing, len(FOUND_COSTS) - 1)]
 
 
 def appeal(kind: str, profile: str | None, items: list[str]) -> float:
@@ -96,8 +103,8 @@ def appeal(kind: str, profile: str | None, items: list[str]) -> float:
 
 
 def quality(levels: list[int]) -> float:
-    """The Herzstücke draw guests: more levels, more guests, with diminishing returns."""
-    return min(2.5, 1.0 + 0.08 * sum(levels))
+    """The Herzstücke draw guests: more levels, more guests, all year long, with diminishing returns."""
+    return 1.0 + 0.22 * math.sqrt(max(0, sum(levels)))
 
 
 def care_factor(states: list[str]) -> float:
@@ -117,7 +124,7 @@ def guests_per_day(*, mix: dict[str, float], profile: str | None, items: list[st
     if profile is None:
         return 0.0
     drawn = sum(share * appeal(kind, profile, items) for kind, share in mix.items())
-    room = 1.0 + 0.25 * (extension - 1)
+    room = 1.0 + ROOM_PER_STAGE * (extension - 1)
     value = GUESTS_BASE * drawn * quality(levels) * care_factor(states) * reputation_factor(stars) * room
     value *= 1.0 + 0.2 * bar_fit                 # a good bar brings a few more guests
     return value * (SAME_PROFILE_SHARE if shared else 1.0)
@@ -147,16 +154,59 @@ def wishes(kind: str, items: list[str]) -> list[str]:
     return [item.name for item in sorted(missing, key=lambda item: -item.likes.get(kind, 0.0))[:2]]
 
 
-# ── Eisen ────────────────────────────────────────────────────────────────────────
+# ── gold for deeds, Walhall, Wehrkraft and the year ──────────────────────────────
 
-IRON_PER_TRIAL = 2
+GOLD_PER_RECORD_DAY = 60
+GOLD_PER_TRIAL = 400
+GOLD_PER_OLD_IRON = 100          # Eisen before the one currency was changed into gold once
+
+WALHALL_COSTS = (13000, 21000, 30000, 38000, 47000, 55000, 64000, 72000)
+WALHALL_STAGES = len(WALHALL_COSTS)
 
 
-IRON_PER_BEAST = 2
+def walhall_next(stage: int) -> int | None:
+    return WALHALL_COSTS[stage] if stage < WALHALL_STAGES else None
 
 
-def iron_earned(record_days: int, passed_trials: int, beasts_won: int = 0) -> int:
-    return record_days + IRON_PER_TRIAL * passed_trials + IRON_PER_BEAST * beasts_won
+def wehrkraft(extensions: list[int], walhall: int) -> float:
+    """The city fights along: every extension stage +4 %, every opened gym after the first +5 %, Walhall +6 % a stage."""
+    return round(1.0 + 0.04 * sum(e - 1 for e in extensions) + 0.05 * max(0, len(extensions) - 1) + 0.06 * walhall, 2)
+
+
+YEAR_START = date(2026, 12, 14)               # the prologue; the event is the year 2027
+YEAR_END = date(2027, 12, 31)
+CREATURE_GROWTH = 0.8                          # the creatures of the week grow by 80 % until Ragnarök
+# Ragnarök: three waves before Christmas, each a week from Monday to Sunday. HP in normal weeks of the player.
+RAGNAROK = (
+    {"start": date(2027, 11, 15), "end": date(2027, 11, 21), "factor": 1.6, "name": "Fenrir"},
+    {"start": date(2027, 11, 22), "end": date(2027, 11, 28), "factor": 1.9, "name": "Jörmungandr"},
+    {"start": date(2027, 11, 29), "end": date(2027, 12, 5), "factor": 2.3, "name": "Surtr"},
+)
+RAGNAROK_START, RAGNAROK_END = RAGNAROK[0]["start"], RAGNAROK[-1]["end"]
+
+
+def growth(day: date) -> float:
+    return 1.0 + CREATURE_GROWTH * min(1.0, max(0.0, (day - YEAR_START).days / (RAGNAROK_START - YEAR_START).days))
+
+
+def wave_on(day: date) -> dict | None:
+    return next((wave for wave in RAGNAROK if wave["start"] <= day <= wave["end"]), None)
+
+
+def season(day: date) -> str:
+    """prolog (December 2026) · jahr · ragnarok · julfrieden (after the last wave) · vorbei (after the year)."""
+    if day > YEAR_END:
+        return "vorbei"
+    if day > RAGNAROK_END:
+        return "julfrieden"
+    if day >= RAGNAROK_START:
+        return "ragnarok"
+    return "prolog" if day < date(2027, 1, 1) else "jahr"
+
+
+def forecast(power: float) -> int:
+    """How many of the three waves a normal week beats with this Wehrkraft."""
+    return sum(1 for wave in RAGNAROK if power >= wave["factor"])
 
 
 # ── the bar (Phase 4) ────────────────────────────────────────────────────────────

@@ -24,6 +24,8 @@ export const NIGHT = {
 import { apiUrl } from '../../api/api';
 
 export const asset = (name: string) => `/ragnarok/${name}.webp`;
+/** The picture of Walhall at its stage (1–8); the empty plot before the first stone. */
+export const walhallImage = (stage: number) => (stage > 0 ? asset(`walhall-${Math.min(stage, 8)}`) : asset('bauplatz'));
 /** A picture made while playing: the backend sends a signed path under /api, the preview a plain one. */
 export const picture = (path: string) => (path.startsWith('/api/') ? apiUrl(path) : path);
 

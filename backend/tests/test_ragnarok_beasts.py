@@ -1,5 +1,5 @@
 """Ragnarök Phase 5 on SQLite: the creature of the week appears on the first visit, its life comes from the player's
-own past weeks, the damage from the Spielprotokoll and the Herzstücke; a win brings gold and Eisen, a loss ruins the
+own past weeks, the damage from the Spielprotokoll and the Herzstücke; a win brings gold, a loss ruins the
 target district until one of its Herzstücke is trained again.
 
     cd backend && venv/bin/python -m pytest tests/test_ragnarok_beasts.py
@@ -37,7 +37,7 @@ def test_fight_end_and_parse():
     check(beasts._parse("kein json") is None and beasts._parse('{"name": "X"}') is None, "invalid answers fall back")
 
 
-def test_win_brings_gold_and_eisen():
+def test_win_brings_gold():
     Session = setup_db()
     db = Session()
     settings.ragnarok_users = "robert"
@@ -64,9 +64,8 @@ def test_win_brings_gold_and_eisen():
         fight.hp = 1
         db.commit()
         won = _state(db, gym, TODAY)
-        check(won["beast"]["outcome"] == "gewonnen" and won["beast"]["loot_iron"] == 2, won["beast"]["outcome"])
-        check(won["city"]["wallet"]["gold"] == gold_before + won["beast"]["loot_gold"] >= gold_before + 150, won["city"]["wallet"])
-        check(won["city"]["wallet"]["iron_from_beasts"] == 2, won["city"]["wallet"])
+        check(won["beast"]["outcome"] == "gewonnen" and won["beast"]["loot_gold"] >= 300, won["beast"]["outcome"])
+        check(won["city"]["wallet"]["gold"] >= gold_before + won["beast"]["loot_gold"], won["city"]["wallet"])
         later = _state(db, gym, TODAY + timedelta(days=2))
         check(later["beast"]["id"] == fight.id and later["beast"]["outcome"] == "gewonnen", "it stays beaten until its week ends")
     finally:
@@ -162,5 +161,33 @@ def test_training_story_page_home_summary_and_heid():
         check(_state(db, gym, TODAY)["tutorials_seen"] == ["wesen"], "each explanation once")
         settings.ragnarok_users = ""
         check(service.strike(db, user, str(session.id), moment=moment(TODAY)) is None, "no page without access")
+    finally:
+        settings.ragnarok_users = ""
+
+
+def test_ragnarok_waves_and_julfrieden():
+    from app.services.ragnarok import economy
+
+    Session = setup_db()
+    db = Session()
+    settings.ragnarok_users = "robert"
+    try:
+        gym = Gym(db)
+        gym.history()
+        _opened(db, gym)
+        check(beasts.fight_end(date(2027, 11, 13)) == date(2027, 11, 14), "the last normal creature leaves before Ragnarök")
+        jobs: list = []
+        first = service.state(db, db.get(User, gym.user.id), moment=moment(date(2027, 11, 16)), jobs=jobs)
+        wave = first["beast"]
+        check(wave["name"] == "Fenrir" and wave["wave"] == 1 and wave["ends_on"] == "2027-11-21", wave)
+        check(first["city"]["year"]["season"] == "ragnarok" and len(first["city"]["year"]["waves"]) == 3, first["city"]["year"])
+        check(jobs == [("beast", db.get(RagnarokFight, wave["id"]).beast_id)], "the wave is drawn, not chosen by the LLM")
+        db.get(RagnarokFight, wave["id"]).hp = 0                                # no XP in this test year: beaten at once
+        db.commit()
+        won = service.state(db, db.get(User, gym.user.id), moment=moment(date(2027, 11, 17)))
+        check(won["city"]["year"]["waves"][0]["outcome"] == "gewonnen", won["city"]["year"]["waves"])
+        quiet = service.state(db, db.get(User, gym.user.id), moment=moment(date(2027, 12, 24)))
+        check(quiet["city"]["year"]["season"] == "julfrieden" and quiet["beast"]["wave"] in (1, 3), "no new creature at Christmas")
+        check(economy.season(date(2028, 1, 2)) == "vorbei", "the year ends")
     finally:
         settings.ragnarok_users = ""

@@ -245,6 +245,16 @@ def bar_remove(db: Session, user: User, gym_id: int, staple_key: str) -> None:
     db.commit()
 
 
+def build_walhall(db: Session, user: User) -> int:
+    ledger.lock_user(db, user.id)
+    profile = db.get(RagnarokProfile, user.id)
+    if profile is None:
+        raise RagnarokError("Noch keine Stadt.")
+    stage = gyms.build_walhall(db, profile)
+    db.commit()
+    return stage
+
+
 def beast_seen(db: Session, user: User, fight_id: int, damage: float) -> None:
     beasts.mark_seen(db, user.id, fight_id, damage)
     db.commit()
@@ -269,6 +279,7 @@ def state(db: Session, user: User, *, moment: datetime | None = None, jobs: list
         return {"access": False}
     profile, snapshot, ctx, advance, total = sync(db, user, moment=moment)
     fight = beasts.update(db, profile, snapshot, snapshot.now, jobs if jobs is not None else [])
+    gyms.credit_deeds(db, profile, len({day for days in fight["records"].values() for day in days}))
     db.commit()
     trial = trials.open_trial(db, user.id)
     decided = (db.query(RagnarokTrial).filter(RagnarokTrial.user_id == user.id, RagnarokTrial.status != "offen")
@@ -362,6 +373,8 @@ def strike(db: Session, user: User, session_id: str, *, moment: datetime | None 
     result = beasts.update(db, profile, snapshot, snapshot.now, jobs if jobs is not None else [])
     db.commit()
     fight = result["fight"]
+    if fight is None:
+        return None
     hits = [hit for hit in result["hits"] if hit.get("session") == session_id]
     done = round(sum(hit["damage"] for hit in hits), 1)
     if done <= 0:

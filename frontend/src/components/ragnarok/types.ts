@@ -146,7 +146,7 @@ export interface RagnarokGym {
   level: number;
   building?: boolean;
   extension?: number;
-  next_extension?: { stage: number; gold: number; iron: number } | null;
+  next_extension?: { stage: number; gold: number } | null;
   equipment?: { key: string; name: string; line: string }[];
   equipment_capacity?: number;
   bar?: BarProduct[];
@@ -189,7 +189,9 @@ export interface RagnarokCity {
   places: { total: number; used: number; next_title: string | null };
   hearts_per_gym: number;
   ready: ReadyExercise[];
-  wallet?: { gold: number; iron: number; iron_earned: number; iron_from_records: number; iron_from_trials: number };
+  wallet?: { gold: number; record_days?: number; passed_trials?: number };
+  year?: RagnarokYear;
+  found_cost?: number;
   catalogue?: CatalogueItem[];
   recipes?: BarProduct[];
   resident_labels?: Record<ResidentType, string>;
@@ -227,6 +229,21 @@ export interface RagnarokState {
   beast?: RagnarokBeastView | null;
 }
 
+/** The year 2027: Walhall as the goal, the Wehrkraft of the city and Ragnarök in three waves from 15 November. */
+export interface RagnarokYear {
+  season: 'prolog' | 'jahr' | 'ragnarok' | 'julfrieden' | 'vorbei';
+  walhall: number;
+  walhall_stages: number;
+  walhall_next: number | null;
+  wehrkraft: number;
+  forecast: number;
+  ragnarok_start: string;
+  year_end: string;
+  weeks_left: number;
+  waves: { name: string; start: string; end: string; factor: number; outcome: 'offen' | 'gewonnen' | 'verloren' | null; beats: boolean }[];
+  won_waves: number;
+}
+
 export interface BeastHit { label: string; damage: number; crit: boolean; day: string }
 
 export interface BestiaryEntry {
@@ -249,6 +266,8 @@ export interface RagnarokBeastView extends BestiaryEntry {
   district_acc: string;
   hp: number;
   damage: number;
+  power?: number;
+  wave?: number | null;
   seen_damage: number;
   hits: BeastHit[];
   starts_on: string;

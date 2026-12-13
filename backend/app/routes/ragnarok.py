@@ -134,6 +134,12 @@ class BeastSeenBody(BaseModel):
     damage: float
 
 
+@router.post("/walhall")
+def post_walhall(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _require(current_user)
+    return {"walhall": _act(lambda: service.build_walhall(db, current_user))}
+
+
 @router.post("/beast/seen")
 def post_beast_seen(body: BeastSeenBody, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _require(current_user)

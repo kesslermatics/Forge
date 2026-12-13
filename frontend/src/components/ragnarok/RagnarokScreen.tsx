@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { BeastAftermath, BeastBar, BeastSheet } from './Beast';
+import { WalhallSheet } from './Walhall';
 import Ceremony, { GymOpening } from './Ceremony';
 import Chronicle from './Chronicle';
 import City from './City';
@@ -59,6 +60,7 @@ export interface CityActions {
   barRemove: (gymId: number, stapleKey: string) => Promise<void>;
   seenReviews: (gymId: number) => Promise<void>;
   seenBeast?: (fightId: number, damage: number) => Promise<void>;
+  buildWalhall?: () => Promise<void>;
 }
 
 /** The whole city screen from one state; RagnarokPage feeds it from the API, the preview with invented data. */
@@ -93,6 +95,7 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
   const [actionError, setActionError] = useState<string | null>(null);
   const [opening, setOpening] = useState<{ id: number; name: string; image: string } | null>(null);
   const [beastOpen, setBeastOpen] = useState(false);
+  const [walhallOpen, setWalhallOpen] = useState(false);
   const [flinch, setFlinch] = useState(0);
   const [quaking, setQuaking] = useState(false);
   const onBeastHit = useCallback((crit: boolean) => {
@@ -163,12 +166,12 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
   const heidPages: HeidPage[] = [{ pose: heid.pose, text: heid.text, pending: heid.pending }];
 
   return <div className={`fixed inset-x-0 top-0 overflow-hidden ${quaking ? 'rg-quake' : ''}`} style={{ bottom, background: NIGHT.deep, color: NIGHT.text }}>
-    <City stageImage={state.stage.image} stageName={state.stage.name} city={state.city} beast={state.beast} flinch={flinch}
+    <City stageImage={state.stage.image} stageName={state.stage.name} city={state.city} beast={state.beast} flinch={flinch} onWalhall={() => setWalhallOpen(true)}
       trialOpen={Boolean(trial && !trial.pending_start)} runeAlert={runeAlert} heidPose={heid.pose} onPlot={onPlot}
       onCollect={actions ? (gym) => actions.collect(gym.id) : undefined}
       onRunestone={() => setRune(true)} onHeid={() => setHeidTalk(true)} onSchmiede={() => setSelection({ kind: 'schmiede' })} />
     <Hud stage={state.stage} shownXp={shownXp} weekXp={state.week_xp} onChronicle={() => setChronicle(true)} onRunestone={() => setRune(true)}
-      trialWaiting={Boolean(trial)} wallet={state.city.wallet}>
+      trialWaiting={Boolean(trial)} wallet={state.city.wallet} year={state.city.year} onWalhall={() => setWalhallOpen(true)}>
       {state.beast && <BeastBar beast={state.beast} play={phase === 'idle'} onOpen={() => setBeastOpen(true)} onHit={onBeastHit} onSeen={onBeastSeen} />}
       {state.beast && <BeastAftermath beast={state.beast} />}
     </Hud>
@@ -192,6 +195,8 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
     {asked && <HeidDialog pages={asked.pages} onClose={() => setAsked(null)} closeLabel="Danke, Heid" />}
     {rune && phase === 'idle' && <RuneSheet trial={trial} lastTrial={state.last_trial} stage={state.stage} heid={heid} onClose={() => setRune(false)} />}
     {beastOpen && state.beast && <BeastSheet beast={state.beast} onClose={() => setBeastOpen(false)} />}
+    {walhallOpen && state.city.year && <WalhallSheet year={state.city.year} city={state.city} busy={busy} error={actionError} onClose={() => setWalhallOpen(false)}
+      onBuild={() => void run(async () => { await actions?.buildWalhall?.(); })} />}
     {chronicle && <Chronicle lines={state.chronicle} today={state.today} onMore={loadMore} onClose={() => setChronicle(false)} />}
   </div>;
 }
