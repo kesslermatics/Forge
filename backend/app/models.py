@@ -452,7 +452,7 @@ class ForgeMachineProfile(Base):
     load_basis = Column(String(16), nullable=False, default="unknown", server_default="unknown")
     available_weights_kg = Column(JSON, nullable=False, default=list, server_default="[]")
     # Historical sessions retain this profile's ID; archived profiles are hidden from new selections.
-    is_archived = Column(Boolean, nullable=False, server_default="false")
+    is_archived = Column(Boolean, nullable=False, default=False, server_default="false")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

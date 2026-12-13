@@ -605,7 +605,6 @@ def _exercise_dict(exercise: ForgeExercise) -> dict:
 def list_exercises(db: Session, user: User) -> dict[str, Any]:
     exercises = db.query(ForgeExercise).filter(ForgeExercise.user_id == user.id).order_by(ForgeExercise.name).all()
     profiles = db.query(ForgeMachineProfile).filter(
-        ForgeMachineProfile.user_id == user.id,
         ForgeMachineProfile.is_archived.is_(False),
     ).order_by(ForgeMachineProfile.name).all()
     return {

@@ -178,7 +178,6 @@ class SessionAgentTools:
             return None
         return self.db.query(ForgeMachineProfile).filter(
             ForgeMachineProfile.id == profile_id,
-            ForgeMachineProfile.user_id == self.user.id,
             ForgeMachineProfile.is_archived.is_(False),
         ).first()
 
@@ -266,7 +265,6 @@ class SessionAgentTools:
 
     def list_machine_profiles(self, _args: dict) -> dict:
         profiles = self.db.query(ForgeMachineProfile).filter(
-            ForgeMachineProfile.user_id == self.user.id,
             ForgeMachineProfile.is_archived.is_(False),
         ).order_by(ForgeMachineProfile.name).all()
         return {"machine_profiles": [
@@ -278,7 +276,7 @@ class SessionAgentTools:
                 "loading_system": profile.loading_system,
                 "load_basis": profile.load_basis,
                 "available_weights_kg": list(profile.available_weights_kg or []),
-                "linked_exercises": [{"exercise_id": str(item.id), "name": item.name} for item in profile.exercises],
+                "linked_exercises": [{"exercise_id": str(item.id), "name": item.name} for item in profile.exercises if item.user_id == self.user.id],
             }
             for profile in profiles
         ]}

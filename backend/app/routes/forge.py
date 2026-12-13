@@ -174,7 +174,8 @@ def _machine_profile_snapshot(
     return snapshot
 
 
-def _serialize_profile(profile: ForgeMachineProfile | None) -> dict | None:
+def _serialize_profile(profile: ForgeMachineProfile | None, user_id: UUID | None = None) -> dict | None:
+    """Machine profiles are shared by all Forge users; the linked exercises shown are only the user's own."""
     if profile is None:
         return None
     return {
@@ -185,8 +186,18 @@ def _serialize_profile(profile: ForgeMachineProfile | None) -> dict | None:
         "loading_system": profile.loading_system or "unknown",
         "load_basis": profile.load_basis or "unknown",
         "available_weights_kg": list(profile.available_weights_kg or []),
-        "exercise_ids": [exercise.id for exercise in profile.exercises],
+        "exercise_ids": [exercise.id for exercise in profile.exercises if user_id is None or exercise.user_id == user_id],
     }
+
+
+def _existing_profile(db: Session, name: str, model: str | None) -> ForgeMachineProfile | None:
+    """The shared profile of the same machine (same name, or same model), so nobody creates it twice."""
+    wanted = name.strip().casefold()
+    model_key = (model or "").strip().casefold()
+    for profile in db.query(ForgeMachineProfile).filter(ForgeMachineProfile.is_archived.is_(False)).all():
+        if profile.name.strip().casefold() == wanted or (model_key and (profile.model or "").strip().casefold() == model_key):
+            return profile
+    return None
 
 
 def _available_machine_profiles(
@@ -198,7 +209,6 @@ def _available_machine_profiles(
     if equipment not in {"machine", "cable"}:
         return []
     return db.query(ForgeMachineProfile).filter(
-        ForgeMachineProfile.user_id == user_id,
         ForgeMachineProfile.is_archived.is_(False),
     ).order_by(
         ForgeMachineProfile.name,
@@ -283,7 +293,6 @@ def _last_used_machine_profiles(
     if not latest_profile_ids:
         return {}
     profiles = db.query(ForgeMachineProfile).filter(
-        ForgeMachineProfile.user_id == user_id,
         ForgeMachineProfile.is_archived.is_(False),
         ForgeMachineProfile.id.in_(set(latest_profile_ids.values())),
     ).all()
@@ -387,11 +396,11 @@ def _serialize_exercise(
         "primary_muscle_group": exercise.primary_muscle_group,
         "secondary_muscle_groups": exercise.secondary_muscle_groups or [],
         "machine_profiles": [
-            _serialize_profile(profile)
+            _serialize_profile(profile, user_id)
             for profile in exercise.machine_profiles
         ],
         "available_machine_profiles": [
-            _serialize_profile(profile)
+            _serialize_profile(profile, user_id)
             for profile in _available_machine_profiles(db, user_id, exercise.equipment)
         ],
         "last_performance": last_performances.get(exercise.id),
@@ -428,7 +437,7 @@ def _serialize_plan(
                     plan.user_id,
                     last_performances,
                 ),
-                "machine_profile": _serialize_profile(plan_exercise.machine_profile),
+                "machine_profile": _serialize_profile(plan_exercise.machine_profile, plan.user_id),
                 "sets": [
                     {
                         "id": plan_set.id,
@@ -497,7 +506,6 @@ def _apply_exercise_input(db: Session, exercise: ForgeExercise, data: ForgeExerc
     if data.machine_profile_ids is not None:
         requested_ids = list(dict.fromkeys(data.machine_profile_ids))
         profiles = db.query(ForgeMachineProfile).filter(
-            ForgeMachineProfile.user_id == exercise.user_id,
             ForgeMachineProfile.is_archived.is_(False),
             ForgeMachineProfile.id.in_(requested_ids),
         ).all() if requested_ids else []
@@ -514,13 +522,14 @@ def _apply_exercise_input(db: Session, exercise: ForgeExercise, data: ForgeExerc
             if profile_input.id is not None:
                 profile = db.query(ForgeMachineProfile).filter(
                     ForgeMachineProfile.id == profile_input.id,
-                    ForgeMachineProfile.user_id == exercise.user_id,
                 ).first()
                 if profile is None:
                     raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Mindestens eines der ausgewählten Maschinenprofile ist nicht verfügbar.")
             else:
-                profile = ForgeMachineProfile(user_id=exercise.user_id)
-                db.add(profile)
+                profile = _existing_profile(db, profile_input.name, profile_input.model)
+                if profile is None:                       # a new machine: shared with everyone from now on
+                    profile = ForgeMachineProfile(user_id=exercise.user_id)
+                    db.add(profile)
             profile.name = profile_input.name.strip()
             profile.model = profile_input.model.strip() if profile_input.model and profile_input.model.strip() else None
             profile.notes = profile_input.notes.strip() if profile_input.notes and profile_input.notes.strip() else None
@@ -566,7 +575,6 @@ def _replace_plan_exercises(db: Session, plan: ForgeTrainingPlan, plan_input: Fo
     profiles_by_id: dict[UUID, ForgeMachineProfile] = {}
     if profile_ids:
         profiles = db.query(ForgeMachineProfile).filter(
-            ForgeMachineProfile.user_id == user_id,
             ForgeMachineProfile.is_archived.is_(False),
             ForgeMachineProfile.id.in_(profile_ids),
         ).all()
@@ -623,9 +631,11 @@ def _apply_profile_resource_input(
         if profile.id is not None:
             retained_exercise_ids = set(exercise_ids)
             for linked_exercise in profile.exercises:
-                if linked_exercise.id not in retained_exercise_ids:
+                if linked_exercise.user_id == user_id and linked_exercise.id not in retained_exercise_ids:
                     _clear_plan_profile_references(db, linked_exercise.id, {profile.id})
-        profile.exercises = [exercises[exercise_id] for exercise_id in exercise_ids]
+        # The profile is shared: only the user's own links change, everyone else's stay.
+        others = [item for item in profile.exercises if item.user_id != user_id]
+        profile.exercises = others + [exercises[exercise_id] for exercise_id in exercise_ids]
     profile.name = name
     profile.model = data.model.strip() if data.model and data.model.strip() else None
     profile.notes = data.notes.strip() if data.notes and data.notes.strip() else None
@@ -637,22 +647,20 @@ def _apply_profile_resource_input(
 @router.get("/machine-profiles", response_model=list[ForgeMachineProfileResponse])
 async def list_machine_profiles(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profiles = db.query(ForgeMachineProfile).filter(
-        ForgeMachineProfile.user_id == current_user.id,
         ForgeMachineProfile.is_archived.is_(False),
     ).order_by(ForgeMachineProfile.name, ForgeMachineProfile.created_at).all()
-    return [_serialize_profile(profile) for profile in profiles]
+    return [_serialize_profile(profile, current_user.id) for profile in profiles]
 
 
 @router.get("/machine-profiles/{profile_id}", response_model=ForgeMachineProfileResponse)
 async def get_machine_profile(profile_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile = db.query(ForgeMachineProfile).filter(
         ForgeMachineProfile.id == profile_id,
-        ForgeMachineProfile.user_id == current_user.id,
         ForgeMachineProfile.is_archived.is_(False),
     ).first()
     if profile is None:
         raise _not_found("Maschinenprofil nicht gefunden.")
-    return _serialize_profile(profile)
+    return _serialize_profile(profile, current_user.id)
 
 
 @router.post("/machine-profiles", response_model=ForgeMachineProfileResponse, status_code=status.HTTP_201_CREATED)
@@ -661,12 +669,16 @@ async def create_machine_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    existing = _existing_profile(db, data.name, data.model)
+    if existing is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail=f"Dieses Gerät gibt es schon: „{existing.name}“. Wähl das vorhandene Profil, es gilt für alle.")
     profile = ForgeMachineProfile(user_id=current_user.id)
     _apply_profile_resource_input(db, profile, data, current_user.id)
     db.add(profile)
     db.commit()
     db.refresh(profile)
-    return _serialize_profile(profile)
+    return _serialize_profile(profile, current_user.id)
 
 
 @router.put("/machine-profiles/{profile_id}", response_model=ForgeMachineProfileResponse)
@@ -678,7 +690,6 @@ async def update_machine_profile(
 ):
     profile = db.query(ForgeMachineProfile).filter(
         ForgeMachineProfile.id == profile_id,
-        ForgeMachineProfile.user_id == current_user.id,
         ForgeMachineProfile.is_archived.is_(False),
     ).first()
     if profile is None:
@@ -686,18 +697,30 @@ async def update_machine_profile(
     _apply_profile_resource_input(db, profile, data, current_user.id)
     db.commit()
     db.refresh(profile)
-    return _serialize_profile(profile)
+    return _serialize_profile(profile, current_user.id)
 
 
 @router.delete("/machine-profiles/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_machine_profile(profile_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile = db.query(ForgeMachineProfile).filter(
         ForgeMachineProfile.id == profile_id,
-        ForgeMachineProfile.user_id == current_user.id,
         ForgeMachineProfile.is_archived.is_(False),
     ).first()
     if profile is None:
         raise _not_found("Maschinenprofil nicht gefunden.")
+
+    if any(item.user_id != current_user.id for item in profile.exercises):
+        # Others still train on this machine: it stays, only this user's links and plan choices go.
+        own = [item for item in profile.exercises if item.user_id == current_user.id]
+        for item in own:
+            _clear_plan_profile_references(db, item.id, {profile.id})
+        profile.exercises = [item for item in profile.exercises if item.user_id != current_user.id]
+        own_plans = db.query(ForgeTrainingPlan.id).filter(ForgeTrainingPlan.user_id == current_user.id)
+        db.query(ForgePlanExercise).filter(
+            ForgePlanExercise.machine_profile_id == profile.id, ForgePlanExercise.plan_id.in_(own_plans),
+        ).update({ForgePlanExercise.machine_profile_id: None}, synchronize_session=False)
+        db.commit()
+        return
 
     # Current plans may safely fall back to choosing a profile when the session starts.
     db.query(ForgePlanExercise).filter(
@@ -744,10 +767,9 @@ async def get_exercise_history(
     if machine_profile_id is not None:
         profile = db.query(ForgeMachineProfile).filter(
             ForgeMachineProfile.id == machine_profile_id,
-            ForgeMachineProfile.user_id == current_user.id,
         ).first()
         if profile is None:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Das Maschinenprofil gehört nicht zu deinem Konto.")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Dieses Geräteprofil gibt es nicht.")
 
     rows_query = db.query(ForgeWorkoutSession, ForgeSessionExercise).join(
         ForgeSessionExercise, ForgeSessionExercise.session_id == ForgeWorkoutSession.id,
@@ -1032,7 +1054,6 @@ async def create_plan_edit_draft(
         if entry.exercise_id not in by_id:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="One or more exercises do not belong to you.")
     profiles = db.query(ForgeMachineProfile).filter(
-        ForgeMachineProfile.user_id == current_user.id,
         ForgeMachineProfile.is_archived.is_(False),
     ).all()
     catalog = [
@@ -1342,7 +1363,6 @@ def _session_coaching_context(
     selected = [item for item in session.exercises if only_exercise_id is None or item.id == only_exercise_id]
     selected_profile_ids = {item.source_machine_profile_id for item in selected if item.source_machine_profile_id and not item.machine_profile_snapshot}
     selected_profiles = db.query(ForgeMachineProfile).filter(
-        ForgeMachineProfile.user_id == user.id,
         ForgeMachineProfile.id.in_(selected_profile_ids),
     ).all() if selected_profile_ids else []
     profiles_by_id = {item.id: item for item in selected_profiles}
@@ -1877,7 +1897,6 @@ def _plan_changes(db: Session, user_id: UUID, session: ForgeWorkoutSession) -> t
         if session_exercise.source_machine_profile_id is not None:
             profile = db.query(ForgeMachineProfile).filter(
                 ForgeMachineProfile.id == session_exercise.source_machine_profile_id,
-                ForgeMachineProfile.user_id == user_id,
                 ForgeMachineProfile.is_archived.is_(False),
             ).first()
             if profile is None or library_exercise.equipment not in {"machine", "cable"}:
@@ -1952,7 +1971,6 @@ def _apply_session_plan_changes(db: Session, user_id: UUID, session: ForgeWorkou
         if session_exercise.source_machine_profile_id is not None:
             profile = db.query(ForgeMachineProfile).filter(
                 ForgeMachineProfile.id == session_exercise.source_machine_profile_id,
-                ForgeMachineProfile.user_id == user_id,
                 ForgeMachineProfile.is_archived.is_(False),
             ).one_or_none()
         plan_exercise = matches.get(session_exercise.id)
@@ -1985,7 +2003,6 @@ def _session_machine_profile(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Für ein Maschinenprofil muss eine Übung aus deiner Bibliothek gewählt sein.")
     profile = db.query(ForgeMachineProfile).filter(
         ForgeMachineProfile.id == machine_profile_id,
-        ForgeMachineProfile.user_id == user_id,
         ForgeMachineProfile.is_archived.is_(False),
     ).first()
     if profile is None:
@@ -3503,9 +3520,14 @@ def _apply_session_agent_action(db: Session, user: User, session: ForgeWorkoutSe
             )
         except ValueError:
             raise invalid
-        profile = ForgeMachineProfile(user_id=user.id)
-        _apply_profile_resource_input(db, profile, data, user.id)
-        db.add(profile)
+        profile = _existing_profile(db, data.name, data.model)      # the coach links the shared machine instead of a copy
+        if profile is None:
+            profile = ForgeMachineProfile(user_id=user.id)
+            _apply_profile_resource_input(db, profile, data, user.id)
+            db.add(profile)
+        elif data.exercise_ids:
+            linked = {item.id for item in profile.exercises}
+            profile.exercises = [*profile.exercises, *_owned_exercises(db, user.id, [i for i in data.exercise_ids if i not in linked]).values()]
         db.flush()
         if payload.get("assign_to_session_exercise_id"):
             exercise = session_exercise(payload["assign_to_session_exercise_id"])
