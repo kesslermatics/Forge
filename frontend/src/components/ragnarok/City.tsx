@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { Fragment, useCallback, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { Plus } from 'lucide-react';
 import { haptic } from '../navigation';
@@ -128,8 +128,10 @@ function District({ district, freePlace, onPlot }: { district: RagnarokDistrict;
         filter: district.open ? undefined : 'grayscale(0.7) brightness(0.38)', opacity: district.open ? 1 : 0.8 }} />
     {district.open && district.plots.map(({ plot, gym }) => {
       const at = { x: point.x + PLOTS[plot].x, y: point.y + PLOTS[plot].y };
-      return <Plot key={plot} at={at} gym={gym} inviting={!gym && freePlace} label={district.name}
-        onTap={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />;
+      return <Fragment key={plot}>
+        <Plot at={at} gym={gym} inviting={!gym && freePlace} label={district.name} onTap={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />
+        {gym && gym.hearts.length > 0 && <Devices at={at} gym={gym} onTap={() => { haptic('tap'); onPlot({ district, plot, gym }); }} />}
+      </Fragment>;
     })}
     {district.open && <Residents district={district.key} mix={district.residents} centre={point} half={HALF} count={7} />}
     <div className="pointer-events-none text-center" style={{ position: 'absolute', left: point.x - 240, top: top + PLATE.h + 26, width: 480, zIndex: 3000 }}>
@@ -169,4 +171,31 @@ function Plot({ at, gym, inviting, label, onTap }: {
       {ready ? gym.name : `Rohbau · ${gym.hearts.length}/${gym.capacity}`}
     </span>}
   </button>;
+}
+
+// Where the Herzstücke stand in the yard in front of the house (relative to the plot's centre).
+const DEVICE_SPOTS = [{ x: -104, y: 58 }, { x: 0, y: 96 }, { x: 104, y: 58 }, { x: -60, y: 120 }, { x: 60, y: 120 }];
+const DEVICE_H = 70;
+
+/** The Herzstücke of a gym, small in front of its house, each with its level in gold above it. */
+function Devices({ at, gym, onTap }: { at: { x: number; y: number }; gym: RagnarokGym; onTap: () => void }) {
+  return <>
+    {gym.hearts.slice(0, DEVICE_SPOTS.length).map((heart, index) => {
+      const spot = DEVICE_SPOTS[index];
+      const x = at.x + spot.x;
+      const y = at.y + spot.y;
+      const dusty = heart.care.state === 'staubig';
+      return <button key={heart.id} type="button" aria-label={`${heart.name}, Stufe ${heart.level}`} onClick={onTap}
+        className="rg-building" style={{ position: 'absolute', left: x - DEVICE_H / 2, top: y - DEVICE_H, width: DEVICE_H, height: DEVICE_H, zIndex: Math.round(y) + 400 }}>
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-[-4px] left-[10%] h-[14px] w-[80%] rounded-[50%]" style={{ background: 'rgba(0,0,0,0.45)', filter: 'blur(2px)' }} />
+        <img src={heart.image ? picture(heart.image) : asset('grundstein')} alt="" draggable={false}
+          className={`pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom ${heart.image ? '' : 'rg-building-up'}`}
+          style={{ filter: dusty ? 'grayscale(0.85) brightness(0.65)' : 'drop-shadow(0 4px 6px rgba(0,0,0,0.5))' }} />
+        <span className="forge-number pointer-events-none absolute left-1/2 top-[-22px] -translate-x-1/2"
+          style={{ fontSize: 24, color: heart.level ? NIGHT.gold : NIGHT.dim, textShadow: '0 0 8px rgba(0,0,0,0.95), 0 2px 4px rgba(0,0,0,0.9)' }}>
+          {heart.level}
+        </span>
+      </button>;
+    })}
+  </>;
 }
