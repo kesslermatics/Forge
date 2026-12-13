@@ -18,7 +18,7 @@ Jede Übung, bei der es sicher geht, bekommt einen Rang: wie stark du darin bist
 Beim Anlegen einer Übung und einmalig für alle bestehenden wählt das LLM aus einer festen Liste von etwa 40 Referenzübungen (siehe unten) die passende aus. Es liefert eine Konfidenz mit und schlägt die Lesart „einzeln“ oder „zusammen“ vor. Es schätzt nie Kilogramm: Die Grenzen kommen immer aus den Tabellen.
 
 - **Lang- und Kurzhantel:** bekommen immer einen Rang. Gibt es keine eigene Tabelle, nimmt das LLM die nächstverwandte Bewegung und markiert das als „Näherung“ (z. B. Kurzhantel-Preacher-Curl über den Kurzhantel-Curl).
-- **Geräte und Kabel:** bekommen einen Rang nur, wenn es eine eigene Tabelle gibt, das LLM sich sicher ist und die Plausibilitätsprüfung passt. Sonst „kein Rang“.
+- **Geräte und Kabel:** bekommen einen Rang nur, wenn der Übung ein Geräteprofil zugeordnet ist, es eine eigene Tabelle gibt, das LLM sich sicher ist und die Plausibilitätsprüfung passt. Ohne Geräteprofil kein Rang: Niemand wird zum Anlegen gedrängt (entschieden 13.12.2026). Die Geräteprofile gelten für alle Forge-Nutzer gemeinsam, wer ein Gerät einmal anlegt, macht es für alle nutzbar.
 - **Kein Rang:** Übungen ohne Tabelle, zum Beispiel Bayesian Curl, Low-to-High Fly, Reverse Fly, Straight-Arm Pushdown, Crunches und Preacher Curl am Kabelturm.
 - **Was das LLM liest:** Name, Ausrüstung und, falls zugeordnet, das Geräteprofil (Steckgewicht oder Scheiben, pro Seite oder gesamt). Wo das fehlt (Ausrüstung „Sonstiges“, kein Geräteprofil), rät es aus dem Namen und markiert die Zuordnung als unsicher.
 
@@ -145,7 +145,7 @@ Matti, 76,4 kg:
 
 - **Matti:** Bei Flys, Seitheben, Sitzendem Rudern, Trizeps Pushdown, Trizeps über Kopf und Crunch steht die Ausrüstung auf „Sonstiges“, und keiner seiner Übungen ist ein Geräteprofil zugeordnet.
 - **Robert:** Seine Geräteprofile stehen fast alle auf „unbekannt“.
-- **Folge:** Für sichere Geräte-Ränge sollten diese Angaben einmal gepflegt werden. Das LLM kann sie vorschlagen.
+- **Folge:** Mattis Geräte- und Kabelübungen bekommen erst einen Rang, wenn er ihnen ein Geräteprofil zuordnet; seine Hantelübungen bekommen ihn sofort. Das Profil „LifeFitness Machine“ ist der Beinstrecker (benutzt bei Roberts Seated Leg Extension).
 
 ## Offen
 
