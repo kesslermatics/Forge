@@ -15,6 +15,7 @@ import { DailyTargetsSheet, RulesSheet, WeightGoalSheet } from './profile/GoalSh
 import { ApiKeysSheet, CraveSheet, GoogleHealthSheet, PersonSheet } from './profile/AccountSheets';
 import ConfirmDialog from './ConfirmDialog';
 import PendingAccounts from './profile/PendingAccounts';
+import TrackingSection from './profile/TrackingSection';
 
 type LayoutContext = { user: UserInfo | null; refreshUser: () => Promise<UserInfo> };
 type Sheet = 'person' | 'weight' | 'targets' | 'rules' | 'health' | 'keys' | 'crave' | null;
@@ -143,6 +144,8 @@ export default function SettingsPage() {
                 detail={goals?.nutrition_rules?.trim() ? <span className="line-clamp-2">{goals.nutrition_rules}</span> : undefined}
                 onClick={goals ? () => setSheet('rules') : undefined} />
         </Section>
+
+        <TrackingSection onError={setNotice} />
 
         <Section title="Training">
             <div className="px-4 py-3.5">

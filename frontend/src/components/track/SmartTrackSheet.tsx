@@ -7,7 +7,7 @@ import {
 } from '../../api/api';
 import { haptic } from '../navigation';
 import { recognitionFrom, type Recognition } from './basketStore';
-import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, fmt, fmtAmount, photoToDataUrl } from './trackUtils';
+import { BORDER, DIM, FAINT, GOLD_METAL, MIN_KCAL_STEPS, ON_GOLD, SAND, TEXT, fmt, fmtAmount, minKcalStep, photoToDataUrl } from './trackUtils';
 
 interface Props {
     /** JPEG data URL of a meal photo: the sheet shows it with a field for extra context before the analysis. */
@@ -29,19 +29,12 @@ const HANDOVER_MS = 500;
 const SAVE_DELAY_MS = 600;
 const MAX_TEXT = 4000;
 const DEFAULT_SETTINGS: SmartTrackSettings = { weigh_state: 'raw', min_kcal: 0 };
-/** The kcal floor in steps the stepper walks through; 0 keeps everything. */
-const MIN_KCAL_STEPS = [0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100];
 const PLACEHOLDER = 'z. B. eine Mozzarella, 200 g Tomaten, halbe Dose Mais und eine Butterbrezel. Oder füg die Zutaten eines Rezepts ein.';
 const PHOTO_PLACEHOLDER = 'Optional: was das Foto nicht zeigt, z. B. „mit 1 EL Öl gebraten, Reis waren 250 g, Cola Zero“';
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 const errorText = (caught: unknown, fallback: string) => caught instanceof Error ? caught.message : fallback;
 
 const WEIGH_LABEL: Record<SmartTrackSettings['weigh_state'], string> = { raw: 'Roh gewogen', cooked: 'Gekocht gewogen' };
-
-function stepIndex(value: number): number {
-    const index = MIN_KCAL_STEPS.findIndex((step) => step >= value);
-    return index === -1 ? MIN_KCAL_STEPS.length - 1 : index;
-}
 
 function pendingAmount(item: SmartTrackItem): string {
     if (item.portion && item.count) {
@@ -233,9 +226,8 @@ export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }
     const close = () => { if (recognitionRef.current) handOver(); else onClose(); };
 
     const current = settings ?? DEFAULT_SETTINGS;
-    const minKcalIndex = stepIndex(current.min_kcal);
     const stepMinKcal = (direction: 1 | -1) => {
-        const next = MIN_KCAL_STEPS[Math.min(MIN_KCAL_STEPS.length - 1, Math.max(0, minKcalIndex + direction))];
+        const next = minKcalStep(current.min_kcal, direction);
         if (next !== current.min_kcal) changeSettings({ ...current, min_kcal: next });
     };
     const settingsSummary = `${WEIGH_LABEL[current.weigh_state]}${current.min_kcal ? ` · unter ${current.min_kcal} kcal weg` : ''}`;
@@ -270,12 +262,12 @@ export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }
                         </p>
                     </div>
                     <div className="flex shrink-0 items-center rounded-xl" style={{ background: 'rgba(0,0,0,0.2)' }}>
-                        <button type="button" onClick={() => stepMinKcal(-1)} disabled={!settings || minKcalIndex === 0} aria-label="Grenze senken"
+                        <button type="button" onClick={() => stepMinKcal(-1)} disabled={!settings || current.min_kcal <= 0} aria-label="Grenze senken"
                             className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: SAND }}><Minus size={15} /></button>
                         <span className="w-[58px] text-center text-[13px] font-semibold tabular-nums" style={{ color: current.min_kcal ? TEXT : DIM }} aria-live="polite">
                             {current.min_kcal ? `${current.min_kcal} kcal` : 'Aus'}
                         </span>
-                        <button type="button" onClick={() => stepMinKcal(1)} disabled={!settings || minKcalIndex === MIN_KCAL_STEPS.length - 1} aria-label="Grenze erhöhen"
+                        <button type="button" onClick={() => stepMinKcal(1)} disabled={!settings || current.min_kcal >= MIN_KCAL_STEPS[MIN_KCAL_STEPS.length - 1]} aria-label="Grenze erhöhen"
                             className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: SAND }}><Plus size={15} /></button>
                     </div>
                 </div>

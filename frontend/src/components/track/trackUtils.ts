@@ -106,6 +106,14 @@ export const parseAmount = (value: string): number | null => {
   return Number.isFinite(number) && number > 0 && number <= 10000 ? Math.round(number * 10) / 10 : null;
 };
 
+/** The kcal floor of text tracking ("Kleinigkeiten weglassen") in the steps its stepper walks through; 0 = off. */
+export const MIN_KCAL_STEPS = [0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100];
+export function minKcalStep(value: number, direction: 1 | -1): number {
+  const index = MIN_KCAL_STEPS.findIndex((step) => step >= value);
+  const current = index === -1 ? MIN_KCAL_STEPS.length - 1 : index;
+  return MIN_KCAL_STEPS[Math.min(MIN_KCAL_STEPS.length - 1, Math.max(0, current + direction))];
+}
+
 export const SLOT_SUGGESTIONS = ['Frühstück', 'Mittagessen', 'Abendessen', 'Snacks', 'Pre-Workout', 'Post-Workout'];
 
 export const foodKey = (item: Pick<FoodSummary, 'source' | 'source_id'>) => `${item.source}:${item.source_id}`;
