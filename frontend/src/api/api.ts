@@ -667,25 +667,37 @@ export interface SmartTrackOption extends SmartTrackAmount, Pick<FoodSummary, 's
   servings: FoodServing[];
 }
 
+/**
+ * How sure the match is: `found` (confident pick), `unsure` (a pick to check), `open` (candidates, no pick),
+ * `not_found`, `error`. The first alternative is the pick.
+ */
+export type SmartTrackStatus = 'found' | 'unsure' | 'open' | 'not_found' | 'error';
+
 export type SmartTrackEvent =
-  | { type: 'parsed'; items: SmartTrackItem[] }
+  /** `min_kcal`: the kcal floor this run uses. */
+  | { type: 'parsed'; items: SmartTrackItem[]; min_kcal: number }
   | ({
-    type: 'item'; index: number; status: 'tracked' | 'ambiguous' | 'not_found' | 'error'; entry: TrackEntry | null;
-    /** The first alternative is the model's pick (tracked, or only proposed when it was unsure). */
-    suggested: boolean;
+    type: 'item'; index: number; status: SmartTrackStatus;
+    /** Below the user's kcal floor (salt, spices): left out of the list. */
+    skipped: boolean;
+    /** kcal of the first alternative at its amount. */
+    kcal: number | null;
     alternatives: SmartTrackOption[];
   } & SmartTrackAmount)
   | { type: 'done' }
   | { type: 'error'; message: string };
 
-/** What a stated weight means for foods that are cooked before eating (rice, pasta, meat, ...). */
-export interface SmartTrackSettings { weigh_state: 'raw' | 'cooked' }
+/**
+ * `weigh_state`: what a stated weight means for foods that are cooked before eating (rice, pasta, meat, ...).
+ * `min_kcal`: foods below this many kcal are left out (0 = keep everything).
+ */
+export interface SmartTrackSettings { weigh_state: 'raw' | 'cooked'; min_kcal: number }
 export const getSmartTrackSettings = () => apiRequest<SmartTrackSettings>('/api/nutrition/smart-track/settings');
 export const updateSmartTrackSettings = (data: SmartTrackSettings) =>
   apiRequest<SmartTrackSettings>('/api/nutrition/smart-track/settings', { method: 'PUT', body: JSON.stringify(data) });
 
 export const streamSmartTrack = async (
-  data: { text?: string; image?: string; date: string; slot_id: string | null },
+  data: { text?: string; image?: string },
   onEvent: (event: SmartTrackEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> => {

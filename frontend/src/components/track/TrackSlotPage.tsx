@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Camera, Check, ChevronRight, MessageSquareText, ScanBarcode, Search, Trash2, Undo2 } from 'lucide-react';
 import {
   createTrackEntry, deleteTrackEntry, getMealSlots, getTrackDay, getTrackEntries, updateTrackEntry,
-  type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type TrackEntry, type TrackMacros,
+  type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type SmartTrackOption, type TrackEntry, type TrackMacros,
 } from '../../api/api';
 import { haptic, useGoBack } from '../navigation';
 import FoodSearchPanel from './FoodSearchPanel';
@@ -11,7 +11,7 @@ import BarcodeScannerSheet from './BarcodeScannerSheet';
 import SmartTrackSheet from './SmartTrackSheet';
 import EntryEditSheet from './EntryEditSheet';
 import { MealBasketBar, MealBasketSheet } from './MealBasket';
-import { flyToBasket, useMealBasket } from './basketStore';
+import { basketItemFrom, flyToBasket, useMealBasket, type Recognition, type SmartLeftover } from './basketStore';
 import { MealBudgetStrip } from './Budget';
 import { SlotIcon } from './shared';
 import { useGoalStamps } from './goalStamps';
@@ -80,6 +80,10 @@ export default function TrackSlotPage() {
   const [basketBusy, setBasketBusy] = useState(false);
   const [basketError, setBasketError] = useState<string | null>(null);
   const [basketBump, setBasketBump] = useState(0);
+  // Foods of a text or photo that did not go into the list (below the kcal floor, unclear, not found).
+  const [leftovers, setLeftovers] = useState<SmartLeftover[]>([]);
+  const [minKcal, setMinKcal] = useState(0);
+  const recognitions = useRef(0);
   // An entry added on the product page arrives via the flash store for instant feedback.
   const [addedOnProduct] = useState(peekTrackFlash);
   const [fresh, setFresh] = useState<Set<string>>(() => new Set(addedOnProduct ? [addedOnProduct.id] : []));
@@ -203,6 +207,7 @@ export default function TrackSlotPage() {
       }
       haptic('add');
       setBasketOpen(false);
+      setLeftovers([]);
     } catch (caught: unknown) {
       haptic('warning');
       const message = caught instanceof Error ? caught.message : 'Tracken fehlgeschlagen.';
@@ -213,6 +218,34 @@ export default function TrackSlotPage() {
       if (tracked.length) showUndo('added', tracked, tracked.length === 1 ? addedText(tracked[0])
         : { title: `${tracked.length} Produkte`, detail: `zusammen ${fmt(tracked.reduce((sum, entry) => sum + entry.kcal, 0))} kcal` });
     }
+  };
+
+  /** Text or photo recognised: the foods fill the list, which opens for a check before anything is tracked. */
+  const onRecognized = (result: Recognition) => {
+    setTextOpen(false); setPhoto(null);
+    basket.addMany(result.items);
+    recognitions.current += 1;
+    const run = recognitions.current;
+    setLeftovers((current) => [...current, ...result.leftovers.map((leftover) => ({ ...leftover, id: `${run}-${leftover.id}` }))]);
+    setMinKcal(result.minKcal);
+    setBasketError(null);
+    setBasketOpen(true);
+    if (result.items.length) setBasketBump((count) => count + 1);
+  };
+
+  const dropLeftover = (id: string) => setLeftovers((current) => current.filter((item) => item.id !== id));
+
+  const addLeftover = (leftover: SmartLeftover, option: SmartTrackOption) => {
+    haptic('basket');
+    basket.addMany([basketItemFrom(option, { query: leftover.query, unsure: false, options: leftover.options })]);
+    dropLeftover(leftover.id);
+  };
+
+  const searchLeftover = (leftover: SmartLeftover) => {
+    dropLeftover(leftover.id);
+    setBasketOpen(false);
+    setQuery(leftover.query);
+    window.setTimeout(() => searchRef.current?.focus(), 320);
   };
 
   /** `replace` when leaving from an overlay, so its history entry is overwritten by the product. */
@@ -347,26 +380,28 @@ export default function TrackSlotPage() {
     />}
     {(textOpen || photo) && <SmartTrackSheet
       photo={photo ?? undefined}
-      date={date}
-      slotId={realSlotId}
-      onTracked={(entry) => { setEntries((current) => [...(current ?? []).filter((item) => item.id !== entry.id), entry]); markFresh(entry.id); }}
-      onUpdated={(entry) => { setEntries((current) => (current ?? []).map((item) => item.id === entry.id ? entry : item)); markFresh(entry.id); }}
-      onRemoved={(id) => setEntries((current) => (current ?? []).filter((item) => item.id !== id))}
-      onSearch={(value) => { setQuery(value); window.setTimeout(() => searchRef.current?.focus(), 320); }}
-      // Closing mid-stream may leave an entry the server stored after the last event: resync the meal.
-      onClose={() => { setTextOpen(false); setPhoto(null); void load(); }}
+      onRecognized={onRecognized}
+      onClose={() => { setTextOpen(false); setPhoto(null); }}
     />}
-    {basketOpen && basketShown && <MealBasketSheet
+    {basketOpen && (basketShown || leftovers.length > 0) && <MealBasketSheet
       items={basket.items}
+      leftovers={leftovers}
+      minKcal={minKcal}
       slotName={slot?.name ?? 'Diese Mahlzeit'}
       remainingKcal={dayBase?.goals && dayTotals ? dayBase.goals.kcal - dayTotals.kcal : null}
       busy={basketBusy}
       error={basketError}
       onAmount={basket.setAmount}
       onRemove={basket.remove}
-      onClear={() => { basket.clear(); setBasketOpen(false); }}
+      onSwap={basket.swap}
+      onConfirm={basket.confirm}
+      onAddLeftover={addLeftover}
+      onSearchLeftover={searchLeftover}
+      onDismissLeftover={dropLeftover}
+      onClear={() => { basket.clear(); setLeftovers([]); setBasketOpen(false); }}
       onTrack={() => void trackBasket()}
-      onClose={() => setBasketOpen(false)}
+      // Without a list there is no bar to come back to: what was left over goes with the sheet.
+      onClose={() => { setBasketOpen(false); if (!basket.items.length) setLeftovers([]); }}
     />}
     {editing && <EntryEditSheet
       entry={editing}

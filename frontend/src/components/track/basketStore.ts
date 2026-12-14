@@ -1,8 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FoodSummary, FoodUnit } from '../../api/api';
+import type { FoodSummary, FoodUnit, SmartTrackEvent, SmartTrackItem, SmartTrackOption } from '../../api/api';
 import { GOLD_METAL, ON_GOLD, foodKey, scaled } from './trackUtils';
 
-/** A food collected by swiping, not tracked yet. Nutrients are per 100 g/ml. */
+/** How an item recognised in a text or on a photo got into the list. */
+export interface BasketSmart {
+  /** What was recognised ("Olivenöl"). */
+  query: string;
+  /** The model was not sure about the product: the list asks for a check. */
+  unsure: boolean;
+  /** The amount is a guess (no grams in the text, or seen on a photo). */
+  estimated: boolean;
+  /** Where the amount comes from: "1 Packung", "wie zuletzt". */
+  note: string | null;
+  /** Candidates, the current product included, each with the amount it would get. */
+  options: SmartTrackOption[];
+  /** The user set the amount: a product swap keeps it. */
+  amountEdited: boolean;
+}
+
+/** A food collected by swiping (or recognised in a text or photo), not tracked yet. Nutrients are per 100 g/ml. */
 export interface BasketItem {
   key: string;
   source: FoodSummary['source'];
@@ -12,11 +28,35 @@ export interface BasketItem {
   unit: FoodUnit;
   per_100: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
   amount: number;
+  smart?: BasketSmart;
+}
+
+/** A recognised food that did not go into the list. */
+export interface SmartLeftover {
+  /** The position in its text; the page makes it unique across runs. */
+  id: string;
+  /** What was recognised ("Ras el Hanout"). */
+  query: string;
+  /** `skipped`: below the kcal floor; `open`: candidates but no pick; `missing`: nothing found or the search failed. */
+  kind: 'skipped' | 'open' | 'missing';
+  options: SmartTrackOption[];
+  /** kcal of the first option at its amount (for `skipped`). */
+  kcal: number | null;
+}
+
+/** One text or photo, recognised: what goes into the list and what does not. */
+export interface Recognition {
+  items: BasketItem[];
+  leftovers: SmartLeftover[];
+  /** The kcal floor the server used. */
+  minKcal: number;
 }
 
 type Macros = { kcal: number; protein: number; carbs: number; fat: number };
+type ItemResult = Extract<SmartTrackEvent, { type: 'item' }>;
 
 const STORAGE_PREFIX = 'forge-track-basket:';
+const MAX_AMOUNT = 10000;
 
 export function basketTotals(items: BasketItem[]): Macros {
   return items.reduce((acc, item) => ({
@@ -25,6 +65,46 @@ export function basketTotals(items: BasketItem[]): Macros {
     carbs: acc.carbs + (scaled(item.per_100.carbs, item.amount) ?? 0),
     fat: acc.fat + (scaled(item.per_100.fat, item.amount) ?? 0),
   }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+}
+
+/** A recognised food as list item, with the option's own amount. */
+export function basketItemFrom(option: SmartTrackOption, smart: { query: string; unsure: boolean; options: SmartTrackOption[] }): BasketItem {
+  return {
+    key: foodKey(option), source: option.source, source_id: option.source_id, name: option.name, brand: option.brand, unit: option.unit,
+    per_100: { kcal: option.kcal, protein: option.protein, carbs: option.carbs, fat: option.fat }, amount: option.amount,
+    smart: { ...smart, estimated: option.estimated, note: option.amount_note, amountEdited: false },
+  };
+}
+
+/**
+ * Sorts the results of one recognition: a pick (sure or not) goes into the list, the rest is left over.
+ * Items without a result (the stream broke off) count as missing, so they can still be searched by hand.
+ */
+export function recognitionFrom(parsed: SmartTrackItem[], results: Map<number, ItemResult>, minKcal: number): Recognition {
+  const items: BasketItem[] = [];
+  const leftovers: SmartLeftover[] = [];
+  for (const item of parsed) {
+    const result = results.get(item.index);
+    const options = result?.alternatives ?? [];
+    const leftover = { id: String(item.index), query: item.name, options, kcal: result?.kcal ?? null };
+    if (result?.skipped) leftovers.push({ ...leftover, kind: 'skipped' });
+    else if ((result?.status === 'found' || result?.status === 'unsure') && options.length) {
+      items.push(basketItemFrom(options[0], { query: item.name, unsure: result.status === 'unsure', options }));
+    } else leftovers.push({ ...leftover, kind: result?.status === 'open' && options.length ? 'open' : 'missing' });
+  }
+  return { items, leftovers, minKcal };
+}
+
+/** The same food twice: one row with both amounts. A package note no longer fits the sum. */
+function merged(existing: BasketItem, incoming: BasketItem): BasketItem {
+  const smart = existing.smart ?? incoming.smart;
+  return { ...existing, amount: Math.min(MAX_AMOUNT, existing.amount + incoming.amount), ...(smart ? { smart: { ...smart, note: null } } : {}) };
+}
+
+function withItem(current: BasketItem[], incoming: BasketItem): BasketItem[] {
+  return current.some((item) => item.key === incoming.key)
+    ? current.map((item) => item.key === incoming.key ? merged(item, incoming) : item)
+    : [...current, incoming];
 }
 
 function read(scope: string): BasketItem[] {
@@ -58,21 +138,36 @@ export function useMealBasket(scope: string) {
     setState((current) => ({ scope: current.scope, items: change(current.items) })), []);
 
   /** A food swiped in twice gets a second portion instead of a second row. */
-  const add = useCallback((food: FoodSummary) => update((current) => {
-    const key = foodKey(food);
-    const existing = current.find((item) => item.key === key);
-    if (existing) return current.map((item) => item.key === key ? { ...item, amount: Math.min(10000, item.amount + food.default_amount) } : item);
-    return [...current, {
-      key, source: food.source, source_id: food.source_id, name: food.name, brand: food.brand, unit: food.unit,
-      per_100: { kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat }, amount: food.default_amount,
-    }];
+  const add = useCallback((food: FoodSummary) => update((current) => withItem(current, {
+    key: foodKey(food), source: food.source, source_id: food.source_id, name: food.name, brand: food.brand, unit: food.unit,
+    per_100: { kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat }, amount: food.default_amount,
+  })), [update]);
+  /** Recognised foods, appended in the order of the text. */
+  const addMany = useCallback((incoming: BasketItem[]) => update((current) => incoming.reduce(withItem, current)), [update]);
+  /** A typed amount replaces the guess. */
+  const setAmount = useCallback((key: string, amount: number) => update((current) => current.map((item) => item.key !== key ? item : {
+    ...item, amount, ...(item.smart ? { smart: { ...item.smart, amountEdited: true, estimated: false, note: null } } : {}),
+  })), [update]);
+  /** Another candidate for a recognised food; it keeps an amount the user set, otherwise takes its own. */
+  const swap = useCallback((key: string, option: SmartTrackOption) => update((current) => {
+    const item = current.find((entry) => entry.key === key);
+    if (!item?.smart) return current;
+    const edited = item.smart.amountEdited;
+    const next: BasketItem = {
+      ...basketItemFrom(option, { query: item.smart.query, unsure: false, options: item.smart.options }),
+      ...(edited ? { amount: item.amount } : {}),
+    };
+    if (edited && next.smart) next.smart = { ...next.smart, amountEdited: true, estimated: false, note: null };
+    if (current.some((entry) => entry.key === next.key && entry.key !== key)) return withItem(current.filter((entry) => entry.key !== key), next);
+    return current.map((entry) => entry.key === key ? next : entry);
   }), [update]);
-  const setAmount = useCallback((key: string, amount: number) =>
-    update((current) => current.map((item) => item.key === key ? { ...item, amount } : item)), [update]);
+  /** "Passt": the user checked an unsure product. */
+  const confirm = useCallback((key: string) => update((current) => current.map((item) =>
+    item.key === key && item.smart ? { ...item, smart: { ...item.smart, unsure: false } } : item)), [update]);
   const remove = useCallback((key: string) => update((current) => current.filter((item) => item.key !== key)), [update]);
   const clear = useCallback(() => update(() => []), [update]);
 
-  return { items, add, setAmount, remove, clear };
+  return { items, add, addMany, setAmount, swap, confirm, remove, clear };
 }
 
 /**

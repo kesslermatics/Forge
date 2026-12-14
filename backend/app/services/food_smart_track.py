@@ -9,9 +9,11 @@ Pipeline (small model, see settings.food_parse_model):
   3. Per item one small call picks the best candidate and says whether it is confident.
   4. The amount is fixed per candidate only now: packages and pieces use the product's package or
      serving size, so "eine Mozzarella" becomes the 125 g of that product instead of a guess.
+  5. Items below the user's kcal floor (``min_kcal``, e.g. salt and spices of a pasted recipe) are
+     marked ``skipped``.
 Searches and picks of all items run in parallel; results are emitted in the order of the text so the
-UI can play them back one after another. Confident items are tracked right away through the
-``store`` callback, unsure ones are handed back with alternatives so the user can choose.
+UI can play them back one after another. Nothing is stored here: the app puts the items into the
+meal's list, where the user checks products and amounts before tracking them in one go.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator, Callable, Literal
+from typing import Any, AsyncIterator, Literal
 
 from openai import AsyncOpenAI
 
@@ -53,6 +55,7 @@ class UserContext:
     overrides: dict[tuple[str, str], tuple[str, str | None]] = field(default_factory=dict)  # own name, brand
     own_foods: list[dict[str, Any]] = field(default_factory=list)          # renamed foods as search rows
     weigh_state: WeighState = "raw"
+    min_kcal: float = 0.0  # items below this many kcal are skipped (0 = keep everything)
 
     def rename(self, row: dict[str, Any]) -> dict[str, Any]:
         own = self.overrides.get((row["source"], row["source_id"]))
@@ -201,7 +204,8 @@ def _clean_item(raw: Any) -> dict[str, Any] | None:
 
 
 async def parse_text(text: str, weigh_state: WeighState = "raw") -> list[dict[str, Any]]:
-    data = await _complete(parse_prompt(weigh_state), text, max_tokens=1600)
+    # A pasted recipe can hold 25 ingredients; each item is about 60-80 tokens of JSON.
+    data = await _complete(parse_prompt(weigh_state), text, max_tokens=2400)
     items = [_clean_item(raw) for raw in data.get("items") or []]
     return [item for item in items if item][:MAX_ITEMS]
 
@@ -295,7 +299,8 @@ async def _resolve(item: dict[str, Any], ctx: UserContext) -> dict[str, Any]:
         # Without a verdict the user decides; never track a guess silently.
         logger.warning("Candidate pick failed for %r", item["name"], exc_info=True)
         choice, confident = None, False
-    return {"status": "tracked" if choice is not None and confident else "ambiguous", "candidates": candidates, "choice": choice}
+    status = "open" if choice is None else "found" if confident else "unsure"
+    return {"status": status, "candidates": candidates, "choice": choice}
 
 
 # ── step 4: amount ───────────────────────────────────────────────────────────────
@@ -343,19 +348,27 @@ def _option(row: dict[str, Any], amount: dict[str, Any]) -> dict[str, Any]:
     return {**{key: row.get(key) for key in keys}, **amount, "servings": food_catalog.servings(row)}
 
 
-async def smart_track_events(
-    text: str | None,
-    image: str | None,
-    ctx: UserContext,
-    store: Callable[[dict[str, Any], float], dict[str, Any]],
-) -> AsyncIterator[dict[str, Any]]:
+def _kcal(option: dict[str, Any]) -> float | None:
+    return None if option.get("kcal") is None else float(option["kcal"]) * float(option["amount"]) / 100.0
+
+
+def is_minor(status: str, options: list[dict[str, Any]], min_kcal: float) -> bool:
+    """Below the user's kcal floor: the picked product is, or without a pick every candidate is."""
+    if min_kcal <= 0 or not options or status not in ("found", "unsure", "open"):
+        return False
+    considered = options if status == "open" else options[:1]
+    return all((kcal := _kcal(option)) is not None and kcal < min_kcal for option in considered)
+
+
+async def smart_track_events(text: str | None, image: str | None, ctx: UserContext) -> AsyncIterator[dict[str, Any]]:
     """Yield ``parsed``, one ``item`` per food (in text order) and ``done``.
 
     With an ``image``, ``text`` is the user's optional context for the photo.
 
-    ``store(candidate, amount)`` writes the diary entry and returns its serialised form.
-    Every ``item`` carries up to five alternatives, each with its own amount; ``suggested`` says
-    that the first one is the model's pick (also when it was not sure enough to track it).
+    ``status`` of an item: ``found`` (confident pick), ``unsure`` (a pick the user should check),
+    ``open`` (candidates but no pick), ``not_found`` or ``error``. ``alternatives`` holds up to five
+    candidates, the pick first, each with the amount it would get; ``skipped`` marks an item below
+    ``ctx.min_kcal``. Nothing is tracked here.
     """
     try:
         items = await (parse_image(image, text, ctx.weigh_state) if image else parse_text(text or "", ctx.weigh_state))
@@ -367,7 +380,7 @@ async def smart_track_events(
         yield {"type": "error", "message": "Auf dem Foto habe ich kein Lebensmittel erkannt." if image else "Ich habe darin kein Lebensmittel erkannt."}
         return
 
-    yield {"type": "parsed", "items": [{"index": index, **item} for index, item in enumerate(items)]}
+    yield {"type": "parsed", "items": [{"index": index, **item} for index, item in enumerate(items)], "min_kcal": ctx.min_kcal}
 
     tasks = [asyncio.create_task(_resolve(item, ctx)) for item in items]
     try:
@@ -378,18 +391,13 @@ async def smart_track_events(
             ordered = ([candidates[choice]] if choice is not None else []) + [row for i, row in enumerate(candidates) if i != choice]
             options = [_option(row, amount_for(item, row, ctx)) for row in ordered[:MAX_ALTERNATIVES]]
             first = options[0] if options else {"amount": item["amount"] or 100.0, "estimated": True, "amount_note": None}
-            event: dict[str, Any] = {
-                "type": "item", "index": index, "status": resolved["status"], "entry": None, "suggested": choice is not None,
+            kcal = _kcal(options[0]) if options else None
+            yield {
+                "type": "item", "index": index, "status": resolved["status"],
+                "skipped": is_minor(resolved["status"], options, ctx.min_kcal),
                 "amount": first["amount"], "estimated": first["estimated"], "amount_note": first["amount_note"],
+                "kcal": None if kcal is None else round(kcal, 1), "alternatives": options,
             }
-            if resolved["status"] == "tracked":
-                try:
-                    event["entry"] = store(candidates[choice], first["amount"])
-                except Exception:
-                    logger.exception("Storing smart-tracked entry failed")
-                    event["status"] = "error"
-            event["alternatives"] = options
-            yield event
         yield {"type": "done"}
     finally:
         for task in tasks:

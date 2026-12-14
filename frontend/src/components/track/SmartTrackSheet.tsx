@@ -1,64 +1,45 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Check, ChevronDown, ImagePlus, Loader2, Plus, RotateCcw, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Check, ChevronDown, ImagePlus, Loader2, Minus, Plus, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import ForgeSheet from '../ForgeSheet';
 import {
-    createTrackEntry, deleteTrackEntry, getSmartTrackSettings, streamSmartTrack, updateSmartTrackSettings, updateTrackEntry,
-    type SmartTrackEvent, type SmartTrackItem, type SmartTrackOption, type SmartTrackSettings, type TrackEntry,
+    getSmartTrackSettings, streamSmartTrack, updateSmartTrackSettings,
+    type SmartTrackEvent, type SmartTrackItem, type SmartTrackSettings,
 } from '../../api/api';
 import { haptic } from '../navigation';
-import AmountInput from './AmountInput';
-import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, fmt, fmtAmount, parseAmount, photoToDataUrl, toAmountInput } from './trackUtils';
+import { recognitionFrom, type Recognition } from './basketStore';
+import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, fmt, fmtAmount, photoToDataUrl } from './trackUtils';
 
 interface Props {
-    date: string;
-    slotId: string | null;
     /** JPEG data URL of a meal photo: the sheet shows it with a field for extra context before the analysis. */
     photo?: string;
-    onTracked: (entry: TrackEntry) => void;
-    /** An entry tracked here got a new amount. */
-    onUpdated: (entry: TrackEntry) => void;
-    onRemoved: (entryId: string) => void;
-    /** Close the sheet and search for this item by hand. */
-    onSearch: (query: string) => void;
+    /** Everything is recognised: the foods go into the meal's list for a check. Nothing is tracked here. */
+    onRecognized: (result: Recognition) => void;
     onClose: () => void;
 }
 
-type CardState = 'pending' | 'tracked' | 'ambiguous' | 'not_found' | 'error' | 'removed';
-interface Card {
-    item: SmartTrackItem;
-    state: CardState;
-    entry: TrackEntry | null;
-    alternatives: SmartTrackOption[];
-    /** The first alternative is the model's pick. */
-    suggested: boolean;
-    /** Amount to track (before tracking; afterwards the entry's amount counts). */
-    amount: number | null;
-    estimated: boolean;
-    /** Where the amount comes from ("1 Packung", "wie zuletzt"). */
-    note: string | null;
-    /** The user set the amount; changing the product keeps it. */
-    amountEdited: boolean;
-    /** Alternatives are open for an already tracked item ("Ändern"). */
-    changing: boolean;
-    /** The amount editor is open; `draft` is its text. */
-    editing: boolean;
-    draft: string;
-    busy: boolean;
-    /** Plays the highlight once, right after the item was tracked. */
-    fresh: boolean;
-}
-
+type ItemResult = Extract<SmartTrackEvent, { type: 'item' }>;
 type Phase = 'input' | 'running' | 'done';
 
-const REVEAL_MS = 520;
-const PLACEHOLDER = 'z. B. eine Mozzarella, 200 g Tomaten, halbe Dose Mais und eine Butterbrezel';
+/** Results arrive in bursts; a short beat between them lets the list visibly fill. */
+const REVEAL_MS = 110;
+/** The finished list stays a moment before the sheet hands over to the meal's list. */
+const HANDOVER_MS = 500;
+const SAVE_DELAY_MS = 600;
+const MAX_TEXT = 2500;
+const DEFAULT_SETTINGS: SmartTrackSettings = { weigh_state: 'raw', min_kcal: 0 };
+/** The kcal floor in steps the stepper walks through; 0 keeps everything. */
+const MIN_KCAL_STEPS = [0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100];
+const PLACEHOLDER = 'z. B. eine Mozzarella, 200 g Tomaten, halbe Dose Mais und eine Butterbrezel. Oder füg die Zutaten eines Rezepts ein.';
 const PHOTO_PLACEHOLDER = 'Optional: was das Foto nicht zeigt, z. B. „mit 1 EL Öl gebraten, Reis waren 250 g, Cola Zero“';
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 const errorText = (caught: unknown, fallback: string) => caught instanceof Error ? caught.message : fallback;
-const sameFood = (a: { source: string; source_id: string }, b: { source: string; source_id: string }) => a.source === b.source && a.source_id === b.source_id;
-const kcalFor = (option: SmartTrackOption, amount: number) => option.kcal == null ? null : option.kcal * amount / 100;
 
 const WEIGH_LABEL: Record<SmartTrackSettings['weigh_state'], string> = { raw: 'Roh gewogen', cooked: 'Gekocht gewogen' };
+
+function stepIndex(value: number): number {
+    const index = MIN_KCAL_STEPS.findIndex((step) => step >= value);
+    return index === -1 ? MIN_KCAL_STEPS.length - 1 : index;
+}
 
 function pendingAmount(item: SmartTrackItem): string {
     if (item.portion && item.count) {
@@ -68,27 +49,40 @@ function pendingAmount(item: SmartTrackItem): string {
     return item.amount == null ? '' : `${fmtAmount(item.amount)} ${item.unit}`;
 }
 
-/** Free-text or photo tracking: the input is split into foods, each one is found and tracked, one after another. */
-export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpdated, onRemoved, onSearch, onClose }: Props) {
+/**
+ * Free-text or photo tracking: the input is split into foods and each one is matched to a product with an
+ * amount. The result goes into the meal's list (the one filled by swiping), where it is checked and tracked.
+ */
+export default function SmartTrackSheet({ photo, onRecognized, onClose }: Props) {
     const photoMode = Boolean(photo);
     const [image, setImage] = useState<string | null>(photo ?? null);
     const [phase, setPhase] = useState<Phase>('input');
     const [text, setText] = useState('');
-    const [cards, setCards] = useState<Card[]>([]);
+    const [parsed, setParsed] = useState<SmartTrackItem[] | null>(null);
+    const [results, setResults] = useState<Map<number, ItemResult>>(() => new Map());
     const [error, setError] = useState<string | null>(null);
     const [settings, setSettings] = useState<SmartTrackSettings | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const settingsSave = useRef<Promise<unknown> | null>(null);
     const controllerRef = useRef<AbortController | null>(null);
     const queueRef = useRef<SmartTrackEvent[]>([]);
     const pumpingRef = useRef(false);
     const closedRef = useRef(false);
-    const parsedRef = useRef(false);
+    const parsedRef = useRef<SmartTrackItem[] | null>(null);
+    const resultsRef = useRef<Map<number, ItemResult>>(new Map());
+    const minKcalRef = useRef(0);
+    const recognitionRef = useRef<Recognition | null>(null);
+    const finishedRef = useRef(false);
+    const handoverTimer = useRef(0);
     const textRef = useRef<HTMLTextAreaElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
-    // Parent callbacks change identity on every render; refs keep the running stream intact.
-    const onTrackedRef = useRef(onTracked);
-    useEffect(() => { onTrackedRef.current = onTracked; }, [onTracked]);
+    // Settings are saved shortly after the last change, one request after the other.
+    const pendingSave = useRef<SmartTrackSettings | null>(null);
+    const saveTimer = useRef(0);
+    const saveChain = useRef<Promise<unknown>>(Promise.resolve());
+    const savedSettings = useRef<SmartTrackSettings | null>(null);
+    // Parent callbacks change identity on every render; the ref keeps the hand-over timer current.
+    const onRecognizedRef = useRef(onRecognized);
+    useEffect(() => { onRecognizedRef.current = onRecognized; }, [onRecognized]);
 
     // The cleanup also runs once in StrictMode, so the flag is reset on every mount.
     useEffect(() => {
@@ -96,56 +90,87 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
         return () => {
             closedRef.current = true;
             controllerRef.current?.abort();
-            // Items still waiting for their reveal are already stored: hand them to the page right away.
-            for (const event of queueRef.current.splice(0)) {
-                if (event.type === 'item' && event.entry) onTrackedRef.current(event.entry);
-            }
+            window.clearTimeout(handoverTimer.current);
+            window.clearTimeout(saveTimer.current);
+            // A setting changed just before closing is still saved.
+            const pending = pendingSave.current;
+            pendingSave.current = null;
+            if (pending) void saveChain.current.then(() => updateSmartTrackSettings(pending)).catch(() => undefined);
         };
     }, []);
 
     useEffect(() => {
         let active = true;
-        getSmartTrackSettings().then((value) => { if (active) setSettings(value); }).catch(() => { if (active) setSettings({ weigh_state: 'raw' }); });
+        getSmartTrackSettings()
+            .then((value) => { if (active) { savedSettings.current = value; setSettings(value); } })
+            .catch(() => { if (active) setSettings(DEFAULT_SETTINGS); });
         return () => { active = false; };
     }, []);
 
-    const changeSettings = (next: SmartTrackSettings) => {
-        const previous = settings;
-        haptic('tap');
-        setSettings(next);
-        const save = updateSmartTrackSettings(next).catch((caught: unknown) => {
-            setSettings(previous);
-            setError(errorText(caught, 'Einstellung konnte nicht gespeichert werden.'));
-        });
-        settingsSave.current = save;
+    /** Sends a pending change now; resolves once every change so far is stored (or failed). */
+    const flushSettings = (): Promise<unknown> => {
+        window.clearTimeout(saveTimer.current);
+        const next = pendingSave.current;
+        pendingSave.current = null;
+        if (next) {
+            saveChain.current = saveChain.current.then(() => updateSmartTrackSettings(next)).then((saved) => {
+                savedSettings.current = saved;
+            }).catch((caught: unknown) => {
+                if (closedRef.current) return;
+                // Put the last stored value back unless the user has changed it again meanwhile.
+                if (!pendingSave.current && savedSettings.current) setSettings(savedSettings.current);
+                setError(errorText(caught, 'Einstellung konnte nicht gespeichert werden.'));
+            });
+        }
+        return saveChain.current;
     };
 
-    const patch = (index: number, changes: Partial<Card>) =>
-        setCards((current) => current.map((card, position) => position === index ? { ...card, ...changes } : card));
+    const changeSettings = (next: SmartTrackSettings) => {
+        haptic('tap');
+        setSettings(next);
+        pendingSave.current = next;
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = window.setTimeout(() => void flushSettings(), SAVE_DELAY_MS);
+    };
+
+    const handOver = () => {
+        const recognition = recognitionRef.current;
+        if (!recognition) return;
+        recognitionRef.current = null;
+        window.clearTimeout(handoverTimer.current);
+        onRecognizedRef.current(recognition);
+    };
+
+    const finish = () => {
+        const items = parsedRef.current;
+        if (!items || finishedRef.current || closedRef.current) return;
+        finishedRef.current = true;
+        recognitionRef.current = recognitionFrom(items, resultsRef.current, minKcalRef.current);
+        setPhase('done');
+        haptic('success');
+        handoverTimer.current = window.setTimeout(handOver, HANDOVER_MS);
+    };
 
     const apply = (event: SmartTrackEvent) => {
         if (event.type === 'parsed') {
-            parsedRef.current = true;
-            setCards(event.items.map((item) => ({
-                item, state: 'pending', entry: null, alternatives: [], suggested: false, amount: item.amount, estimated: item.estimated, note: null,
-                amountEdited: false, changing: false, editing: false, draft: '', busy: false, fresh: false,
-            })));
+            parsedRef.current = event.items;
+            minKcalRef.current = event.min_kcal;
+            setParsed(event.items);
         } else if (event.type === 'item') {
-            patch(event.index, {
-                state: event.status, entry: event.entry, alternatives: event.alternatives, suggested: event.suggested,
-                amount: event.amount, estimated: event.estimated, note: event.amount_note, fresh: event.status === 'tracked',
-            });
-            if (event.entry) onTrackedRef.current(event.entry);
-            haptic(event.status === 'tracked' ? 'add' : 'warning');
+            resultsRef.current = new Map(resultsRef.current).set(event.index, event);
+            setResults(resultsRef.current);
         } else if (event.type === 'done') {
-            setPhase('done');
+            finish();
+        } else if (parsedRef.current) {
+            // Broke off midway: what is recognised goes into the list, the rest can be searched by hand.
+            finish();
         } else {
             setError(event.message);
-            setPhase(parsedRef.current ? 'done' : 'input');
+            setPhase('input');
         }
     };
 
-    // Results may arrive faster than they can be read; reveal them one by one.
+    // Results may arrive faster than they can be seen; reveal them one by one.
     const pump = async () => {
         if (pumpingRef.current) return;
         pumpingRef.current = true;
@@ -159,26 +184,28 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
 
     const start = async () => {
         const value = text.trim();
-        if (phase === 'running' || (photoMode ? !image : value.length < 2)) return;
+        if (phase !== 'input' || (photoMode ? !image : value.length < 2)) return;
         const controller = new AbortController();
         controllerRef.current = controller;
         queueRef.current = [];
-        parsedRef.current = false;
-        setCards([]); setError(null); setPhase('running'); setSettingsOpen(false);
+        parsedRef.current = null;
+        resultsRef.current = new Map();
+        recognitionRef.current = null;
+        finishedRef.current = false;
+        minKcalRef.current = settings?.min_kcal ?? 0;
+        setParsed(null); setResults(resultsRef.current); setError(null); setPhase('running'); setSettingsOpen(false);
         haptic('tap');
-        // A just changed setting must be stored before the server reads it.
-        await settingsSave.current?.catch(() => undefined);
+        // The server reads the settings with the request: a just changed one must be stored first.
+        await flushSettings();
+        const push = (event: SmartTrackEvent) => { queueRef.current.push(event); void pump(); };
         try {
-            const request = photoMode && image
-                ? { image, text: value.length >= 2 ? value : undefined, date, slot_id: slotId }
-                : { text: value, date, slot_id: slotId };
-            await streamSmartTrack(request, (event) => { queueRef.current.push(event); void pump(); }, controller.signal);
+            const request = photoMode && image ? { image, text: value.length >= 2 ? value : undefined } : { text: value };
+            await streamSmartTrack(request, push, controller.signal);
+            // A stream that ends without its last event still hands over what it has.
+            push({ type: 'done' });
         } catch (caught: unknown) {
             if (controller.signal.aborted) return;
-            setError(errorText(caught, 'Tracken fehlgeschlagen.'));
-            queueRef.current = [];
-            setCards((current) => current.map((card) => card.state === 'pending' ? { ...card, state: 'error' } : card));
-            setPhase(parsedRef.current ? 'done' : 'input');
+            push({ type: 'error', message: errorText(caught, photoMode ? 'Das Foto konnte nicht verarbeitet werden.' : 'Der Text konnte nicht verarbeitet werden.') });
         }
     };
 
@@ -188,283 +215,99 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
         catch (caught: unknown) { setError(errorText(caught, 'Das Foto konnte nicht gelesen werden.')); }
     };
 
-    const trackMore = () => {
-        haptic('tap');
-        queueRef.current = [];
-        parsedRef.current = false;
-        setCards([]); setText(''); setError(null); setPhase('input');
-        window.setTimeout(() => textRef.current?.focus(), 50);
+    // Closing the finished sheet does not throw the result away.
+    const close = () => { if (recognitionRef.current) handOver(); else onClose(); };
+
+    const current = settings ?? DEFAULT_SETTINGS;
+    const minKcalIndex = stepIndex(current.min_kcal);
+    const stepMinKcal = (direction: 1 | -1) => {
+        const next = MIN_KCAL_STEPS[Math.min(MIN_KCAL_STEPS.length - 1, Math.max(0, minKcalIndex + direction))];
+        if (next !== current.min_kcal) changeSettings({ ...current, min_kcal: next });
     };
-
-    const choose = async (index: number, option: SmartTrackOption) => {
-        const card = cards[index];
-        if (!card || card.busy) return;
-        const amount = card.amountEdited && card.amount ? card.amount : option.amount;
-        patch(index, { busy: true });
-        try {
-            const entry = await createTrackEntry({ date, slot_id: slotId, source: option.source, source_id: option.source_id, amount });
-            onTracked(entry);
-            if (card.entry) {
-                const old = card.entry.id;
-                // Only drop the old entry from the page once it is really gone, otherwise the day would count it twice unseen.
-                try { await deleteTrackEntry(old); onRemoved(old); }
-                catch { setError('Das vorherige Produkt konnte nicht entfernt werden. Lösch es bitte in der Liste.'); }
-            }
-            haptic('add');
-            patch(index, {
-                state: 'tracked', entry, changing: false, editing: false, busy: false, fresh: true,
-                ...(card.amountEdited ? {} : { amount: option.amount, estimated: option.estimated, note: option.amount_note }),
-            });
-        } catch (caught: unknown) {
-            haptic('warning');
-            setError(errorText(caught, 'Tracken fehlgeschlagen.'));
-            patch(index, { busy: false });
-        }
-    };
-
-    const remove = async (index: number) => {
-        const card = cards[index];
-        if (!card?.entry || card.busy) return;
-        patch(index, { busy: true });
-        try {
-            await deleteTrackEntry(card.entry.id);
-            onRemoved(card.entry.id);
-            haptic('tap');
-            patch(index, { state: 'removed', entry: null, changing: false, editing: false, busy: false });
-        } catch (caught: unknown) {
-            setError(errorText(caught, 'Löschen fehlgeschlagen.'));
-            patch(index, { busy: false });
-        }
-    };
-
-    const toggleEditing = (index: number) => {
-        const card = cards[index];
-        if (!card || card.busy) return;
-        haptic('tap');
-        const current = card.entry?.amount ?? card.amount ?? card.alternatives[0]?.amount ?? 100;
-        patch(index, { editing: !card.editing, draft: toAmountInput(current), changing: false });
-    };
-
-    const saveAmount = async (index: number) => {
-        const card = cards[index];
-        const amount = card ? parseAmount(card.draft) : null;
-        if (!card || amount == null || amount <= 0 || amount > 10000 || card.busy) return;
-        if (!card.entry) {
-            haptic('success');
-            patch(index, { amount, amountEdited: true, estimated: false, note: null, editing: false });
-            return;
-        }
-        patch(index, { busy: true });
-        try {
-            const updated = await updateTrackEntry(card.entry.id, amount);
-            onUpdated(updated);
-            haptic('success');
-            patch(index, { entry: updated, amount, amountEdited: true, estimated: false, note: null, editing: false, busy: false, fresh: true });
-        } catch (caught: unknown) {
-            haptic('warning');
-            setError(errorText(caught, 'Menge konnte nicht gespeichert werden.'));
-            patch(index, { busy: false });
-        }
-    };
-
-    const undoAll = async () => {
-        const tracked = cards.filter((card) => card.entry);
-        if (!tracked.length) return;
-        haptic('tap');
-        setCards((current) => current.map((card) => card.entry ? { ...card, busy: true } : card));
-        const results = await Promise.allSettled(tracked.map((card) => deleteTrackEntry(card.entry!.id)));
-        const removed = new Set<string>();
-        results.forEach((result, position) => { if (result.status === 'fulfilled') removed.add(tracked[position].entry!.id); });
-        removed.forEach(onRemoved);
-        setCards((current) => current.map((card) => card.entry && removed.has(card.entry.id)
-            ? { ...card, state: 'removed', entry: null, changing: false, editing: false, busy: false }
-            : { ...card, busy: false }));
-        if (removed.size < tracked.length) setError('Einige Einträge konnten nicht entfernt werden.');
-    };
-
-    const activeIndex = cards.findIndex((card) => card.state === 'pending');
-    const trackedCards = cards.filter((card) => card.entry);
-    const totalKcal = trackedCards.reduce((sum, card) => sum + (card.entry?.kcal ?? 0), 0);
-
-    /** The amount an option would be tracked with on this card. */
-    const optionAmount = (card: Card, option: SmartTrackOption) => card.amountEdited && card.amount ? card.amount : option.amount;
-
-    const optionRow = (index: number, card: Card, option: SmartTrackOption) => {
-        const amount = optionAmount(card, option);
-        const kcal = kcalFor(option, amount);
-        return <li key={`${option.source}:${option.source_id}`}>
-            <button type="button" disabled={card.busy} onClick={() => void choose(index, option)}
-                className="tap flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left disabled:opacity-50"
-                style={{ background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}>
-                <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium" style={{ color: TEXT }}>{option.name}</span>
-                    <span className="block truncate text-[11px]" style={{ color: DIM }}>
-                        {[option.brand, `${fmt(option.kcal)} kcal`, option.protein != null ? `${fmt(option.protein)} g P` : null].filter(Boolean).join(' · ')}
-                        <span style={{ color: FAINT }}> / 100 {option.unit}</span>
-                    </span>
-                </span>
-                <span className="shrink-0 text-right">
-                    <span className="block text-[11px] font-semibold tabular-nums" style={{ color: SAND }}>{fmtAmount(amount)} {option.unit}</span>
-                    {kcal != null && <span className="block text-[10px] tabular-nums" style={{ color: DIM }}>{fmt(kcal)} kcal</span>}
-                </span>
-            </button>
-        </li>;
-    };
-
-    /** Unsure item: the model's pick on top with a one-tap "Passt", the other candidates below. */
-    const choiceList = (index: number, card: Card) => {
-        const options = card.alternatives.filter((option) => !(card.entry && sameFood(option, card.entry)));
-        const [first, ...rest] = options;
-        if (!first) return null;
-        if (!card.suggested || card.entry) return <ul className="forge-expand mt-2 space-y-1">{options.map((option) => optionRow(index, card, option))}</ul>;
-        const amount = optionAmount(card, first);
-        const kcal = kcalFor(first, amount);
-        return <div className="forge-expand mt-2.5">
-            <div className="rounded-xl p-3" style={{ background: 'rgba(239,192,98,0.07)', border: `1px solid ${SAND}55` }}>
-                <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                        <p className="text-[9px] font-semibold uppercase tracking-[0.14em]" style={{ color: SAND }}>Vorschlag</p>
-                        <p className="mt-0.5 truncate text-[13.5px] font-medium" style={{ color: TEXT }}>{first.name}</p>
-                        <p className="truncate text-[11px]" style={{ color: DIM }}>
-                            {[first.brand, `${fmtAmount(amount)} ${first.unit}`, kcal != null ? `${fmt(kcal)} kcal` : null].filter(Boolean).join(' · ')}
-                        </p>
-                    </div>
-                    <button type="button" disabled={card.busy} onClick={() => void choose(index, first)}
-                        className="btn-forge flex h-10 shrink-0 items-center gap-1.5 px-4 text-[13px] disabled:opacity-50">
-                        {card.busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Passt
-                    </button>
-                </div>
-            </div>
-            {rest.length > 0 && <>
-                <p className="mb-1 mt-2.5 px-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style={{ color: FAINT }}>Oder eines davon</p>
-                <ul className="space-y-1">{rest.map((option) => optionRow(index, card, option))}</ul>
-            </>}
-        </div>;
-    };
-
-    const amountEditor = (index: number, card: Card) => {
-        const option = (card.entry && card.alternatives.find((item) => sameFood(item, card.entry!))) || card.alternatives[0];
-        const unit = card.entry?.unit ?? option?.unit ?? card.item.unit;
-        const value = parseAmount(card.draft);
-        const kcal = card.entry ? (card.entry.per_100.kcal ?? 0) * (value ?? 0) / 100 : option ? kcalFor(option, value ?? 0) : null;
-        return <div className="forge-expand mt-3">
-            <AmountInput value={card.draft} unit={unit} onChange={(draft) => patch(index, { draft })} servings={option?.servings ?? []} />
-            <div className="mt-3 flex items-center gap-2">
-                {kcal != null && <p className="flex-1 text-[13px] tabular-nums" style={{ color: DIM }}><span className="text-[18px] font-semibold" style={{ color: TEXT }}>{fmt(kcal)}</span> kcal</p>}
-                <button type="button" onClick={() => patch(index, { editing: false })} className="tap h-10 rounded-xl px-3 text-[12.5px] font-semibold" style={{ color: DIM }}>Abbrechen</button>
-                <button type="button" onClick={() => void saveAmount(index)} disabled={value == null || value <= 0 || card.busy}
-                    className="btn-forge flex h-10 items-center gap-1.5 px-4 text-[13px] disabled:opacity-40">
-                    {card.busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Übernehmen
-                </button>
-            </div>
-        </div>;
-    };
-
-    const marker = (card: Card, index: number) => {
-        const base = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold';
-        if (card.state === 'tracked') return <span key="tracked" className={`${base} track-add-pop`} style={{ color: ON_GOLD, background: GOLD_METAL }}><Check size={17} /></span>;
-        if (card.state === 'pending') return <span className={base} style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
-            {index === activeIndex ? <Loader2 size={16} className="animate-spin" /> : <span className="h-1.5 w-1.5 rounded-full" style={{ background: FAINT }} />}
-        </span>;
-        if (card.state === 'ambiguous') return <span className={base} style={{ color: SAND, background: 'rgba(239,192,98,0.14)' }}>?</span>;
-        if (card.state === 'removed') return <span className={base} style={{ color: FAINT, background: 'rgba(255,247,235,0.05)' }}><X size={15} /></span>;
-        return <span className={base} style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.12)' }}>!</span>;
-    };
-
-    const badge = (label: string) => <span className="rounded-full px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>{label}</span>;
-
-    const cardView = (card: Card, index: number) => {
-        const { item, entry } = card;
-        const title = entry ? entry.name : item.name;
-        const brand = entry ? entry.brand : item.brand;
-        const unit = entry?.unit ?? card.alternatives[0]?.unit ?? item.unit;
-        const amount = entry?.amount ?? card.amount;
-        const waiting = card.state === 'pending' && index !== activeIndex;
-        // The amount can be set as soon as there is something to track with it.
-        const editable = !card.busy && (card.state === 'tracked' || (card.state === 'ambiguous' && card.alternatives.length > 0));
-        const amountText = card.state === 'pending' ? pendingAmount(item) : amount == null ? '' : `${fmtAmount(amount)} ${unit}`;
-        return <li key={index} className={`forge-msg-in rounded-2xl p-3 ${card.fresh ? 'track-row-flash' : ''}`}
-            style={{ background: 'rgba(255,247,235,0.035)', border: `1px solid ${card.editing ? `${SAND}44` : BORDER}`, opacity: waiting || card.state === 'removed' ? 0.55 : 1, transition: 'opacity 0.3s' }}>
-            <div className="flex items-center gap-3">
-                {marker(card, index)}
-                <div className="min-w-0 flex-1">
-                    <p className={`truncate text-[14px] font-medium ${card.state === 'removed' ? 'line-through' : ''}`} style={{ color: TEXT }}>{title}</p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px]" style={{ color: DIM }}>
-                        {editable
-                            ? <button type="button" onClick={() => toggleEditing(index)} aria-expanded={card.editing} aria-label={`Menge von ${title} ändern`}
-                                className="tap -my-1 flex items-center gap-0.5 rounded-lg px-1.5 py-1 font-semibold tabular-nums"
-                                style={{ color: SAND, background: card.editing ? 'rgba(239,192,98,0.16)' : 'rgba(239,192,98,0.08)' }}>
-                                {amountText}<ChevronDown size={12} style={{ transform: card.editing ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
-                            </button>
-                            : amountText && <span className="tabular-nums">{amountText}</span>}
-                        {brand && <span className="truncate">· {brand}</span>}
-                        {card.note && card.state !== 'removed' && card.state !== 'pending' && badge(card.note)}
-                        {card.estimated && card.state !== 'removed' && badge('geschätzt')}
-                        {entry && <span>· {fmt(entry.protein)} g P</span>}
-                        {card.state === 'pending' && index === activeIndex && <span style={{ color: SAND }}>· suche…</span>}
-                        {card.state === 'ambiguous' && <span style={{ color: SAND }}>· welches meinst du?</span>}
-                        {card.state === 'not_found' && <span>· nichts gefunden</span>}
-                        {card.state === 'error' && <span style={{ color: '#fca5a5' }}>· fehlgeschlagen</span>}
-                        {card.state === 'removed' && <span>· entfernt</span>}
-                    </div>
-                </div>
-                {entry && <span key={`${entry.id}-${entry.amount}`} className="track-number shrink-0 text-[14px] font-semibold tabular-nums" style={{ color: TEXT }}>{fmt(entry.kcal)}<span className="ml-0.5 text-[10px] font-normal" style={{ color: DIM }}>kcal</span></span>}
-                {entry && <div className="flex shrink-0 items-center">
-                    {card.alternatives.length > 1 && <button type="button" onClick={() => patch(index, { changing: !card.changing, editing: false })} disabled={card.busy} aria-label={`Anderes Produkt für ${title}`} aria-expanded={card.changing}
-                        className="tap flex h-9 w-9 items-center justify-center rounded-full" style={{ color: card.changing ? SAND : DIM }}><ArrowLeftRight size={14} /></button>}
-                    <button type="button" onClick={() => void remove(index)} disabled={card.busy} aria-label={`${title} entfernen`}
-                        className="tap flex h-9 w-9 items-center justify-center rounded-full" style={{ color: DIM }}>{card.busy && !card.editing ? <Loader2 size={14} className="animate-spin" /> : <X size={15} />}</button>
-                </div>}
-            </div>
-            {card.editing && amountEditor(index, card)}
-            {card.state === 'ambiguous' && !card.editing && choiceList(index, card)}
-            {card.state === 'tracked' && card.changing && choiceList(index, card)}
-            {(card.state === 'ambiguous' || card.state === 'not_found' || card.state === 'error') && !card.editing && <button type="button" onClick={() => { onSearch(item.name); onClose(); }}
-                className="tap mt-2 flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><Search size={14} />Selbst suchen</button>}
-        </li>;
-    };
+    const settingsSummary = `${WEIGH_LABEL[current.weigh_state]}${current.min_kcal ? ` · unter ${current.min_kcal} kcal weg` : ''}`;
 
     const settingsPanel = <div className="mt-4 overflow-hidden rounded-2xl" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}` }}>
         <button type="button" onClick={() => { haptic('tap'); setSettingsOpen((open) => !open); }} aria-expanded={settingsOpen}
             className="tap flex h-11 w-full items-center gap-2 px-3.5 text-left">
             <SlidersHorizontal size={14} style={{ color: SAND }} />
             <span className="flex-1 text-[12.5px] font-semibold" style={{ color: TEXT }}>Einstellungen</span>
-            {settings && !settingsOpen && <span className="text-[11.5px]" style={{ color: DIM }}>{WEIGH_LABEL[settings.weigh_state]}</span>}
-            <ChevronDown size={15} style={{ color: DIM, transform: settingsOpen ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
+            {settings && !settingsOpen && <span className="truncate text-[11.5px]" style={{ color: DIM }}>{settingsSummary}</span>}
+            <ChevronDown size={15} className="shrink-0" style={{ color: DIM, transform: settingsOpen ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
         </button>
         {settingsOpen && <div className="forge-expand px-3.5 pb-3.5">
             <p className="text-[12px] font-medium" style={{ color: TEXT }}>Grammangaben bei Reis, Nudeln, Kartoffeln, Fleisch & Co.</p>
             <p className="mt-0.5 text-[11px] leading-snug" style={{ color: DIM }}>Gilt, wenn du keinen Zustand dazuschreibst. „200 g Reis gekocht“ geht immer vor.</p>
             <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-xl p-1" role="radiogroup" aria-label="Standard-Zustand" style={{ background: 'rgba(0,0,0,0.2)' }}>
                 {(['raw', 'cooked'] as const).map((value) => {
-                    const active = settings?.weigh_state === value;
+                    const active = current.weigh_state === value;
                     return <button key={value} type="button" role="radio" aria-checked={active} disabled={!settings}
-                        onClick={() => { if (!active) changeSettings({ ...(settings ?? { weigh_state: 'raw' }), weigh_state: value }); }}
+                        onClick={() => { if (!active) changeSettings({ ...current, weigh_state: value }); }}
                         className="tap h-10 rounded-lg text-[12.5px] font-semibold disabled:opacity-40"
                         style={active ? { color: ON_GOLD, background: GOLD_METAL } : { color: DIM }}>{WEIGH_LABEL[value]}</button>;
                 })}
             </div>
+
+            <div className="mt-4 pt-3.5" style={{ borderTop: '1px solid rgba(255,247,235,0.06)' }}>
+                <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                        <p className="text-[12px] font-medium" style={{ color: TEXT }}>Kleinigkeiten weglassen</p>
+                        <p className="mt-0.5 text-[11px] leading-snug" style={{ color: DIM }}>
+                            Was darunter liegt, kommt nicht in die Liste, z. B. Salz, Gewürze und Wasser aus einem Rezept. Du siehst es dort und kannst es doch hinzufügen.
+                        </p>
+                    </div>
+                    <div className="flex shrink-0 items-center rounded-xl" style={{ background: 'rgba(0,0,0,0.2)' }}>
+                        <button type="button" onClick={() => stepMinKcal(-1)} disabled={!settings || minKcalIndex === 0} aria-label="Grenze senken"
+                            className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: SAND }}><Minus size={15} /></button>
+                        <span className="w-[58px] text-center text-[13px] font-semibold tabular-nums" style={{ color: current.min_kcal ? TEXT : DIM }} aria-live="polite">
+                            {current.min_kcal ? `${current.min_kcal} kcal` : 'Aus'}
+                        </span>
+                        <button type="button" onClick={() => stepMinKcal(1)} disabled={!settings || minKcalIndex === MIN_KCAL_STEPS.length - 1} aria-label="Grenze erhöhen"
+                            className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: SAND }}><Plus size={15} /></button>
+                    </div>
+                </div>
+            </div>
         </div>}
     </div>;
 
+    const marker = (result: ItemResult | undefined) => {
+        const base = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold';
+        if (!result) return <span className={base} style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><Loader2 size={13} className="animate-spin" /></span>;
+        if (result.skipped) return <span className={base} style={{ color: FAINT, background: 'rgba(255,247,235,0.05)' }}><Minus size={13} /></span>;
+        if (result.status === 'found') return <span className={`${base} track-add-pop`} style={{ color: ON_GOLD, background: GOLD_METAL }}><Check size={14} strokeWidth={2.6} /></span>;
+        if (result.status === 'unsure' || result.status === 'open') return <span className={base} style={{ color: SAND, background: 'rgba(239,192,98,0.14)' }}>?</span>;
+        return <span className={base} style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.12)' }}>!</span>;
+    };
+
+    const status = (item: SmartTrackItem, result: ItemResult | undefined) => {
+        if (!result) return <span style={{ color: FAINT }}>{pendingAmount(item)}</span>;
+        if (result.skipped) return <span style={{ color: FAINT }}>{fmt(result.kcal, 1)} kcal · weg</span>;
+        if (result.status === 'found') {
+            const option = result.alternatives[0];
+            return <span className="tabular-nums" style={{ color: DIM }}>{fmtAmount(result.amount)} {option?.unit ?? item.unit} · {fmt(result.kcal)} kcal</span>;
+        }
+        if (result.status === 'unsure' || result.status === 'open') return <span style={{ color: SAND }}>prüfen</span>;
+        return <span style={{ color: '#fca5a5' }}>nicht gefunden</span>;
+    };
+
     const running = phase === 'running';
-    const openCount = cards.filter((card) => card.state === 'ambiguous').length;
-    const textField = (placeholder: string, rows: number) => <textarea ref={textRef} value={text} onChange={(event) => setText(event.target.value)} rows={rows} autoFocus={!photoMode} maxLength={1500}
+    const resolved = parsed ? parsed.filter((item) => results.has(item.index)).length : 0;
+    const textField = (placeholder: string, rows: number) => <textarea ref={textRef} value={text} onChange={(event) => setText(event.target.value)} rows={rows} autoFocus={!photoMode} maxLength={MAX_TEXT}
         placeholder={placeholder} aria-label={photoMode ? 'Ergänzungen zum Foto' : 'Was hast du gegessen?'}
         onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void start(); } }}
         className="mt-3 w-full resize-none rounded-2xl p-3.5 text-[16px] leading-snug outline-none"
         style={{ color: TEXT, background: 'rgba(255,247,235,0.05)', border: `1px solid ${text ? `${SAND}66` : BORDER}`, transition: 'border-color 0.2s' }} />;
-    const errorBox = error && <p className="mt-3 rounded-xl px-3 py-2.5 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>;
     const title = photoMode ? 'Mahlzeit per Foto' : 'Mit Text tracken';
 
-    return <ForgeSheet tone="fuel" label={title} onClose={onClose}>
+    return <ForgeSheet tone="fuel" label={title} onClose={close}>
         <div className="p-1">
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <h2 className="flex items-center gap-2 text-[18px] font-semibold leading-snug" style={{ color: TEXT }}><Sparkles size={17} style={{ color: SAND }} />{title}</h2>
-                    <p className="mt-0.5 text-[12px]" style={{ color: DIM }}>{photoMode ? 'Ich erkenne die Bestandteile und schätze die Mengen. Was ich nicht sehen kann, schreib dazu.' : 'Schreib, was du gegessen hast. Mengen darfst du schätzen lassen.'}</p>
+                    <p className="mt-0.5 text-[12px] leading-snug" style={{ color: DIM }}>
+                        {photoMode ? 'Ich erkenne die Bestandteile und schätze die Mengen.' : 'Schreib, was du gegessen hast. Mengen darfst du schätzen lassen.'} Bevor etwas getrackt wird, prüfst du alles in der Liste.
+                    </p>
                 </div>
-                <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
+                <button type="button" onClick={close} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
             </div>
             {image && <div className="relative mt-4">
                 <img src={image} alt="Dein Foto" className={`w-full rounded-2xl object-cover ${phase === 'input' ? 'h-52' : 'h-36'}`} style={{ border: `1px solid ${BORDER}`, transition: 'height 0.3s' }} />
@@ -477,31 +320,30 @@ export default function SmartTrackSheet({ photo, date, slotId, onTracked, onUpda
 
             {phase === 'input' && <div>
                 {settingsPanel}
-                {textField(photoMode ? PHOTO_PLACEHOLDER : PLACEHOLDER, photoMode ? 3 : 4)}
-                {errorBox}
-                <button type="button" onClick={() => void start()} disabled={photoMode ? !image : text.trim().length < 2} className="btn-forge mt-3 h-12 w-full text-[14px]">
-                    <Sparkles size={16} />{photoMode ? 'Analysieren' : 'Tracken'}
+                {textField(photoMode ? PHOTO_PLACEHOLDER : PLACEHOLDER, photoMode ? 3 : 5)}
+                {error && <p className="mt-3 rounded-xl px-3 py-2.5 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>}
+                <button type="button" onClick={() => void start()} disabled={!settings || (photoMode ? !image : text.trim().length < 2)} className="btn-forge mt-3 h-12 w-full text-[14px]">
+                    <Sparkles size={16} />{photoMode ? 'Analysieren' : 'Erkennen'}
                 </button>
             </div>}
 
             {phase !== 'input' && <>
                 <div className="mt-4 flex items-baseline justify-between px-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: DIM }}>{running && cards.length === 0 ? (photoMode ? 'Ich schaue mir das Foto an…' : 'Ich lese deinen Text…') : running ? 'Wird getrackt' : 'Fertig'}</p>
-                    {trackedCards.length > 0 && <p key={Math.round(totalKcal)} className="track-number text-[20px] font-semibold tabular-nums" style={{ color: TEXT }}>{fmt(totalKcal)}<span className="ml-1 text-[11px] font-normal" style={{ color: DIM }}>kcal</span></p>}
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: phase === 'done' ? SAND : DIM }}>
+                        {phase === 'done' ? 'Ab in die Liste' : !parsed ? (photoMode ? 'Ich schaue mir das Foto an…' : 'Ich lese deinen Text…') : 'Ich suche die Produkte…'}
+                    </p>
+                    {parsed && <p className="text-[12px] tabular-nums" style={{ color: DIM }}>{resolved} / {parsed.length}</p>}
                 </div>
-                {running && cards.length === 0 && <div className="mt-2 space-y-2">{[0, 1, 2].map((item) => <div key={item} className="forge-skeleton h-[62px] rounded-2xl" />)}</div>}
-                <ul className="mt-2 space-y-2">{cards.map(cardView)}</ul>
-                {error && <p className="mt-3 rounded-xl px-3 py-2.5 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>}
-                {phase === 'done' && <div className="forge-msg-in mt-4">
-                    {trackedCards.length > 0 && <div className="mb-2 flex justify-end">
-                        <button type="button" onClick={() => void undoAll()} className="tap flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-[12px] font-semibold" style={{ color: '#fca5a5' }}><RotateCcw size={13} />Alles rückgängig</button>
-                    </div>}
-                    {openCount > 0 && <p className="mb-2 px-1 text-[11.5px]" style={{ color: SAND }}>{openCount === 1 ? '1 Lebensmittel ist' : `${openCount} Lebensmittel sind`} noch nicht getrackt.</p>}
-                    <div className="flex gap-2">
-                        {!photoMode && <button type="button" onClick={trackMore} className="tap flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13.5px] font-semibold" style={{ color: SAND, border: `1px solid ${SAND}55` }}><Plus size={16} />Weiter tracken</button>}
-                        <button type="button" onClick={onClose} className="btn-forge h-12 flex-1 text-[14px]">Fertig</button>
-                    </div>
-                </div>}
+                {running && !parsed && <div className="mt-2 space-y-1.5">{[0, 1, 2].map((item) => <div key={item} className="forge-skeleton h-11 rounded-xl" />)}</div>}
+                {parsed && <ul className="mt-2 space-y-1">{parsed.map((item) => {
+                    const result = results.get(item.index);
+                    return <li key={item.index} className="forge-msg-in flex min-h-11 items-center gap-3 rounded-xl px-2.5 py-1.5"
+                        style={{ background: 'rgba(255,247,235,0.03)', opacity: result?.skipped ? 0.6 : 1, transition: 'opacity 0.3s' }}>
+                        {marker(result)}
+                        <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium" style={{ color: TEXT }}>{item.name}</span>
+                        <span className="shrink-0 text-[11.5px]">{status(item, result)}</span>
+                    </li>;
+                })}</ul>}
             </>}
         </div>
     </ForgeSheet>;

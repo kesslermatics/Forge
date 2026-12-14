@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal, get_db
+from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import NutritionEntry, NutritionFoodOverride, NutritionMealSlot, NutritionTrackSettings, User
 from app.services import food_catalog, food_smart_track, food_suggestions, nutrition_native, nutrition_overview
@@ -61,11 +61,10 @@ class EntryCreate(BaseModel):
 
 class SmartTrackRequest(BaseModel):
     """Free text, or a meal photo (``data:image/...;base64,`` URL, resized by the client) with ``text`` as optional context."""
-    text: str | None = Field(default=None, min_length=2, max_length=1500)
+    # Long enough for the ingredient list of a recipe.
+    text: str | None = Field(default=None, min_length=2, max_length=2500)
     # A 2560 px JPEG is well below 4 MB; the cap only stops runaway uploads.
     image: str | None = Field(default=None, max_length=12_000_000, pattern=r"^data:image/(jpeg|png|webp);base64,")
-    date: date_type
-    slot_id: UUID | None = None
 
     @model_validator(mode="after")
     def _needs_input(self):
@@ -75,8 +74,13 @@ class SmartTrackRequest(BaseModel):
 
 
 class SmartTrackSettings(BaseModel):
-    """Preferences for free-text tracking. ``weigh_state``: what a stated weight means for foods that are cooked."""
+    """Preferences for free-text tracking.
+
+    ``weigh_state``: what a stated weight means for foods that are cooked. ``min_kcal``: items below
+    this many kcal are left out (salt, spices and water of a pasted recipe); 0 keeps everything.
+    """
     weigh_state: Literal["raw", "cooked"] = "raw"
+    min_kcal: int = Field(default=0, ge=0, le=200)
 
 
 class EntryUpdate(BaseModel):
@@ -187,9 +191,10 @@ def _smart_context(db: Session, user_id: UUID) -> food_smart_track.UserContext:
                      for row in food_catalog.get_summaries(list(own), history)]
     except CatalogUnavailable:
         own_foods = []
+    preferences = _track_settings(db, user_id)
     return food_smart_track.UserContext(
         history=history, recency=_recency(db, user_id), last_amounts=_last_amounts(db, user_id),
-        overrides=own, own_foods=own_foods, weigh_state=_track_settings(db, user_id).weigh_state,
+        overrides=own, own_foods=own_foods, weigh_state=preferences.weigh_state, min_kcal=float(preferences.min_kcal),
     )
 
 
@@ -384,32 +389,14 @@ def create_entry(data: EntryCreate, current_user: User = Depends(get_current_use
 
 @router.post("/smart-track")
 async def smart_track(data: SmartTrackRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Free text -> several diary entries. Streams ``parsed``, one ``item`` per food and ``done`` as SSE."""
-    if data.slot_id is not None:
-        _owned_slot(db, current_user, data.slot_id)
-    user_id = current_user.id
+    """Free text or a photo -> foods with products and amounts, streamed as SSE (``parsed``, one ``item``
+    per food, ``done``). Nothing is tracked: the app collects the items in the meal's list for a check."""
+    # Read everything from the database before the response starts; the stream itself needs no session.
+    context = _smart_context(db, current_user.id)
 
     async def event_stream():
-        # The request's session is closed once the response starts, so the stream owns its own.
-        session = SessionLocal()
-        try:
-            context = _smart_context(session, user_id)
-
-            def store(candidate: dict, amount: float) -> dict:
-                try:
-                    food = food_catalog.get_food(candidate["source"], candidate["source_id"])
-                    if food is None or not _is_complete(food):
-                        raise ValueError("Food missing or incomplete")
-                    food = _with_override(food, _overrides(session, user_id))
-                    return _serialize_entry(_track_food(session, user_id, food, data.date, data.slot_id, amount))
-                except Exception:
-                    session.rollback()
-                    raise
-
-            async for event in food_smart_track.smart_track_events(data.text, data.image, context, store):
-                yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
-        finally:
-            session.close()
+        async for event in food_smart_track.smart_track_events(data.text, data.image, context):
+            yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
 
     return StreamingResponse(
         event_stream(),
@@ -430,8 +417,9 @@ def update_smart_track_settings(data: SmartTrackSettings, current_user: User = D
     if row is None:
         row = NutritionTrackSettings(user_id=current_user.id, preferences={})
         db.add(row)
-    # Keep keys this version does not know yet; replace the dict so the JSON column is marked dirty.
-    row.preferences = {**(row.preferences or {}), **data.model_dump()}
+    # Keep keys this version does not know yet and those the request leaves out (an older app);
+    # replace the dict so the JSON column is marked dirty.
+    row.preferences = {**(row.preferences or {}), **data.model_dump(exclude_unset=True)}
     db.commit()
     return _track_settings(db, current_user.id).model_dump()
 
