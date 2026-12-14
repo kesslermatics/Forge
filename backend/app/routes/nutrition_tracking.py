@@ -62,7 +62,7 @@ class EntryCreate(BaseModel):
 class SmartTrackRequest(BaseModel):
     """Free text, or a meal photo (``data:image/...;base64,`` URL, resized by the client) with ``text`` as optional context."""
     # Long enough for the ingredient list of a recipe.
-    text: str | None = Field(default=None, min_length=2, max_length=2500)
+    text: str | None = Field(default=None, min_length=2, max_length=4000)
     # A 2560 px JPEG is well below 4 MB; the cap only stops runaway uploads.
     image: str | None = Field(default=None, max_length=12_000_000, pattern=r"^data:image/(jpeg|png|webp);base64,")
 

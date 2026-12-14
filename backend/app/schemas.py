@@ -34,6 +34,7 @@ class UserResponse(BaseModel):
     confirm_weight_increases: bool = False
     fixed_warmups: bool = False
     is_admin: bool = False                      # approves new accounts (ADMIN_USERS)
+    crave_email: Optional[str] = None           # Crave account when the username is not its e-mail
 
     class Config:
         from_attributes = True
@@ -110,6 +111,8 @@ class ProfileUpdate(BaseModel):
     height_cm: Optional[float] = Field(None, ge=80, le=280)
     confirm_weight_increases: Optional[bool] = None
     fixed_warmups: Optional[bool] = None
+    # E-mail of the Crave account; empty removes the link.
+    crave_email: Optional[str] = Field(None, max_length=320)
 
 
 class ProfileResponse(BaseModel):
@@ -118,6 +121,7 @@ class ProfileResponse(BaseModel):
     height_cm: Optional[float] = None
     confirm_weight_increases: bool = False
     fixed_warmups: bool = False
+    crave_email: Optional[str] = None
 
 
 # ============ Language Schemas ============

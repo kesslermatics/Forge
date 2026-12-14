@@ -106,6 +106,8 @@ export interface UserInfo {
   fixed_warmups: boolean;
   /** Approves new accounts (ADMIN_USERS). */
   is_admin?: boolean;
+  /** E-mail of the Crave account when the username is not that e-mail; Crave sends recipes to it. */
+  crave_email?: string | null;
 }
 
 /* ── Admin: new accounts wait for approval ─────────────── */
@@ -147,8 +149,8 @@ export const updateLanguage = (language: 'de' | 'en') =>
     body: JSON.stringify({ language }),
   });
 
-export const updateUserProfile = (data: { first_name?: string | null; height_cm?: number | null; confirm_weight_increases?: boolean; fixed_warmups?: boolean }) =>
-  apiRequest<{ message: string; first_name: string | null; height_cm: number | null }>('/user/profile', {
+export const updateUserProfile = (data: { first_name?: string | null; height_cm?: number | null; confirm_weight_increases?: boolean; fixed_warmups?: boolean; crave_email?: string | null }) =>
+  apiRequest<{ message: string; first_name: string | null; height_cm: number | null; crave_email?: string | null }>('/user/profile', {
     method: 'PATCH',
     body: JSON.stringify(data),
   });
@@ -712,6 +714,25 @@ export const streamSmartTrack = async (
   if (!response.body) throw new Error('Der Stream ist nicht verfügbar.');
   await readEventStream(response.body, onEvent);
 };
+/* ── Recipes sent from Crave, waiting to be tracked ── */
+
+export interface CraveIngredient { name: string; amount: number | null; unit: string }
+export interface InboxRecipe {
+  id: string;
+  source: 'crave';
+  title: string;
+  /** The ingredient amounts are for this many portions. */
+  servings: number;
+  /** Chosen in Crave when sending; preselects the portions eaten. */
+  portions: number;
+  ingredients: CraveIngredient[];
+  /** Small JPEG data URL of the dish, if the recipe has a picture. */
+  image: string | null;
+  created_at: string | null;
+}
+export const getNutritionInbox = () => apiRequest<{ items: InboxRecipe[] }>('/api/nutrition/inbox', { cache: 'no-store' });
+export const removeNutritionInbox = (id: string) => apiRequest<void>(`/api/nutrition/inbox/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
 export const searchFoods = (query: string, context?: TrackContext, signal?: AbortSignal) =>
   apiRequest<{ query: string; items: FoodSummary[] }>(`/api/nutrition/search?q=${encodeURIComponent(query)}&${contextQuery(context)}`, { signal });
 const slotQuery = (slotId?: string | null) => (slotId ? `?slot_id=${encodeURIComponent(slotId)}` : '');

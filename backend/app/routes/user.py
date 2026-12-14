@@ -9,6 +9,7 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import RedirectResponse
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import settings
@@ -23,6 +24,7 @@ from app.schemas import (
     ProfileUpdate, ProfileResponse,
 )
 from app.dependencies import get_current_user, is_admin
+from app.routes.crave_inbox import normalized_email
 from app.security import API_KEY_PREFIX, generate_api_key
 from app.encryption import encrypt_value
 from app.services.google_health_service import (
@@ -56,6 +58,7 @@ async def get_current_user_info(current_user: User = Depends(get_current_user), 
         confirm_weight_increases=bool(current_user.confirm_weight_increases),
         fixed_warmups=bool(current_user.fixed_warmups),
         is_admin=is_admin(current_user),
+        crave_email=current_user.crave_email,
     )
 
 
@@ -120,6 +123,19 @@ async def revoke_api_key(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _crave_email(db: Session, user: User, value: str | None) -> str | None:
+    """A Crave e-mail can link only one Forge account, and not one whose username already is that e-mail."""
+    email = normalized_email(value)
+    if not email:
+        return None
+    if "@" not in email or " " in email or len(email) > 320:
+        raise HTTPException(status_code=422, detail="Das ist keine E-Mail-Adresse.")
+    taken = db.query(User).filter(User.id != user.id, or_(func.lower(User.crave_email) == email, func.lower(User.username) == email)).first()
+    if taken is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Diese E-Mail gehört schon zu einem anderen Forge-Konto.")
+    return email
+
+
 @router.patch("/profile", response_model=ProfileResponse)
 async def update_profile(
     data: ProfileUpdate,
@@ -136,6 +152,8 @@ async def update_profile(
         current_user.confirm_weight_increases = bool(updates["confirm_weight_increases"])
     if updates.get("fixed_warmups") is not None:
         current_user.fixed_warmups = bool(updates["fixed_warmups"])
+    if "crave_email" in updates:
+        current_user.crave_email = _crave_email(db, current_user, updates["crave_email"])
     db.commit()
     db.refresh(current_user)
     return ProfileResponse(
@@ -145,6 +163,7 @@ async def update_profile(
         confirm_weight_increases=bool(current_user.confirm_weight_increases),
         fixed_warmups=bool(current_user.fixed_warmups),
         is_admin=is_admin(current_user),
+        crave_email=current_user.crave_email,
     )
 
 

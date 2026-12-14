@@ -2,6 +2,7 @@
 SQLAlchemy database models.
 """
 import uuid
+from datetime import datetime, timezone
 from sqlalchemy import Column, String, Float, Boolean, Date, DateTime, ForeignKey, Integer, JSON, UniqueConstraint, Index, Table, CheckConstraint, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -44,6 +45,8 @@ class User(Base):
     fixed_warmups = Column(Boolean, nullable=False, server_default="false", default=False)
     language = Column(String(5), nullable=False, server_default="de")  # "de" or "en"
     approved = Column(Boolean, nullable=False, default=False, server_default="false")  # new accounts wait for an admin
+    # E-mail of the user's Crave account when the username is not that e-mail; Crave sends recipes to it.
+    crave_email = Column(String(320), nullable=True, index=True)
     weight_clothing_seeded = Column(Boolean, nullable=False, server_default="false")  # default clothing list was created once
     training_plan = Column(JSON, nullable=True)                          # List of workout names in current plan
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -257,6 +260,27 @@ class NutritionTrackSettings(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     preferences = Column(JSON, nullable=False, default=dict)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class NutritionInbox(Base):
+    """A recipe sent from Crave, waiting to be tracked: Forge offers it in a banner until it is used or dismissed.
+
+    ``ingredients`` are the recipe's lines for ``servings`` portions (``[{name, amount, unit}]``, amount may be
+    null); ``portions`` is what the user had chosen in Crave and preselects the banner.
+    """
+
+    __tablename__ = "nutrition_inbox"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    source = Column(String(20), nullable=False, default="crave")
+    title = Column(String(200), nullable=False)
+    servings = Column(Float, nullable=False, default=1)
+    portions = Column(Float, nullable=False, default=1)
+    ingredients = Column(JSON, nullable=False, default=list)
+    image = Column(Text, nullable=True)  # small JPEG data URL
+    # Set in Python (microseconds everywhere), so recipes sent in the same second keep their order.
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
 
 class NutritionGoal(Base):

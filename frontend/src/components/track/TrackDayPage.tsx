@@ -10,6 +10,7 @@ import MealSlotsSheet from './MealSlotsSheet';
 import EntryEditSheet from './EntryEditSheet';
 import { DayBudgetCard } from './Budget';
 import { MacroPills, SlotIcon } from './shared';
+import CraveInboxBanner from './CraveInboxBanner';
 import { BORDER, CARBS, DIM, FAINT, FAT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, SLOT_SUGGESTIONS, TEXT, berlinToday, clearTrackFlash, dayLabel, fmt, fmtAmount, isValidIsoDate, shiftDate, timeLabel } from './trackUtils';
 
 interface FeedGroup { id: string; name: string; kcal: number; entries: TrackEntry[] }
@@ -129,6 +130,7 @@ export default function TrackDayPage() {
         <button type="button" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= berlinToday()} aria-label="Nächster Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-25" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronRight size={19} /></button>
       </div>
     </header>
+    <CraveInboxBanner />
     {date !== berlinToday() && <button type="button" onClick={() => setDate(berlinToday())} className="tap -mt-2 text-[12px] font-medium" style={{ color: SAND }}>Zu heute springen</button>}
 
     {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}

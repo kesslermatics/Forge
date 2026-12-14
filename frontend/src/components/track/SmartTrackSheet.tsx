@@ -12,6 +12,8 @@ import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, fmt, fmtAmount, ph
 interface Props {
     /** JPEG data URL of a meal photo: the sheet shows it with a field for extra context before the analysis. */
     photo?: string;
+    /** A recipe from Crave: its ingredient lines are recognised right away, under the recipe's name. */
+    recipe?: { title: string; text: string };
     /** Everything is recognised: the foods go into the meal's list for a check. Nothing is tracked here. */
     onRecognized: (result: Recognition) => void;
     onClose: () => void;
@@ -25,7 +27,7 @@ const REVEAL_MS = 110;
 /** The finished list stays a moment before the sheet hands over to the meal's list. */
 const HANDOVER_MS = 500;
 const SAVE_DELAY_MS = 600;
-const MAX_TEXT = 2500;
+const MAX_TEXT = 4000;
 const DEFAULT_SETTINGS: SmartTrackSettings = { weigh_state: 'raw', min_kcal: 0 };
 /** The kcal floor in steps the stepper walks through; 0 keeps everything. */
 const MIN_KCAL_STEPS = [0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100];
@@ -53,11 +55,12 @@ function pendingAmount(item: SmartTrackItem): string {
  * Free-text or photo tracking: the input is split into foods and each one is matched to a product with an
  * amount. The result goes into the meal's list (the one filled by swiping), where it is checked and tracked.
  */
-export default function SmartTrackSheet({ photo, onRecognized, onClose }: Props) {
+export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }: Props) {
     const photoMode = Boolean(photo);
     const [image, setImage] = useState<string | null>(photo ?? null);
     const [phase, setPhase] = useState<Phase>('input');
-    const [text, setText] = useState('');
+    const [text, setText] = useState(recipe?.text ?? '');
+    const autoStarted = useRef(false);
     const [parsed, setParsed] = useState<SmartTrackItem[] | null>(null);
     const [results, setResults] = useState<Map<number, ItemResult>>(() => new Map());
     const [error, setError] = useState<string | null>(null);
@@ -215,6 +218,17 @@ export default function SmartTrackSheet({ photo, onRecognized, onClose }: Props)
         catch (caught: unknown) { setError(errorText(caught, 'Das Foto konnte nicht gelesen werden.')); }
     };
 
+    // A recipe starts as soon as the settings are there (the floor applies to it as well).
+    useEffect(() => {
+        if (!recipe || !settings) return;
+        const timer = window.setTimeout(() => {
+            if (autoStarted.current) return;
+            autoStarted.current = true;
+            void start();
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [recipe, settings]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // Closing the finished sheet does not throw the result away.
     const close = () => { if (recognitionRef.current) handOver(); else onClose(); };
 
@@ -296,15 +310,15 @@ export default function SmartTrackSheet({ photo, onRecognized, onClose }: Props)
         onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void start(); } }}
         className="mt-3 w-full resize-none rounded-2xl p-3.5 text-[16px] leading-snug outline-none"
         style={{ color: TEXT, background: 'rgba(255,247,235,0.05)', border: `1px solid ${text ? `${SAND}66` : BORDER}`, transition: 'border-color 0.2s' }} />;
-    const title = photoMode ? 'Mahlzeit per Foto' : 'Mit Text tracken';
+    const title = recipe ? recipe.title : photoMode ? 'Mahlzeit per Foto' : 'Mit Text tracken';
 
     return <ForgeSheet tone="fuel" label={title} onClose={close}>
         <div className="p-1">
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <h2 className="flex items-center gap-2 text-[18px] font-semibold leading-snug" style={{ color: TEXT }}><Sparkles size={17} style={{ color: SAND }} />{title}</h2>
+                    <h2 className="flex items-start gap-2 text-[18px] font-semibold leading-snug" style={{ color: TEXT }}><Sparkles size={17} className="mt-1 shrink-0" style={{ color: SAND }} />{title}</h2>
                     <p className="mt-0.5 text-[12px] leading-snug" style={{ color: DIM }}>
-                        {photoMode ? 'Ich erkenne die Bestandteile und schätze die Mengen.' : 'Schreib, was du gegessen hast. Mengen darfst du schätzen lassen.'} Bevor etwas getrackt wird, prüfst du alles in der Liste.
+                        {recipe ? 'Rezept aus Crave.' : photoMode ? 'Ich erkenne die Bestandteile und schätze die Mengen.' : 'Schreib, was du gegessen hast. Mengen darfst du schätzen lassen.'} Bevor etwas getrackt wird, prüfst du alles in der Liste.
                     </p>
                 </div>
                 <button type="button" onClick={close} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>

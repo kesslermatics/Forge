@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Camera, Check, ChevronRight, MessageSquareText, ScanBarcode, Search, Trash2, Undo2 } from 'lucide-react';
 import {
-  createTrackEntry, deleteTrackEntry, getMealSlots, getTrackDay, getTrackEntries, updateTrackEntry,
+  createTrackEntry, deleteTrackEntry, getMealSlots, getTrackDay, getTrackEntries, removeNutritionInbox, updateTrackEntry,
   type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type SmartTrackOption, type TrackEntry, type TrackMacros,
 } from '../../api/api';
 import { haptic, useGoBack } from '../navigation';
@@ -12,6 +12,7 @@ import SmartTrackSheet from './SmartTrackSheet';
 import EntryEditSheet from './EntryEditSheet';
 import { MealBasketBar, MealBasketSheet } from './MealBasket';
 import { basketItemFrom, flyToBasket, useMealBasket, type Recognition, type SmartLeftover } from './basketStore';
+import type { CraveHandover } from './craveRecipe';
 import { MealBudgetStrip } from './Budget';
 import { SlotIcon } from './shared';
 import { useGoalStamps } from './goalStamps';
@@ -56,6 +57,7 @@ const addedText = (entry: TrackEntry): UndoText => ({ title: entry.name, detail:
 
 export default function TrackSlotPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { slotId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const date = isValidIsoDate(params.get('date')) ? params.get('date')! : berlinToday();
@@ -70,7 +72,9 @@ export default function TrackSlotPage() {
   const [dayBase, setDayBase] = useState<DayBase | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
-  const [textOpen, setTextOpen] = useState(false);
+  // A recipe from Crave (banner on Home): its ingredients are recognised as soon as the page opens.
+  const [crave, setCrave] = useState<CraveHandover | null>(() => (location.state as { crave?: CraveHandover } | null)?.crave ?? null);
+  const [textOpen, setTextOpen] = useState(() => crave !== null);
   const [photo, setPhoto] = useState<string | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<TrackEntry | null>(null);
@@ -138,6 +142,11 @@ export default function TrackSlotPage() {
   }, [addedOnProduct]);
 
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+
+  // The hand-over is used once: a reload or coming back must not start the recipe again.
+  useEffect(() => {
+    if ((location.state as { crave?: unknown } | null)?.crave) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location, navigate]);
 
   const setQuery = (value: string) => setParams((current) => {
     const next = new URLSearchParams(current);
@@ -223,6 +232,9 @@ export default function TrackSlotPage() {
   /** Text or photo recognised: the foods fill the list, which opens for a check before anything is tracked. */
   const onRecognized = (result: Recognition) => {
     setTextOpen(false); setPhoto(null);
+    // In the list now: the recipe no longer waits in the banner.
+    if (crave) void removeNutritionInbox(crave.id).catch(() => undefined);
+    setCrave(null);
     basket.addMany(result.items);
     recognitions.current += 1;
     const run = recognitions.current;
@@ -380,8 +392,10 @@ export default function TrackSlotPage() {
     />}
     {(textOpen || photo) && <SmartTrackSheet
       photo={photo ?? undefined}
+      recipe={crave ?? undefined}
       onRecognized={onRecognized}
-      onClose={() => { setTextOpen(false); setPhoto(null); }}
+      // Closed early: the recipe keeps waiting in the banner.
+      onClose={() => { setTextOpen(false); setPhoto(null); setCrave(null); }}
     />}
     {basketOpen && (basketShown || leftovers.length > 0) && <MealBasketSheet
       items={basket.items}

@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     ragnarok_users: str = os.getenv("RAGNAROK_USERS", "")
     # Usernames (comma-separated) that approve new accounts; they are approved themselves when they register.
     admin_users: str = os.getenv("ADMIN_USERS", "")
+    # Shared with the Crave backend (its FORGE_SHARED_SECRET): Crave sends recipes into a user's inbox. Empty = off.
+    crave_shared_secret: str = os.getenv("CRAVE_SHARED_SECRET", "")
     # Pictures made while playing (gym houses, Herzstück devices); about 3.5 US cents each.
     ragnarok_image_model: str = os.getenv("RAGNAROK_IMAGE_MODEL", "google/gemini-3.1-flash-lite-image")
 

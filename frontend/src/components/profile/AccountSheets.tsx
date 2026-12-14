@@ -30,6 +30,30 @@ export function PersonSheet({ user, onSaved, onClose }: { user: UserInfo; onSave
   </EditSheet>;
 }
 
+/** Recipes from Crave arrive in the Forge account with the same e-mail; this links one whose username is no e-mail. */
+export function CraveSheet({ user, onSaved, onClose }: { user: UserInfo; onSaved: () => Promise<unknown>; onClose: () => void }) {
+  const [email, setEmail] = useState(user.crave_email ?? '');
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback>(null);
+  const viaUsername = user.username.includes('@');
+
+  const submit = async () => {
+    setSaving(true); setFeedback(null);
+    try { await updateUserProfile({ crave_email: email.trim() || null }); await onSaved(); onClose(); }
+    catch (caught: unknown) { setFeedback({ type: 'error', text: caught instanceof Error ? caught.message : 'Die E-Mail konnte nicht gespeichert werden.' }); setSaving(false); }
+  };
+
+  return <EditSheet label="Crave" title="Crave" onClose={onClose} onSave={() => void submit()} saving={saving} feedback={feedback}
+    intro={'In Crave gibt es bei jedem Rezept unter „Zutaten kopieren“ den Button „An Forge senden“. Das Rezept wartet dann hier auf Home, bis du es trackst.'}>
+    <Field label="E-Mail deines Crave-Kontos" hint={viaUsername
+      ? `Leer lassen, wenn es ${user.username} ist: Dann passt es schon.`
+      : 'Nur nötig, weil dein Forge-Benutzername keine E-Mail ist.'}>
+      <input type="email" inputMode="email" autoComplete="email" value={email} maxLength={320} onChange={(event) => setEmail(event.target.value)}
+        placeholder={viaUsername ? user.username : 'name@beispiel.de'} className={INPUT} style={INPUT_STYLE} />
+    </Field>
+  </EditSheet>;
+}
+
 /** Finished workouts go to Google Health on their own once connected. */
 export function GoogleHealthSheet({ status, onChanged, onClose }: { status: GoogleHealthStatus; onChanged: (status: GoogleHealthStatus) => void; onClose: () => void }) {
   const [busy, setBusy] = useState(false);

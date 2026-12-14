@@ -19,6 +19,7 @@ from app.routes import recaps as recaps_router
 from app.routes import preferences as preferences_router
 from app.routes import ragnarok as ragnarok_router
 from app.routes import admin as admin_router
+from app.routes import crave_inbox as crave_inbox_router
 from app.routes import ranks as ranks_router
 from app.mcp_server import mcp, mcp_http_app
 from app.config import settings
@@ -52,6 +53,7 @@ from migrate_drop_feuerprobe import STATEMENTS as _drop_feuerprobe_migrations
 from migrate_add_ragnarok_economy import STATEMENTS as _ragnarok_economy_migrations
 from migrate_add_user_approval import STATEMENTS as _user_approval_migrations
 from migrate_add_exercise_ranks import STATEMENTS as _exercise_rank_migrations
+from migrate_add_nutrition_inbox import STATEMENTS as _nutrition_inbox_migrations
 
 with engine.connect() as _conn:
     _legacy_migrations = [
@@ -110,6 +112,9 @@ with engine.begin() as _conn:
         _conn.execute(_sql_text(stmt))
     # forge_exercises carries the rank reference: every exercise query reads it, migrate before serving.
     for stmt in _exercise_rank_migrations:
+        _conn.execute(_sql_text(stmt))
+    # users.crave_email is read with every user row: migrate before serving.
+    for stmt in _nutrition_inbox_migrations:
         _conn.execute(_sql_text(stmt))
 
 # Forge course plans and Google Health are production capabilities. Do not hide
@@ -204,6 +209,7 @@ app.include_router(preferences_router.router)
 app.include_router(ragnarok_router.router)
 app.include_router(admin_router.router)
 app.include_router(ranks_router.router)
+app.include_router(crave_inbox_router.router)
 
 
 @app.get("/", tags=["Health"])

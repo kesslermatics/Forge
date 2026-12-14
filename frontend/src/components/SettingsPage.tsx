@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Camera, Check, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Medal, Repeat, Ruler, Scale, ScrollText, Swords, Target, TrendingUp, UserRound } from 'lucide-react';
+import { ArrowLeft, Camera, Check, ChefHat, Copy, Flame, Globe, HeartPulse, KeyRound, LogOut, Medal, Repeat, Ruler, Scale, ScrollText, Swords, Target, TrendingUp, UserRound } from 'lucide-react';
 import { publishPreferences } from './uiPreferences';
 import type { ReactNode } from 'react';
 import { getGoals, getGoogleHealthStatus, getUiPreferences, listPersonalApiKeys, logoutUser, updateLanguage, updateUiPreferences, updateUserProfile } from '../api/api';
@@ -12,12 +12,12 @@ import { DIM, EMBER, FAINT, HOT, TEXT } from './forge/workshop';
 import { Row, Section } from './profile/ui';
 import { dayMonth, kg } from './profile/format';
 import { DailyTargetsSheet, RulesSheet, WeightGoalSheet } from './profile/GoalSheets';
-import { ApiKeysSheet, GoogleHealthSheet, PersonSheet } from './profile/AccountSheets';
+import { ApiKeysSheet, CraveSheet, GoogleHealthSheet, PersonSheet } from './profile/AccountSheets';
 import ConfirmDialog from './ConfirmDialog';
 import PendingAccounts from './profile/PendingAccounts';
 
 type LayoutContext = { user: UserInfo | null; refreshUser: () => Promise<UserInfo> };
-type Sheet = 'person' | 'weight' | 'targets' | 'rules' | 'health' | 'keys' | null;
+type Sheet = 'person' | 'weight' | 'targets' | 'rules' | 'health' | 'keys' | 'crave' | null;
 
 /** Links from the rest of the app open the matching sheet directly. */
 const HASH_SHEETS: Record<string, Sheet> = { '#gewichtsziel': 'weight', '#tagesziele': 'targets', '#regeln': 'rules' };
@@ -171,6 +171,8 @@ export default function SettingsPage() {
             <Row divider={false} icon={<HeartPulse size={18} />} label="Google Health"
                 value={<span className="inline-flex items-center gap-2">{health?.connected && <span className="h-2 w-2 rounded-full" style={{ background: '#8fe0b5', boxShadow: '0 0 8px rgba(143,224,181,0.7)' }} />}{healthValue}</span>}
                 onClick={health ? () => setSheet('health') : undefined} />
+            <Row icon={<ChefHat size={18} />} label="Crave" value={user?.crave_email || (user?.username.includes('@') ? user.username : 'nicht verbunden')}
+                detail="Rezepte aus Crave tracken" onClick={user ? () => setSheet('crave') : undefined} />
             <Row icon={<KeyRound size={18} />} label="API-Schlüssel" value={keys ? (liveKeys ? `${liveKeys} aktiv` : 'keine') : '…'} detail="Für MCP und andere Agenten" onClick={keys ? () => setSheet('keys') : undefined} />
         </Section>
 
@@ -224,6 +226,7 @@ export default function SettingsPage() {
         {sheet === 'targets' && goals && <DailyTargetsSheet goals={goals} onSaved={goalsSaved} onClose={() => setSheet(null)} />}
         {sheet === 'rules' && goals && <RulesSheet goals={goals} onSaved={goalsSaved} onClose={() => setSheet(null)} />}
         {sheet === 'health' && health && <GoogleHealthSheet status={health} onChanged={(next) => { setHealth(next); void refreshUser(); }} onClose={() => setSheet(null)} />}
+        {sheet === 'crave' && user && <CraveSheet user={user} onSaved={refreshUser} onClose={() => setSheet(null)} />}
         {sheet === 'keys' && keys && <ApiKeysSheet keys={keys} onKeys={setKeys} onClose={() => setSheet(null)} />}
         <ConfirmDialog open={leaving} title="Abmelden?" description="Du kannst dich jederzeit wieder anmelden." confirmLabel="Abmelden"
             onCancel={() => setLeaving(false)} onConfirm={() => { logoutUser(); navigate('/login'); }} />

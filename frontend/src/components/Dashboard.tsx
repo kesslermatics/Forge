@@ -25,6 +25,7 @@ import { refreshNavStatus } from './nav/useNavStatus';
 import PhotoCard from './home/PhotoCard';
 import RagnarokCard from './home/RagnarokCard';
 import HomeRank from './home/HomeRank';
+import CraveInboxBanner from './track/CraveInboxBanner';
 
 const ACCENT = '#ff9a3c';
 const TEXT_DIM = 'rgba(242,236,226,0.45)';
@@ -222,6 +223,9 @@ export default function Dashboard() {
                 {recap.headerButton}
                 <button type="button" onClick={() => navigate('/settings')} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: ACCENT, background: 'rgba(255,154,60,0.10)', border: '1px solid rgba(255,154,60,0.18)' }} aria-label="Profil und Einstellungen öffnen"><UserRound size={19} /></button>
             </header>
+
+            {/* A recipe sent from Crave waits right at the top until it is tracked or dismissed. */}
+            <CraveInboxBanner />
 
             {recap.card}
             {recap.overlays}

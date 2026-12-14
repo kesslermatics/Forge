@@ -35,7 +35,7 @@ MAX_AMOUNT = 10000.0
 CANDIDATES_BRANDED = 5  # from the "name + brand" query; the plain query fills up to MAX_CANDIDATES
 MAX_CANDIDATES = 9
 MAX_ALTERNATIVES = 5
-MAX_ITEMS = 25
+MAX_ITEMS = 40  # a recipe from Crave can be long
 MAX_COUNT = 20.0
 MAX_PORTION = 3000.0  # larger "packages" are bulk packs, not something eaten at once
 # A package or serving size this far from the model's own estimate is the wrong kind of package
@@ -204,8 +204,8 @@ def _clean_item(raw: Any) -> dict[str, Any] | None:
 
 
 async def parse_text(text: str, weigh_state: WeighState = "raw") -> list[dict[str, Any]]:
-    # A pasted recipe can hold 25 ingredients; each item is about 60-80 tokens of JSON.
-    data = await _complete(parse_prompt(weigh_state), text, max_tokens=2400)
+    # A recipe can hold 40 ingredients; each item is about 60-80 tokens of JSON.
+    data = await _complete(parse_prompt(weigh_state), text, max_tokens=3600)
     items = [_clean_item(raw) for raw in data.get("items") or []]
     return [item for item in items if item][:MAX_ITEMS]
 
