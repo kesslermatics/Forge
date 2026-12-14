@@ -4,10 +4,13 @@ import { ArrowRight, ChevronDown, ChefHat, Loader2, Minus, Plus, X } from 'lucid
 import { getMealSlots, getNutritionInbox, removeNutritionInbox, type InboxRecipe, type MealSlot } from '../../api/api';
 import { haptic } from '../navigation';
 import { mealForNow, portionsLabel, recipeLines, type CraveHandover } from './craveRecipe';
-import { BORDER, DIM, FAINT, SAND, TEXT } from './trackUtils';
+import { SlotIcon } from './shared';
+import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT } from './trackUtils';
 
 const PREVIEW_LINES = 4;
 const UNASSIGNED = 'unassigned';
+/** While Forge is open, a recipe sent from Crave shows up within this time (at once when Forge comes back to the front). */
+const POLL_MS = 15_000;
 
 /**
  * A recipe sent from Crave, shown where Forge opens (Home, nutrition): how much was eaten and in which meal,
@@ -16,22 +19,42 @@ const UNASSIGNED = 'unassigned';
 export default function CraveInboxBanner() {
   const [items, setItems] = useState<InboxRecipe[]>([]);
   const [slots, setSlots] = useState<MealSlot[] | null>(null);
+  // The recipe on screen stays while newer ones arrive; the newest comes next.
+  const [pinned, setPinned] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    getNutritionInbox().then(async ({ items: waiting }) => {
-      if (!active || !waiting.length) return;
-      const meals = await getMealSlots().then((result) => result.items).catch(() => []);
-      if (!active) return;
-      setSlots(meals);
-      setItems(waiting);
-    }).catch(() => undefined);
-    return () => { active = false; };
+    let haveSlots = false;
+    const load = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const { items: waiting } = await getNutritionInbox();
+        if (!active) return;
+        if (waiting.length && !haveSlots) {
+          const meals = await getMealSlots().then((result) => result.items).catch(() => null);
+          if (!active) return;
+          if (meals) { haveSlots = true; setSlots(meals); }
+        }
+        setItems(waiting);
+        setPinned((current) => current && waiting.some((item) => item.id === current) ? current : waiting[0]?.id ?? null);
+      } catch { /* offline or logged out: try again later */ }
+    };
+    void load();
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    const timer = window.setInterval(() => void load(), POLL_MS);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      window.clearInterval(timer);
+    };
   }, []);
 
-  const recipe = items[0];
+  const recipe = items.find((item) => item.id === pinned) ?? items[0];
   if (!recipe || !slots) return null;
-  const drop = (id: string) => setItems((current) => current.filter((item) => item.id !== id));
+  const drop = (id: string) => { setItems((current) => current.filter((item) => item.id !== id)); setPinned(null); };
   return <RecipeCard key={recipe.id} recipe={recipe} slots={slots} waiting={items.length} onDone={() => drop(recipe.id)} />;
 }
 
@@ -92,10 +115,10 @@ function RecipeCard({ recipe, slots, waiting, onDone }: { recipe: InboxRecipe; s
       <ChevronDown size={14} style={{ transform: expanded ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
     </button>}
 
-    <div className="mx-4 mt-2 space-y-2.5 pb-4 pt-3" style={{ borderTop: '1px solid rgba(255,247,235,0.07)' }}>
-      <div className="flex items-center gap-3">
-        <span className="w-[72px] shrink-0 text-[12.5px]" style={{ color: DIM }}>Gegessen</span>
-        <div className="flex flex-1 items-center justify-between rounded-xl" style={{ background: 'rgba(255,247,235,0.045)', border: '1px solid rgba(255,247,235,0.09)' }}>
+    <div className="mx-4 mt-2 space-y-3.5 pb-4 pt-3.5" style={{ borderTop: '1px solid rgba(255,247,235,0.07)' }}>
+      <div>
+        <p className="mb-1.5 text-[12px]" style={{ color: DIM }}>Gegessen</p>
+        <div className="flex items-center justify-between rounded-xl" style={{ background: 'rgba(255,247,235,0.045)', border: '1px solid rgba(255,247,235,0.09)' }}>
           <button type="button" onClick={() => step(-1)} disabled={portions <= 0.5} aria-label="Halbe Portion weniger"
             className="tap flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: SAND }}><Minus size={16} /></button>
           <span className="text-[14.5px] font-semibold tabular-nums" style={{ color: TEXT }} aria-live="polite">{portionsLabel(portions)}</span>
@@ -103,18 +126,23 @@ function RecipeCard({ recipe, slots, waiting, onDone }: { recipe: InboxRecipe; s
             className="tap flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: SAND }}><Plus size={16} /></button>
         </div>
       </div>
-      <label className="flex items-center gap-3">
-        <span className="w-[72px] shrink-0 text-[12.5px]" style={{ color: DIM }}>Mahlzeit</span>
-        <span className="relative flex-1">
-          <select value={slotId} onChange={(event) => setSlotId(event.target.value)}
-            className="h-11 w-full appearance-none rounded-xl pl-3.5 pr-9 text-[14.5px] font-semibold outline-none"
-            style={{ color: TEXT, background: 'rgba(255,247,235,0.045)', border: '1px solid rgba(255,247,235,0.09)', colorScheme: 'dark' }}>
-            {slots.map((slot) => <option key={slot.id} value={slot.id}>{slot.name}</option>)}
-            <option value={UNASSIGNED}>Ohne Mahlzeit</option>
-          </select>
-          <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" style={{ color: SAND }} />
-        </span>
-      </label>
+      <div>
+        <p className="mb-1.5 text-[12px]" style={{ color: DIM }}>Mahlzeit</p>
+        {/* Every meal at a glance, one tap picks it. Without meals the entry goes to "Ohne Mahlzeit". */}
+        <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Mahlzeit">
+          {(slots.length ? slots : [{ id: UNASSIGNED, name: 'Ohne Mahlzeit', position: 0 }]).map((slot) => {
+            const active = slot.id === slotId;
+            return <button key={slot.id} type="button" role="radio" aria-checked={active} onClick={() => { if (!active) { haptic('tap'); setSlotId(slot.id); } }}
+              className="tap flex h-11 min-w-0 items-center gap-2 rounded-xl px-3 text-left text-[13.5px] font-semibold"
+              style={active
+                ? { color: ON_GOLD, background: GOLD_METAL, boxShadow: '0 8px 18px -12px rgba(239,192,98,0.8)' }
+                : { color: TEXT, background: 'rgba(255,247,235,0.035)', border: '1px solid rgba(255,247,235,0.09)' }}>
+              <span className="shrink-0" style={{ color: active ? ON_GOLD : SAND }}><SlotIcon name={slot.name} size={15} /></span>
+              <span className="truncate">{slot.name}</span>
+            </button>;
+          })}
+        </div>
+      </div>
       <button type="button" onClick={check} className="btn-forge mt-1 flex h-12 w-full items-center justify-center gap-2 text-[14px]">
         Zutaten prüfen<ArrowRight size={16} />
       </button>
