@@ -1,4 +1,4 @@
-"""Nutrition of a Crave recipe: weights, implausible foods, estimates, sums and the endpoint.
+"""Nutrition of a Crave recipe: weights, implausible foods, estimates for gaps, sums and the endpoint.
 
     cd backend && venv/bin/python tests/test_recipe_nutrition.py
 """
@@ -27,7 +27,7 @@ def food(source_id, name, kcal, protein, carbs, fat, unit="g", **extras):
 
 
 FOODS = {
-    "Hähnchenbrust roh": [food("h", "Hähnchenbrust roh", 110, 23, 0, 1.5)],
+    "Hähnchenbrust roh": [food("h", "Hähnchenbrust roh", 110, 23, 0, 1.5, fiber=None, saturated=None)],
     "Gemüsebrühe zubereitet": [food("bp", "Gemüsebrühe Pulver", 250, 10, 30, 8), food("bf", "Gemüsebrühe", 5, 0.2, 0.6, 0.2, salt=0.9)],
     "Rapsöl": [food("o", "Rapsöl", 828, 0, 0, 92, unit="ml", saturated=7)],
     "Geheimpaste": [],
@@ -44,15 +44,15 @@ INGREDIENTS = [
 
 def item(line, name, grams, ml, share, *guess):
     return {"line": line, "name": name, "grams": grams, "ml": ml, "share": share,
-            **dict(zip(("kcal_100", "protein_100", "carbs_100", "fat_100"), guess))}
+            **dict(zip(("kcal_100", "protein_100", "carbs_100", "fat_100", "sugar_100", "fiber_100", "saturated_100", "salt_100"), (*guess, *[0] * (8 - len(guess)))))}
 
 
 ANSWER = [
-    item(1, "Hähnchenbrust roh", 999, None, 1, 110, 23, 0, 2),  # the stated 0.4 kg win over the model's number
+    item(1, "Hähnchenbrust roh", 999, None, 1, 110, 23, 0, 2, 0, 0, 0.5),  # the stated 0.4 kg win over the model's number
     item(2, "Gemüsebrühe zubereitet", 500, 500, 1, 5, 0, 1, 0),
     item(3, "Rapsöl", 920, 1000, 0.1, 880, 0, 0, 100),
-    item(4, "Geheimpaste", 30, None, 1, 200, 5, 10, 15),
-    item(5, "Salz", 1, None, 1, 0, 0, 0, 0),
+    item(4, "Geheimpaste", 30, None, 1, 200, 5, 10, 15, 4, 10, 2, 5),
+    item(5, "Salz", 1, None, 1, 0, 0, 0, 0, 0, 0, 0, 100),
     item(6, "Wasser", 1000, 1000, 1, 0, 0, 0, 0),
 ]
 
@@ -96,13 +96,11 @@ def test_calculation():
     check(water["source"] == "none" and water["kcal"] == 0, "water")
     sums = result["totals"]
     check(sums["kcal"] == 1353, f"sum {sums['kcal']}")
-    check(sums["salt"] == 5.5, "the estimate is under 5 % of the energy, so salt is given")
+    check(sums["salt"] == 7.0, f"stock, salt and the paste's estimate: {sums['salt']}")
+    check(sums["fiber"] == 3.0 and chicken["saturated"] == 2.0, "values a food does not state come from the estimate")
 
 
-def test_unknown_values_and_missing_lines():
-    entries = [{**{field: 10.0 for field in (*recipe.MACROS, *recipe.EXTRAS)}}, {**{field: 10.0 for field in recipe.MACROS}, **{field: None for field in recipe.EXTRAS}}]
-    check(recipe.totals(entries)["sugar"] is None, "half of the energy has no sugar value")
-
+def test_missing_lines():
     with Patched([ANSWER[:-1], ANSWER]):
         check(len(asyncio.run(recipe.calculate("x", INGREDIENTS, []))["items"]) == 6, "second attempt is complete")
     with Patched([ANSWER[:-1], ANSWER[:-1]]):
