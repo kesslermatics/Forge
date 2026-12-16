@@ -37,8 +37,10 @@ function LiveClock({ startedAt }: { startedAt: string }) {
 
 /**
  * The tab bar. Each area lights up in its own colour and a glowing bar slides to the active tab.
- * A running session turns "Plan" into the live training with its clock. Tapping the open tab goes to
- * its start or scrolls up, a tab remembers where you were, and a long press opens a quick menu.
+ * A running session lives on Home: the tab glows and shows its clock, the session page counts as Home,
+ * and Home opens the home screen with the session on top. Plan keeps leading to the plans. Tapping the
+ * open tab goes to its start or scrolls up, a tab remembers where you were, and a long press opens a
+ * quick menu.
  */
 export default function BottomNav({ hidden }: { hidden: boolean }) {
   const navigate = useNavigate();
@@ -47,25 +49,21 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   const preferences = usePreferences();
   const reduce = useReducedMotion();
   const [menu, setMenu] = useState<{ tab: TabDef; x: number } | null>(null);
-  const current = tabOf(pathname);
+  const livePath = status.session ? `/forge/session/${status.session.id}` : null;
+  const current = livePath && pathname === livePath ? TABS.find((tab) => tab.id === 'home') ?? null : tabOf(pathname);
 
   useEffect(() => { rememberPath(pathname); }, [pathname]);
 
   const open = (tab: TabDef) => {
     haptic('tap');
     markTabSwitch();
-    const live = tab.id === 'plan' && status.session ? `/forge/session/${status.session.id}` : null;
-    if (live) {
-      if (pathname === live) window.scrollTo({ top: 0, behavior: 'smooth' });
-      else navigate(live);
-      return;
-    }
     if (current?.id === tab.id) {
       if (pathname === tab.root) window.scrollTo({ top: 0, behavior: 'smooth' });
       else navigate(tab.root);
       return;
     }
-    const target = rememberedPath(tab);
+    // During a session Home opens the home screen itself, where the session waits on top.
+    const target = tab.id === 'home' && status.session ? tab.root : rememberedPath(tab);
     // Through the tab's start page, so the back button inside the tab leads there.
     if (target !== tab.root) navigate(tab.root);
     navigate(target);
@@ -81,19 +79,19 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
       style={{ background: 'rgba(16,14,11,0.94)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(255,255,255,0.06)', transform: hidden ? 'translateY(110%)' : 'none', transition: 'transform 0.2s ease' }}>
       <div className="mx-auto grid h-16 max-w-2xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map((tab) => {
-          const live = tab.id === 'plan' && status.session !== null;
+          const live = tab.id === 'home' && status.session !== null;
           const active = current?.id === tab.id;
           const color = live ? LIVE : tab.color;
           const dot = !active && tab.id === 'home' && (status.recapNew || status.photoDue);
           if (tab.id === 'game') return <GameEmblem key={tab.id} active={active} color={tab.color} onPress={() => press(tab)} />;
           return <TabButton key={tab.id} tab={tab} active={active} live={live} color={color} dot={dot} reduce={Boolean(reduce)}
             label={live && status.session ? <LiveClock startedAt={status.session.startedAt} /> : tab.label}
-            ariaLabel={`${live ? 'Training läuft, zurück zum Training' : tab.label}${dot ? ', neu' : ''}`}
+            ariaLabel={`${live ? 'Home, Training läuft' : tab.label}${dot ? ', neu' : ''}`}
             onPress={() => press(tab)} onLongPress={(x) => { haptic('basket'); setMenu({ tab, x }); }} />;
         })}
       </div>
     </nav>
-    {menu && <QuickMenu tab={menu.tab.id} color={menu.tab.id === 'plan' && status.session ? LIVE : menu.tab.color} anchorX={menu.x}
+    {menu && <QuickMenu tab={menu.tab.id} color={menu.tab.id === 'home' && status.session ? LIVE : menu.tab.color} anchorX={menu.x}
       session={status.session} onClose={() => setMenu(null)} />}
   </>;
 }

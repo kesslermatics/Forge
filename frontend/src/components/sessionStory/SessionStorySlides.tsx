@@ -242,7 +242,8 @@ export function ExercisesSlide({ story }: { story: SessionStory }) {
 
 /**
  * The muscle groups of today on their weekly volume curve: the week before in grey, today's sets in the
- * accent colour on top. The curve flattens, so it shows at a glance where today's sets still counted a lot.
+ * accent colour on top. Each dot starts where the week stood before the workout and travels along the curve
+ * to where it stands now. The curve flattens, so it shows at a glance where today's sets still counted a lot.
  */
 export function WeekMusclesSlide({ story }: { story: SessionStory }) {
   const muscles = story.muscles.slice(0, 8).map((muscle) => ({ ...muscle, ...rowFrom({ muscle: muscle.muscle, sets: muscle.week, group: muscle.group, parts: muscle.parts }), today: muscle.today, before: Math.max(0, muscle.week - muscle.today) }));
@@ -269,7 +270,7 @@ export function WeekMusclesSlide({ story }: { story: SessionStory }) {
               <span className="recap-dim"> → {kg(muscle.week)} Sätze · {pctText(muscle.share)}</span>
             </span>
           </div>
-          <div className="mt-1"><VolumeCurve sets={muscle.week} from={muscle.before} width={300} height={30} color="var(--recap-accent)" track="rgba(238,241,242,0.2)" /></div>
+          <div className="mt-1"><VolumeCurve sets={muscle.week} from={muscle.before} width={300} height={30} color="var(--recap-accent)" track="rgba(238,241,242,0.2)" growDelay={delay + 0.35} /></div>
           {muscle.parts.length > 0 && <p className="recap-dim truncate text-[12px]">{partsText(muscle.parts)}</p>}
         </motion.li>;
       })}

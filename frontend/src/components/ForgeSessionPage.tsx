@@ -632,6 +632,11 @@ export default function ForgeSessionPage() {
     void flushSessionMeta();
   };
 
+  // Exercises can be created elsewhere while the session runs (library, coach, MCP): the pickers load the
+  // library again each time they open and show the known list until it arrives.
+  const refreshLibrary = () => { getForgeExercises().then(setLibrary).catch(() => undefined); };
+  const openAdd = () => { refreshLibrary(); setAddOpen(true); };
+
   const addExercise = (exercise: ForgeExercise) => {
     const current = sessionRef.current;
     if (!current) return;
@@ -991,7 +996,7 @@ export default function ForgeSessionPage() {
       </section>}
     </> : <div className="card-forge p-6 text-center text-[13px]" style={{ color: DIM }}>Diese Session hat noch keine Übungen.</div>}
 
-    {active && <button type="button" onClick={() => setAddOpen(true)} className="card-forge tap flex h-12 w-full items-center justify-center gap-2 text-[13px] font-medium" style={{ color: ACCENT }}><CirclePlus size={16} />Übung hinzufügen</button>}
+    {active && <button type="button" onClick={openAdd} className="card-forge tap flex h-12 w-full items-center justify-center gap-2 text-[13px] font-medium" style={{ color: ACCENT }}><CirclePlus size={16} />Übung hinzufügen</button>}
 
     {/* ── floating coach ── */}
     {active && <button type="button" onClick={() => setChatOpen(true)} className="forge-fab tap fixed bottom-[84px] right-4 z-30 flex h-14 items-center gap-2 rounded-full pl-4 pr-5 text-[14px] font-semibold" style={{ color: ACCENT, background: 'rgba(30,24,18,0.94)', border: '1px solid rgba(255,160,77,0.38)', backdropFilter: 'blur(12px)', boxShadow: '0 10px 30px -8px rgba(0,0,0,0.7), 0 0 22px -8px rgba(255,140,40,0.5)' }} aria-label="Session-Coach öffnen">
@@ -1027,7 +1032,7 @@ export default function ForgeSessionPage() {
       <p className="px-1 pb-3 text-[15px] font-semibold" style={{ color: TEXT }}>{activeExercise.name}</p>
       <div className="space-y-1.5">
         {[
-          { icon: <Replace size={18} />, label: 'Übung ersetzen', hint: 'Satzstruktur bleibt, der Coach plant neu', onClick: () => { setMenuOpen(false); setReplaceForId(activeExercise.id); } },
+          { icon: <Replace size={18} />, label: 'Übung ersetzen', hint: 'Satzstruktur bleibt, der Coach plant neu', onClick: () => { setMenuOpen(false); refreshLibrary(); setReplaceForId(activeExercise.id); } },
           { icon: <ListOrdered size={18} />, label: 'Reihenfolge ändern', hint: 'Alle Übungen im Überblick', onClick: () => { setMenuOpen(false); setOverviewOpen(true); } },
           { icon: <Trash2 size={18} />, label: 'Aus Session entfernen', hint: 'Eingetragene Sätze dieser Übung gehen verloren', danger: true, onClick: () => { setMenuOpen(false); setConfirm('remove-exercise'); } },
         ].map((item) => <button key={item.label} type="button" onClick={item.onClick} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: item.danger ? '#fca5a5' : TEXT }}>

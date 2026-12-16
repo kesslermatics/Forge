@@ -44,13 +44,13 @@ export default function QuickMenu({ tab, color, anchorX, session, onClose }: {
 
   const rows: Row[] = [];
   if (tab === 'home') {
-    // Progress lives on Home: the photo rows.
-    rows.push({ key: 'camera', label: 'Foto machen', icon: <Camera size={17} />, strong: true, run: () => go('/forge/progress?camera=1') });
+    // A running session lives on Home; progress too: the photo rows.
+    if (session) rows.push({ key: 'continue', label: 'Training fortsetzen', detail: session.name, icon: <Dumbbell size={17} />, strong: true, run: () => go(`/forge/session/${session.id}`) });
+    rows.push({ key: 'camera', label: 'Foto machen', icon: <Camera size={17} />, strong: !session, run: () => go('/forge/progress?camera=1') });
     rows.push({ key: 'photos', label: 'Alle Fotos', icon: <Images size={17} />, run: () => go('/forge/progress') });
   }
   if (tab === 'plan') {
-    if (session) rows.push({ key: 'continue', label: 'Training fortsetzen', detail: session.name, icon: <Dumbbell size={17} />, strong: true, run: () => go(`/forge/session/${session.id}`) });
-    else if (today?.routine && today.routine.plan_type !== 'course') {
+    if (!session && today?.routine && today.routine.plan_type !== 'course') {
       const routine = today.routine;
       rows.push({
         key: 'start', label: `${routine.name} starten`, detail: today.mode === 'rotation' ? 'Als Nächstes' : 'Heute dran', icon: <Dumbbell size={17} />, strong: true,

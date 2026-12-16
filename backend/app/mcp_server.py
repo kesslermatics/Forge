@@ -1,5 +1,7 @@
 """Authenticated Streamable HTTP MCP server mounted by the FastAPI backend."""
+import json
 import logging
+from contextvars import ContextVar
 from typing import Annotated, Any, Literal
 from datetime import date as date_type
 from uuid import UUID
@@ -81,19 +83,30 @@ mcp = MCPServer(
     ),
 )
 
+# The in-app Coach runs these same tools for the signed-in user, who has no bearer token there.
+# Only `run_tool_for_user` sets it, for the duration of one call.
+_in_app_user: ContextVar[str | None] = ContextVar("forge_in_app_user", default=None)
+
+
+def _subject() -> UUID:
+    """The Forge user a tool call acts for: the token owner, or the in-app Coach's signed-in user."""
+    access_token = get_access_token()
+    subject = access_token.subject if access_token is not None and access_token.subject else _in_app_user.get()
+    if not subject:
+        raise ToolError("Authentication required")
+    return UUID(subject)
+
+
 # Without annotations MCP clients must assume a tool writes (readOnlyHint defaults to false, destructiveHint
 # to true) and ask before every call. The pure read tools say so; write tools keep the cautious default.
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 
 
 async def _call(name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
-    access_token = get_access_token()
-    if access_token is None or not access_token.subject:
-        raise ToolError("Authentication required")
-
+    subject = _subject()
     db = SessionLocal()
     try:
-        user = db.query(User).filter(User.id == access_token.subject).first()
+        user = db.query(User).filter(User.id == subject).first()
         if user is None:
             raise ToolError("Forge account not found")
         return await execute_coach_tool(name, arguments or {}, user, db)
@@ -126,10 +139,7 @@ async def get_latest_workout() -> dict[str, Any]:
 
 async def _call_sync(function: Callable[..., dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
     """Run a synchronous plan/program/exercise function for the token owner in a worker thread."""
-    access_token = get_access_token()
-    if access_token is None or not access_token.subject:
-        raise ToolError("Authentication required")
-    subject = access_token.subject
+    subject = _subject()
 
     def run() -> dict[str, Any]:
         db = SessionLocal()
@@ -605,3 +615,82 @@ mcp_http_app = mcp.streamable_http_app(
         allowed_origins=_csv(settings.mcp_allowed_origins),
     ),
 )
+
+
+# ── The in-app Coach ─────────────────────────────────────────────────────────────
+# The Coach chat in the app offers every tool of this server, so it can do exactly what an MCP client can.
+
+def _openai_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Turn a tool's Pydantic input schema into the plain JSON Schema subset every chat model accepts.
+
+    References are inlined, optional values lose their null branch (leaving them out means "unchanged"),
+    and titles, defaults and string formats go (a UUID is named in the description instead).
+    """
+    definitions = schema.get("$defs", {})
+
+    def clean(node: Any) -> Any:
+        if isinstance(node, list):
+            return [clean(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        node = dict(node)
+        reference = node.pop("$ref", None)
+        if isinstance(reference, str):
+            return clean({**definitions.get(reference.rsplit("/", 1)[-1], {}), **node})
+        options = node.pop("anyOf", None)
+        if isinstance(options, list):
+            options = [option for option in options if option.get("type") != "null"]
+            if len(options) == 1:
+                return clean({**options[0], **node})
+            if options and all(set(option) == {"type"} for option in options) and {"type": "string"} in options:
+                node["type"] = "string"  # e.g. a weekday as 0-6 or a name: text carries both, the tool parses digits
+            elif options:
+                node["anyOf"] = clean(options)
+        if node.pop("format", None) == "uuid":
+            node["description"] = f"{node.get('description', '')} (UUID)".strip()
+        for key in ("$defs", "title", "default"):
+            node.pop(key, None)
+        if isinstance(node.get("properties"), dict):
+            node["properties"] = {name: clean(value) for name, value in node["properties"].items()}
+        if "items" in node:
+            node["items"] = clean(node["items"])
+        return node
+
+    cleaned = clean(schema)
+    cleaned.setdefault("type", "object")
+    cleaned.setdefault("properties", {})
+    return cleaned
+
+
+async def coach_tool_declarations() -> list[dict[str, Any]]:
+    """Every tool of this server as an OpenAI function declaration, in the server's order."""
+    return [
+        {"type": "function", "function": {"name": tool.name, "description": tool.description or "", "parameters": _openai_schema(tool.input_schema)}}
+        for tool in await mcp.list_tools()
+    ]
+
+
+async def run_tool_for_user(user_id: Any, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Run one tool of this server for a signed-in Forge user: same validation, same code, same result.
+
+    A refused call (unknown tool, invalid arguments, a rule of the tool) comes back as {"error": ...}
+    with the tool's own message, so the Coach can correct itself.
+    """
+    token = _in_app_user.set(str(user_id))
+    try:
+        result = await mcp.call_tool(name, arguments)
+    except ToolError as exc:
+        return {"error": str(exc)}
+    finally:
+        _in_app_user.reset(token)
+    text = "".join(getattr(item, "text", "") for item in getattr(result, "content", None) or [])
+    if getattr(result, "is_error", False):
+        return {"error": text or "Das Tool ist fehlgeschlagen."}
+    structured = getattr(result, "structured_content", None)
+    if isinstance(structured, dict):
+        return structured["result"] if set(structured) == {"result"} and isinstance(structured["result"], dict) else structured
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return {"result": text}
+    return parsed if isinstance(parsed, dict) else {"result": parsed}

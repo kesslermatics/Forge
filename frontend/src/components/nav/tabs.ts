@@ -12,7 +12,8 @@ export interface TabDef {
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 export const TABS: TabDef[] = [
-  // Home also holds the progress photos (they have no tab of their own).
+  // Home also holds the progress photos (they have no tab of their own) and, while it runs, the
+  // session itself (BottomNav decides that, the path alone does not tell a running session apart).
   { id: 'home', label: 'Home', root: '/dashboard', color: '#ff9a3c', owns: (path) => under(path, '/dashboard') || under(path, '/settings') || under(path, '/forge/progress') },
   { id: 'plan', label: 'Plan', root: '/forge', color: '#ff8a2a', owns: (path) => under(path, '/forge') && !under(path, '/forge/progress') },
   // Ragnarök sits in the middle as a raised emblem; everyone sees the tab, only the allowlist sees the game.

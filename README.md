@@ -53,7 +53,7 @@ The plan area uses the calm side of the training fire: ember accents, names in t
 
 ### In the workout
 
-The live session uses the same forge look without getting in the way of logging: while the session is prepared the forge heats up (temperature and glowing bar follow the real server steps), a full-screen intro with the coach's plan opens the workout and hands over with the first exercise card struck onto the anvil, the progress bar and the current exercise glow hotter as sets are done, every finished exercise throws sparks off the check button (stronger with each exercise, the last one makes the screen edges glow), and a new record is stamped onto the top of the screen. Everything is drawn without taking input, ends within about two seconds and is skipped with reduced motion. After "Training beenden" a short story plays: the moved load, new records, each exercise against last time, this week's sets per muscle and one line from the coach (`GET /api/forge/sessions/{id}/story` delivers the numbers at once, computed per request; the coach's texts follow from `…/story/texts` while the story already plays and are cached until the session is edited). `/preview/session` shows all of it with an invented workout.
+The live session uses the same forge look without getting in the way of logging: while the session is prepared the forge heats up (temperature and glowing bar follow the real server steps), a full-screen intro with the coach's plan opens the workout and hands over with the first exercise card struck onto the anvil, the progress bar and the current exercise glow hotter as sets are done, every finished exercise throws sparks off the check button (stronger with each exercise, the last one makes the screen edges glow), and a new record is stamped onto the top of the screen. Everything is drawn without taking input, ends within about two seconds and is skipped with reduced motion. After "Training beenden" a short story plays: the moved load, new records, each exercise against last time, this week's sets per muscle (each dot travels along the volume curve from where the week stood before the workout to where it stands now) and one line from the coach (`GET /api/forge/sessions/{id}/story` delivers the numbers at once, computed per request; the coach's texts follow from `…/story/texts` while the story already plays and are cached until the session is edited). `/preview/session` shows all of it with an invented workout.
 
 ### Progress photos ("Dunkelkammer")
 
@@ -61,7 +61,7 @@ The progress page stays neutral so skin tones look true: cool steel for structur
 
 ### Tab bar
 
-Each area lights up in its own colour (fire for home, plan and coach, gold for nutrition, steel for progress) and a glowing bar slides to the active tab; the icons are drawn for Forge (hearth, anvil, coach with spark, fuel flame, aperture). While a session runs, "Plan" becomes the live training with its clock and leads straight back into it. Tapping the open tab goes to its start page or scrolls up; every tab remembers where you were for as long as the app runs. A long press (or right click) opens a quick menu: start the next training, track a meal, ask the coach a prepared question, take a progress photo. Small dots mark an unread recap (home) and a progress photo older than a week. The installed app offers the same jumps as app shortcuts (Android).
+Each area lights up in its own colour (fire for home, plan and coach, gold for nutrition, steel for progress) and a glowing bar slides to the active tab; the icons are drawn for Forge (hearth, anvil, coach with spark, fuel flame, aperture). While a session runs, "Home" glows with the session's clock and the session page counts as Home; Home opens the home screen, where the running session sits on top, and its quick menu continues the training. "Plan" keeps leading to the plans. Tapping the open tab goes to its start page or scrolls up; every tab remembers where you were for as long as the app runs. A long press (or right click) opens a quick menu: start the next training, track a meal, ask the coach a prepared question, take a progress photo. Small dots mark an unread recap (home) and a progress photo older than a week. The installed app offers the same jumps as app shortcuts (Android).
 
 ### Coach and profile
 
@@ -290,7 +290,7 @@ https://forge.kesslermatics.com/mcp
 DATABASE_URL=postgresql://... python tools/energy_backtest.py
 ```
 
-MCP runs in the same backend process and calls account-scoped services directly—there is no second MCP service, subprocess, database credential, or HTTP loopback adapter. The built-in Coach uses the same read tools but has no write tools.
+MCP runs in the same backend process and calls account-scoped services directly—there is no second MCP service, subprocess, database credential, or HTTP loopback adapter. The built-in Coach has exactly the same tools, writing ones included: its tuned read tools run directly, every other MCP tool runs through the MCP server for the signed-in user (`run_tool_for_user`), so a tool added to MCP reaches the Coach without further work. It changes data only when asked and confirms deletions and larger changes first.
 
 ### Create and revoke a key
 
