@@ -87,6 +87,16 @@ export const stepWeight = (exercise: ForgeSessionExercise, current: number | nul
 export const workingSets = (exercise: ForgeSessionExercise) => exercise.sets.filter((set) => set.set_type === 'working');
 
 export const exerciseDone = (exercise: ForgeSessionExercise) => exercise.sets.length > 0 && exercise.sets.every((set) => set.completed);
+const exerciseStarted = (exercise: ForgeSessionExercise) => exercise.sets.some((set) => set.completed);
+
+/**
+ * Where "Weiter" leads from exercise `from`: going round in a circle, the next exercise not started yet.
+ * The closing page (index = exercises.length) only once every exercise is started or done.
+ */
+export const nextExerciseIndex = (exercises: ForgeSessionExercise[], from: number) => {
+  const around = Array.from({ length: exercises.length - 1 }, (_, step) => (from + 1 + step) % exercises.length);
+  return around.find((index) => !exerciseStarted(exercises[index])) ?? exercises.length;
+};
 
 export const coachDecisionFor = (session: ForgeSession, exercise: ForgeSessionExercise) => {
   if (exercise.addition_coaching) return exercise.addition_coaching.recommendation;

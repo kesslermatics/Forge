@@ -15,10 +15,11 @@ import {
 } from '../api/api';
 import { applyCoachingEvent, initialCoachingProgress } from './forgeSession/coachingProgress';
 import type { CoachingProgress } from './forgeSession/coachingProgress';
-import type { ForgeExercise, ForgeMachineProfile, ForgePlanChanges, ForgeSession, ForgeSessionExercise, ForgeSessionSet, ForgeSessionSetInput, RankOverview } from '../api/api';
+import type { ForgeCoachingStreamEvent, ForgeExercise, ForgeMachineProfile, ForgePlanChanges, ForgeSession, ForgeSessionExercise, ForgeSessionSet, ForgeSessionSetInput, RankOverview } from '../api/api';
 import ForgeSessionLoader from './ForgeSessionLoader';
 import ExercisePickerSheet from './forge/ExercisePickerSheet';
-import { muscleLabel } from './forge/labels';
+import WeightStack from './forge/WeightStack';
+import { muscleLabel, profileKind, weightSummary } from './forge/labels';
 import ForgeSheet from './ForgeSheet';
 import ConfirmDialog from './ConfirmDialog';
 import SetRow from './forgeSession/SetRow';
@@ -41,17 +42,30 @@ import RankStrip from './ranks/RankStrip';
 import { ranksOn, usePreferences } from './uiPreferences';
 import {
   BORDER, DIM, FORGE_BUTTON, ACCENT, SET_ROW_COLUMNS, TEXT, coachDecisionFor, coachIncreaseFor, formatKg, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
-  needsCoaching, parseWeightInput, toUpdateInput,
+  needsCoaching, nextExerciseIndex, parseWeightInput, toUpdateInput,
 } from './forgeSession/shared';
 
 const SET_SAVE_DELAY = 600;
 const NOTE_SAVE_DELAY = 800;
 const UNDO_WINDOW = 4500;
+/** How often a dropped preparation stream is joined again before giving up. */
+const MAX_PREPARE_RECONNECTS = 6;
 /** After the intro: when the first card lands on the anvil, and when the entrance is over. */
 const ENTRANCE_IMPACT_MS = 620;
 const ENTRANCE_MS = 2200;
 
 type PendingDelete = { set: ForgeSessionSet; exerciseId: string; index: number; timer: ReturnType<typeof setTimeout> };
+
+/** Resolves once the page is in view again (right away if it is). */
+const whenVisible = () => new Promise<void>((resolve) => {
+  if (document.visibilityState === 'visible') { resolve(); return; }
+  const onChange = () => {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', onChange);
+    resolve();
+  };
+  document.addEventListener('visibilitychange', onChange);
+});
 
 const renumber = (sets: ForgeSessionSet[]) => sets.map((set, position) => ({ ...set, position }));
 
@@ -302,17 +316,60 @@ export default function ForgeSessionPage() {
   }, [flushAll]);
 
   // ── loading ────────────────────────────────────────────────────
+  const mounted = useRef(true);
+  const preparationStream = useRef<AbortController | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; preparationStream.current?.abort(); };
+  }, []);
+
+  /**
+   * One preparation stream after the other until the session is prepared. Phones drop or freeze the
+   * connection when the tab or app is left; the server keeps preparing, so on return the page simply
+   * connects again and gets every step so far replayed.
+   */
+  const streamUntilPrepared = useCallback(async (id: string, onEvent: (event: ForgeCoachingStreamEvent) => void) => {
+    let streamed = false;
+    for (let reconnects = 0; ; reconnects += 1) {
+      const controller = new AbortController();
+      preparationStream.current = controller;
+      let serverFailure = false;
+      // Back in the tab, the old connection may be dead without saying so: reconnect right away.
+      const onVisible = () => { if (document.visibilityState === 'visible') controller.abort(); };
+      document.addEventListener('visibilitychange', onVisible);
+      try {
+        return await streamForgeSessionStartCoaching(id, (event) => {
+          streamed = true;
+          if (event.type === 'error') serverFailure = true;
+          onEvent(event);
+        }, controller.signal);
+      } catch (caught: unknown) {
+        if (serverFailure || !mounted.current || reconnects >= MAX_PREPARE_RECONNECTS) throw caught;
+        // Never got a single event while in view: streaming itself is unavailable, the caller falls back.
+        const interrupted = controller.signal.aborted || document.visibilityState === 'hidden';
+        if (!streamed && !interrupted) throw caught;
+        await whenVisible();
+        await new Promise((resolve) => setTimeout(resolve, Math.min(reconnects, 4) * 500));
+        if (!mounted.current) throw caught;
+      } finally {
+        document.removeEventListener('visibilitychange', onVisible);
+        if (preparationStream.current === controller) preparationStream.current = null;
+      }
+    }
+  }, []);
+
   const prepareCoaching = useCallback(async (id: string) => {
     setPreparing(true); setStartCoachingError(null);
     setCoachingProgress(initialCoachingProgress(Date.now()));
     let receivedEvents = false;
     try {
-      const prepared = await streamForgeSessionStartCoaching(id, (event) => {
+      const prepared = await streamUntilPrepared(id, (event) => {
         receivedEvents = true;
         setCoachingProgress((current) => (current ? applyCoachingEvent(current, event, Date.now()) : current));
       });
       commitSession(prepared);
     } catch (caught: unknown) {
+      if (!mounted.current) return;
       if (receivedEvents) {
         setStartCoachingError(errorMessage(caught, 'Deine Sätze konnten gerade nicht vorbereitet werden.'));
       } else {
@@ -328,7 +385,7 @@ export default function ForgeSessionPage() {
       setPreparing(false);
       setCoachingProgress(null);
     }
-  }, [commitSession]);
+  }, [commitSession, streamUntilPrepared]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -834,7 +891,8 @@ export default function ForgeSessionPage() {
   const exerciseCoaching = activeExercise ? coachingIds.includes(activeExercise.id) : false;
   const coachingError = activeExercise ? coachingErrors[activeExercise.id] : undefined;
   const canPickProfile = Boolean(activeExercise?.source_exercise_id && (activeExercise.equipment === 'machine' || activeExercise.equipment === 'cable'));
-  const nextExercise = session.exercises[activeIndex + 1];
+  const nextIndex = nextExerciseIndex(session.exercises, activeIndex);
+  const nextExercise = session.exercises[nextIndex];
   const onWrapUp = session.exercises.length > 0 && activeIndex >= session.exercises.length;
   const isLastExercise = activeIndex === session.exercises.length - 1;
   const replaceTarget = session.exercises.find((exercise) => exercise.id === replaceForId) ?? null;
@@ -970,7 +1028,7 @@ export default function ForgeSessionPage() {
         </div>}
 
         {active && exerciseDone(activeExercise) && <div className="forge-msg-in px-3 pb-1 pt-3">
-          <button type="button" onClick={() => goTo(activeIndex + 1)} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={FORGE_BUTTON}>{nextExercise ? `Weiter: ${nextExercise.name}` : 'Weiter: Abschluss & Notiz'}<ArrowRight size={17} /></button>
+          <button type="button" onClick={() => goTo(nextIndex)} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={FORGE_BUTTON}>{nextExercise ? `Weiter: ${nextExercise.name}` : 'Weiter: Abschluss & Notiz'}<ArrowRight size={17} /></button>
         </div>}
 
         {activeExercise.source_exercise_id && <div className="px-3 pb-3 pt-3">
@@ -1047,8 +1105,19 @@ export default function ForgeSessionPage() {
       <div className="space-y-1.5" role="listbox" aria-label="Geräteprofile">
         {profileOptions.map((profile) => {
           const selected = profile.id === activeExercise.machine_profile_id;
+          const kind = profileKind(profile);
           return <button key={profile.id} type="button" role="option" aria-selected={selected} onClick={() => selectProfile(profile.id)} className="tap flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left" style={{ background: selected ? 'rgba(255,160,77,0.1)' : 'rgba(255,247,235,0.03)', border: `1px solid ${selected ? `${ACCENT}66` : BORDER}` }}>
-            <span className="min-w-0"><span className="block truncate text-[14px] font-medium" style={{ color: selected ? ACCENT : TEXT }}>{profile.name}</span><span className="mt-0.5 block truncate text-[11px]" style={{ color: DIM }}>{[profile.model, profile.available_weights_kg.length ? `${profile.available_weights_kg.length} Gewichtsstufen` : null].filter(Boolean).join(' · ') || 'Ohne Gewichtsliste'}</span></span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-medium" style={{ color: selected ? ACCENT : TEXT }}>{profile.name}</span>
+              {kind && <span className="mt-0.5 block truncate text-[11px]" style={{ color: DIM }}>{kind}</span>}
+              {profile.available_weights_kg.length > 0
+                ? <span className="mt-2 flex items-center gap-3">
+                  <WeightStack weights={profile.available_weights_kg} />
+                  <span className="text-[12px] font-medium tabular-nums" style={{ color: '#ffd38f' }}>{weightSummary(profile.available_weights_kg)}</span>
+                </span>
+                : <span className="mt-1 block text-[11px]" style={{ color: DIM }}>Ohne Gewichtsliste</span>}
+            </span>
+            {selected && <Check size={17} className="shrink-0" style={{ color: ACCENT }} />}
           </button>;
         })}
         {!profileOptions.length && <p className="text-[12px]" style={{ color: DIM }}>Noch keine Geräteprofile. Der Coach kann dir eins anlegen.</p>}

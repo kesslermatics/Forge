@@ -2398,6 +2398,15 @@ async def generate_session_start_coaching(
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions do not need a new start briefing.")
+    running = _start_coaching_jobs.get(session_id)
+    if running is not None and running.task is not None and not running.task.done():
+        # A streamed preparation is already at work (e.g. its client dropped the connection): wait for it.
+        await asyncio.shield(running.task)
+        db.refresh(session)
+        if session.start_coaching is None:
+            failure = next((event["message"] for event in running.events if event.get("type") == "error"), "Das KI-Coaching konnte nicht erstellt werden.")
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=failure)
+        return _serialize_session(session)
     try:
         await _run_start_coaching(db, current_user, session, force=force)
     except ForgeCoachingGenerationError as exc:
@@ -2454,6 +2463,71 @@ async def _run_start_coaching(
     await emit({"type": "step", "id": "save", "status": "done"})
 
 
+class _StartCoachingJob:
+    """One running session preparation. It outlives the request that started it: a phone that leaves the tab
+    drops the stream, but the preparation goes on and a reconnecting client gets every event so far replayed."""
+
+    def __init__(self) -> None:
+        self.events: list[dict] = []
+        self.listeners: set[asyncio.Queue] = set()
+        self.task: asyncio.Task | None = None
+
+    def publish(self, event: dict | None) -> None:
+        if event is not None:
+            self.events.append(event)
+        for listener in self.listeners:
+            listener.put_nowait(event)
+
+    def subscribe(self) -> asyncio.Queue:
+        queue: asyncio.Queue = asyncio.Queue()
+        for event in self.events:
+            queue.put_nowait(event)
+        if self.task is not None and self.task.done():
+            queue.put_nowait(None)
+        self.listeners.add(queue)
+        return queue
+
+
+_start_coaching_jobs: dict[UUID, _StartCoachingJob] = {}
+
+
+def _start_coaching_job(db: Session, user_id: UUID, session_id: UUID, *, force: bool) -> _StartCoachingJob:
+    """The running preparation for this session, or a new one in its own database session."""
+    job = _start_coaching_jobs.get(session_id)
+    if job is not None and job.task is not None and not job.task.done():
+        return job
+    job = _StartCoachingJob()
+    bind = db.get_bind()
+
+    async def run() -> None:
+        own = Session(bind=bind, autoflush=False)
+        try:
+            user = own.get(User, user_id)
+            session = _owned_session(own, user_id, session_id)
+
+            async def on_event(event: dict) -> None:
+                job.publish(event)
+
+            await _run_start_coaching(own, user, session, force=force, on_event=on_event)
+            job.publish({"type": "completed", "session": ForgeSessionResponse.model_validate(_serialize_session(session)).model_dump(mode="json")})
+        except ForgeCoachingGenerationError as exc:
+            own.rollback()
+            job.publish({"type": "error", "message": str(exc)})
+        except Exception:
+            logger.exception("Forge start coaching failed")
+            own.rollback()
+            job.publish({"type": "error", "message": "Das KI-Coaching konnte nicht erstellt werden."})
+        finally:
+            own.close()
+            job.publish(None)
+            if _start_coaching_jobs.get(session_id) is job:
+                del _start_coaching_jobs[session_id]
+
+    _start_coaching_jobs[session_id] = job
+    job.task = asyncio.create_task(run())
+    return job
+
+
 @router.post("/sessions/{session_id}/start-coaching/stream")
 async def stream_session_start_coaching(
     session_id: UUID,
@@ -2462,33 +2536,16 @@ async def stream_session_start_coaching(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Same as ``start-coaching`` but streams the real preparation steps as Server-Sent Events."""
+    """Same as ``start-coaching`` but streams the real preparation steps as Server-Sent Events.
+
+    A preparation already running for the session is joined (its events so far are replayed first), and a
+    client that disconnects does not stop it: the briefing is saved either way.
+    """
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions do not need a new start briefing.")
-    queue: asyncio.Queue = asyncio.Queue()
-
-    async def on_event(event: dict) -> None:
-        await queue.put(event)
-
-    async def run() -> None:
-        try:
-            await _run_start_coaching(db, current_user, session, force=force, on_event=on_event)
-            await queue.put({"type": "completed", "session": ForgeSessionResponse.model_validate(_serialize_session(session)).model_dump(mode="json")})
-        except asyncio.CancelledError:
-            db.rollback()
-            raise
-        except ForgeCoachingGenerationError as exc:
-            db.rollback()
-            await queue.put({"type": "error", "message": str(exc)})
-        except Exception:
-            logger.exception("Forge start coaching stream failed")
-            db.rollback()
-            await queue.put({"type": "error", "message": "Das KI-Coaching konnte nicht erstellt werden."})
-        finally:
-            await queue.put(None)
-
-    task = asyncio.create_task(run())
+    job = _start_coaching_job(db, current_user.id, session_id, force=force)
+    queue = job.subscribe()
 
     async def event_stream():
         try:
@@ -2498,7 +2555,6 @@ async def stream_session_start_coaching(
                 except asyncio.TimeoutError:
                     # Keep proxies from closing an idle connection while the model thinks.
                     if await request.is_disconnected():
-                        task.cancel()
                         break
                     yield ": keep-alive\n\n"
                     continue
@@ -2506,12 +2562,7 @@ async def stream_session_start_coaching(
                     break
                 yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
         finally:
-            if not task.done():
-                task.cancel()
-                try:
-                    await task
-                except asyncio.CancelledError:
-                    pass
+            job.listeners.discard(queue)
 
     return StreamingResponse(
         event_stream(),

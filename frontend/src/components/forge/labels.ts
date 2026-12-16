@@ -1,4 +1,4 @@
-import type { ForgeEquipment, ForgeExercise, ForgeLoadBasis, ForgeLoadingSystem, ForgePlan } from '../../api/api';
+import type { ForgeEquipment, ForgeExercise, ForgeLoadBasis, ForgeLoadingSystem, ForgeMachineProfile, ForgePlan } from '../../api/api';
 import { TOKENS, canonicalMuscle, fullMuscleLabel, groupOf } from './muscles';
 
 /** Internal muscle tokens stay English (history, AI, analytics); the UI shows German labels. See ./muscles. */
@@ -49,6 +49,16 @@ export const loadingLabel = (value: ForgeLoadingSystem) => LOADING_SYSTEMS.find(
 export const loadBasisLabel = (value: ForgeLoadBasis) => LOAD_BASES.find((item) => item.value === value)?.label ?? 'Unbekannt';
 
 export const formatKg = (value: number) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(value);
+
+/** "12 Stufen · 5–60 kg". */
+export const weightSummary = (weights: number[]) => {
+  const sorted = [...weights].sort((a, b) => a - b);
+  return `${sorted.length} Stufen · ${formatKg(sorted[0])}–${formatKg(sorted.at(-1)!)} kg`;
+};
+
+/** Model, loading system and load basis in one line; unknown parts are left out. */
+export const profileKind = (profile: ForgeMachineProfile) => [profile.model, loadingLabel(profile.loading_system), loadBasisLabel(profile.load_basis)]
+  .filter((part) => part && part !== 'Unbekannt').join(' · ');
 
 /** Rough duration: 2.5 min per working set, 1.5 per warm-up, 2 per exercise change. */
 export const estimateMinutes = (exercises: Array<{ warmups: number; workings: number }>) =>

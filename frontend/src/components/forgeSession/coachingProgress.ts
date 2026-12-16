@@ -24,15 +24,19 @@ export const initialCoachingProgress = (now: number): CoachingProgress => ({
   startedAt: now,
 });
 
-/** Pure reducer for the server's preparation events. */
+/**
+ * Pure reducer for the server's preparation events. A reconnecting page gets the events so far replayed
+ * onto the progress it already shows, so a step never goes back from done and keeps its start time.
+ */
 export const applyCoachingEvent = (progress: CoachingProgress, event: ForgeCoachingStreamEvent, now: number): CoachingProgress => {
   if (event.type === 'step') {
     const previous = progress.steps[event.id];
+    if (previous.status === 'done' && event.status === 'active') return progress;
     return {
       ...progress,
       steps: {
         ...progress.steps,
-        [event.id]: { status: event.status, detail: event.detail ?? previous.detail, startedAt: event.status === 'active' ? now : previous.startedAt },
+        [event.id]: { status: event.status, detail: event.detail ?? previous.detail, startedAt: event.status === 'active' && previous.status === 'pending' ? now : previous.startedAt },
       },
     };
   }

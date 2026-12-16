@@ -5,26 +5,10 @@ import { getForgeExercises, getForgeMachineProfiles } from '../api/api';
 import { useGoBack } from './navigation';
 import type { ForgeExercise, ForgeMachineProfile } from '../api/api';
 import MachineProfileFormSheet from './forge/MachineProfileFormSheet';
-import { formatKg, loadBasisLabel, loadingLabel } from './forge/labels';
+import WeightStack from './forge/WeightStack';
+import { profileKind, weightSummary } from './forge/labels';
 
 import { DIM, EMBER, EMBER_BORDER, FAINT, HOT, TEXT, UNDER } from './forge/workshop';
-
-const STACK_BARS = 16;
-
-const weightSummary = (weights: number[]) => {
-  const sorted = [...weights].sort((a, b) => a - b);
-  return `${sorted.length} Stufen · ${formatKg(sorted[0])}–${formatKg(sorted.at(-1)!)} kg`;
-};
-
-/** The weight steps as a little stack of plates, lightest left; long lists are sampled evenly. */
-function WeightStack({ weights }: { weights: number[] }) {
-  const sorted = [...weights].sort((a, b) => a - b);
-  const shown = sorted.length <= STACK_BARS ? sorted : Array.from({ length: STACK_BARS }, (_, index) => sorted[Math.round((index / (STACK_BARS - 1)) * (sorted.length - 1))]);
-  const max = sorted.at(-1) || 1;
-  return <span className="flex h-7 items-end gap-[3px]" aria-hidden="true">
-    {shown.map((weight, index) => <span key={`${weight}-${index}`} className="w-[5px] rounded-[2px]" style={{ height: `${18 + (weight / max) * 82}%`, background: `rgba(255,154,60,${0.35 + (index / shown.length) * 0.6})` }} />)}
-  </span>;
-}
 
 /** What is still missing, in words. */
 const missing = (profile: ForgeMachineProfile) => [
@@ -73,7 +57,7 @@ export default function ForgeMachineProfilesPage() {
     {profiles.length > 0 && <section className="overflow-hidden rounded-2xl" style={{ border: `1px solid ${EMBER_BORDER}` }}>{profiles.map((profile, index) => {
       const linked = profile.exercise_ids.map((id) => names.get(id)).filter(Boolean);
       const gaps = missing(profile);
-      const kind = [profile.model, loadingLabel(profile.loading_system), loadBasisLabel(profile.load_basis)].filter((part) => part && part !== 'Unbekannt').join(' · ');
+      const kind = profileKind(profile);
       return <button key={profile.id} type="button" onClick={() => setEditing(profile)} className="tap flex w-full items-center gap-3 px-4 py-3.5 text-left" style={{ borderTop: index ? `1px solid ${EMBER_BORDER}` : 'none', background: 'rgba(255,247,235,0.02)' }}>
         <span className="min-w-0 flex-1">
           <span className="forge-display line-clamp-2 text-[22px]" style={{ color: TEXT }}>{profile.name}</span>
