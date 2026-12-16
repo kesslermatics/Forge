@@ -3,7 +3,8 @@ e-mail, Forge offers it in a banner, and the meal page turns it into the list to
 
 Accounts match by e-mail: the Forge username, or ``users.crave_email`` when the username is something else. Both apps
 approve new accounts by hand, so nobody can claim someone else's e-mail unnoticed. The shared secret only lets Crave
-put recipes into an inbox; it reads nothing.
+put recipes into an inbox and have a recipe's nutrition calculated (16.12.2026, recipe_nutrition); it reads nothing
+of any account.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import NutritionInbox, User
+from app.services import recipe_nutrition
 
 router = APIRouter(tags=["Crave"])
 
@@ -41,6 +43,12 @@ class CraveRecipe(CraveAccount):
     portions: float = Field(gt=0, le=100)
     ingredients: list[CraveIngredient] = Field(min_length=1, max_length=60)
     image: str | None = Field(default=None, max_length=200_000, pattern=r"^data:image/(jpeg|png|webp);base64,")
+
+
+class CraveNutrition(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    ingredients: list[CraveIngredient] = Field(min_length=1, max_length=60)
+    steps: list[str] = Field(default_factory=list, max_length=100)
 
 
 def _from_crave(x_crave_secret: str | None = Header(default=None)) -> None:
@@ -100,6 +108,15 @@ def crave_inbox(data: CraveRecipe, db: Session = Depends(get_db)):
         db.query(NutritionInbox).filter(NutritionInbox.id.in_([row.id for row in stale])).delete(synchronize_session=False)
     db.commit()
     return {"id": str(item_id)}
+
+
+@router.post("/api/integrations/crave/nutrition", dependencies=[Depends(_from_crave)])
+async def crave_nutrition(data: CraveNutrition):
+    """Energy and nutrients of a whole recipe, ingredient by ingredient. For no account; nothing is stored."""
+    try:
+        return await recipe_nutrition.calculate(data.title, [item.model_dump() for item in data.ingredients], data.steps)
+    except recipe_nutrition.RecipeNutritionError as error:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from None
 
 
 @router.get("/api/nutrition/inbox")
