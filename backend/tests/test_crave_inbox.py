@@ -115,6 +115,28 @@ def test_inbox_through_the_api():
             client.post("/api/integrations/crave/inbox", json={**RECIPE, "title": f"Rezept {number}", "email": "matti@example.com"}, headers=secret)
         check(len(client.get("/api/nutrition/inbox").json()["items"]) == crave_inbox.MAX_WAITING, "only the newest wait")
 
+        # What is still open today: without targets only what was eaten, then targets minus the tracked food.
+        from datetime import date as date_type
+
+        from app.models import NutritionEntry, NutritionGoal, NutritionMealSlot
+        from app.services.nutrition_native import berlin_today
+
+        remaining = lambda email: client.post("/api/integrations/crave/remaining", json={"email": email}, headers=secret)  # noqa: E731
+        check(remaining("fremd@example.com").status_code == 404, "unknown e-mail")
+        check(client.post("/api/integrations/crave/remaining", json={"email": "matti@example.com"}).status_code == 401, "needs the secret")
+        empty = remaining("matti@example.com").json()
+        check(empty["goals"] is None and empty["remaining"] is None and empty["eaten"]["kcal"] == 0, empty)
+        breakfast = NutritionMealSlot(user_id=matti.id, name="Frühstück", position=0)
+        dinner = NutritionMealSlot(user_id=matti.id, name="Abendessen", position=1)
+        db.add_all([breakfast, dinner, NutritionGoal(user_id=matti.id, valid_from=date_type(2020, 1, 1), kcal=2500, protein=180, carbs=250, fat=80)])
+        db.flush()
+        db.add(NutritionEntry(user_id=matti.id, slot_id=breakfast.id, date=berlin_today(), source="bls", source_id="x", name="Haferflocken",
+                              amount=100, per_100={}, kcal=370, protein=13.4, carbs=58.7, fat=7))
+        db.commit()
+        today = remaining("matti@example.com").json()
+        check(today["remaining"] == {"kcal": 2130, "protein": 167, "carbs": 191, "fat": 73}, today)
+        check(today["meals"] == [{"name": "Frühstück", "tracked": True}, {"name": "Abendessen", "tracked": False}], today["meals"])
+
         cleared = client.patch("/user/profile", json={"crave_email": ""}).json()
         check(cleared["crave_email"] is None and not exists("matti@example.com"), cleared)
     finally:

@@ -2,13 +2,14 @@
 e-mail, Forge offers it in a banner, and the meal page turns it into the list to check (text tracking).
 
 Accounts match by e-mail: the Forge username, or ``users.crave_email`` when the username is something else. Both apps
-approve new accounts by hand, so nobody can claim someone else's e-mail unnoticed. The shared secret only lets Crave
-put recipes into an inbox and have a recipe's nutrition calculated (16.12.2026, recipe_nutrition); it reads nothing
-of any account.
+approve new accounts by hand, so nobody can claim someone else's e-mail unnoticed. The shared secret lets Crave put
+recipes into an inbox, have a recipe's nutrition calculated (16.12.2026, recipe_nutrition) and, since 18.12.2026, read
+what is still open of today's targets (for suggestions that fit them). It reads nothing else of an account.
 """
 from __future__ import annotations
 
 import hmac
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
@@ -19,8 +20,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models import NutritionInbox, User
-from app.services import recipe_nutrition
+from app.models import NutritionInbox, NutritionMealSlot, User
+from app.services import nutrition_native, recipe_nutrition
 
 router = APIRouter(tags=["Crave"])
 
@@ -108,6 +109,33 @@ def crave_inbox(data: CraveRecipe, db: Session = Depends(get_db)):
         db.query(NutritionInbox).filter(NutritionInbox.id.in_([row.id for row in stale])).delete(synchronize_session=False)
     db.commit()
     return {"id": str(item_id)}
+
+
+@router.post("/api/integrations/crave/remaining", dependencies=[Depends(_from_crave)])
+def crave_remaining(data: CraveAccount, db: Session = Depends(get_db)):
+    """What is still open of today's targets (Europe/Berlin), and which meals are tracked already: Crave suggests a dish
+    that fits. Negative numbers mean the target is already passed. ``goals`` is null while no targets are set."""
+    user = forge_user_for(db, data.email)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Kein Forge-Konto mit dieser E-Mail.")
+    today = nutrition_native.berlin_today()
+    summary = nutrition_native.day_summary(db, user, today)
+    keys = (("kcal", "calories"), ("protein", "protein"), ("carbs", "carbs"), ("fat", "fat"))
+    goal, totals = summary["goals"], summary["totals"]
+    eaten = {key: round(totals[source]) for key, source in keys}
+    slots = db.query(NutritionMealSlot.name).filter(NutritionMealSlot.user_id == user.id).order_by(
+        NutritionMealSlot.position, NutritionMealSlot.created_at).all()
+    result = {
+        "date": today.isoformat(),
+        "time": datetime.now(nutrition_native.BERLIN).strftime("%H:%M"),
+        "eaten": eaten,
+        "meals": [{"name": slot.name, "tracked": slot.name in summary["meals"]} for slot in slots],
+        "goals": None, "remaining": None,
+    }
+    if goal and goal["calories"] > 0:
+        result["goals"] = {key: round(goal[source]) for key, source in keys}
+        result["remaining"] = {key: result["goals"][key] - eaten[key] for key, _ in keys}
+    return result
 
 
 @router.post("/api/integrations/crave/nutrition", dependencies=[Depends(_from_crave)])
