@@ -1,51 +1,34 @@
 import { useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { useSwipe } from './useSwipe';
 
 const THRESHOLD = 96;
+const vibrate = (pattern: number) => { try { navigator.vibrate?.(pattern); } catch { /* unsupported */ } };
 
-/** Swipe a row to the left to delete it. Vertical movement keeps scrolling the page. */
+/** Swipe a row to the left to delete it; a quick flick is enough. Vertical movement keeps scrolling the page. */
 export default function SwipeToDelete({ onDelete, disabled = false, label = 'Entfernen', children }: {
   onDelete: () => void; disabled?: boolean; label?: string; children: React.ReactNode;
 }) {
-  const [dx, setDx] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const swiping = useRef(false);
-
-  const end = () => {
-    const wasSwiping = swiping.current;
-    start.current = null; swiping.current = false; setDragging(false);
-    if (!wasSwiping) return;
-    if (dx <= -THRESHOLD) {
-      try { navigator.vibrate?.(15); } catch { /* unsupported */ }
-      setDx(-520);
-      window.setTimeout(() => { onDelete(); setDx(0); }, 170);
-    } else setDx(0);
-  };
+  const [armed, setArmed] = useState(false);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const swipe = useSwipe(rowRef, {
+    direction: -1,
+    threshold: THRESHOLD,
+    enabled: !disabled,
+    leave: true,
+    ignore: '[data-noswipe], input, textarea',
+    // The red strip shows as soon as the row moves; written directly, no render per move.
+    onMove: (distance) => { if (stripRef.current) stripRef.current.style.opacity = distance > 0 ? '1' : '0'; },
+    onArmed: (value) => { setArmed(value); if (value) vibrate(8); },
+    onDone: () => vibrate(15),
+    onCommit: onDelete,
+  });
 
   return <div className="relative overflow-hidden rounded-2xl">
-    {!disabled && <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end gap-2 pr-5 text-[12px] font-semibold" style={{ background: dx <= -THRESHOLD ? 'rgba(220,38,38,0.85)' : 'rgba(220,38,38,0.35)', color: '#fff1f2', opacity: dx < 0 ? 1 : 0 }}><Trash2 size={16} />{label}</div>}
-    <div
-      onPointerDown={(event) => { if (!disabled && !(event.target as HTMLElement).closest('[data-noswipe], input, textarea')) { start.current = { x: event.clientX, y: event.clientY }; swiping.current = false; } }}
-      onPointerMove={(event) => {
-        if (!start.current || disabled) return;
-        const deltaX = event.clientX - start.current.x;
-        const deltaY = event.clientY - start.current.y;
-        if (!swiping.current) {
-          if (Math.abs(deltaY) > 12) { start.current = null; return; }
-          if (deltaX < -12 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-            swiping.current = true; setDragging(true);
-            try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* ignore */ }
-          } else return;
-        }
-        const next = Math.min(0, deltaX);
-        if (dx > -THRESHOLD && next <= -THRESHOLD) { try { navigator.vibrate?.(8); } catch { /* unsupported */ } }
-        setDx(next);
-      }}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onClickCapture={(event) => { if (dx !== 0) { event.stopPropagation(); event.preventDefault(); } }}
-      style={{ transform: `translateX(${dx}px)`, transition: dragging ? 'none' : 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)' }}
-    >{children}</div>
+    {!disabled && <div ref={stripRef} aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-end gap-2 pr-5 text-[12px] font-semibold"
+      style={{ background: armed ? 'rgba(220,38,38,0.85)' : 'rgba(220,38,38,0.35)', color: '#fff1f2', opacity: 0, transition: 'background-color 0.15s' }}><Trash2 size={16} />{label}</div>}
+    {/* Positioned, so the row lies above the (invisible) strip and gets every touch, also at rest. */}
+    <div ref={rowRef} {...swipe} className="relative" style={{ touchAction: 'pan-y' }}>{children}</div>
   </div>;
 }

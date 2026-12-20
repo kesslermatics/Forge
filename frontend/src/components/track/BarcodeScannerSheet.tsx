@@ -179,7 +179,7 @@ export default function BarcodeScannerSheet({ slotId = null, onFound, onOpenSear
           <input value={manual} onChange={(event) => setManual(event.target.value)} inputMode="numeric" pattern="[0-9]*" maxLength={14} autoFocus={manualOpen} placeholder="Barcode eingeben" aria-label="Barcode eingeben" className="input-forge text-[15px] tabular-nums" style={{ background: 'rgba(22,19,15,0.85)' }} />
           <button type="submit" disabled={manual.replace(/\D/g, '').length < 6 || phase === 'looking'} className="btn-forge h-12 shrink-0 !px-4 text-[13px] disabled:opacity-40">Suchen</button>
         </form>
-        : <button type="button" onClick={() => setManualOpen(true)} className="tap mx-auto flex h-10 items-center gap-2 rounded-full px-4 text-[12px] font-medium" style={{ color: TEXT, background: 'rgba(22,19,15,0.6)', backdropFilter: 'blur(12px)' }}><Keyboard size={14} style={{ color: SAND }} />Barcode eintippen</button>}
+        : <button type="button" onClick={() => setManualOpen(true)} className="tap mx-auto flex h-10 items-center gap-2 rounded-full px-4 text-[12px] font-medium relative hit" style={{ color: TEXT, background: 'rgba(22,19,15,0.6)', backdropFilter: 'blur(12px)' }}><Keyboard size={14} style={{ color: SAND }} />Barcode eintippen</button>}
     </div>
   </div>, document.body);
 }

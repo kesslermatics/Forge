@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { BackDismiss } from './navigation';
+import { exitGhost, playDialogExit } from './exitGhost';
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -41,6 +42,14 @@ export default function ConfirmDialog({ open, title, description, confirmLabel, 
     };
   }, [open, busy, onCancel]);
 
+
+  // Leaving: a copy of the dialog fades and sinks a little while the page is usable again.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const root = dialogRef.current?.parentElement ?? null;
+    return () => exitGhost(root, playDialogExit);
+  }, [open]);
+
   if (!open) return null;
   return <div className="fixed inset-0 z-[100] flex items-end justify-center p-4 sm:items-center" role="presentation">
     <BackDismiss onClose={() => { if (!busy) onCancel(); }} />
@@ -53,7 +62,7 @@ export default function ConfirmDialog({ open, title, description, confirmLabel, 
           <h2 id="forge-confirm-title" className="text-[17px] font-semibold" style={{ color: '#f2ece0' }}>{title}</h2>
           <p id="forge-confirm-description" className="mt-1.5 text-[13px] leading-relaxed" style={{ color: 'rgba(242,236,226,0.62)' }}>{description}</p>
         </div>
-        <button type="button" onClick={onCancel} disabled={busy} className="tap -mr-1 -mt-1 p-1 disabled:opacity-40" aria-label="Abbrechen" style={{ color: 'rgba(242,236,226,0.45)' }}><X size={17} /></button>
+        <button type="button" onClick={onCancel} disabled={busy} className="tap -mr-1 -mt-1 p-1 disabled:opacity-40 relative hit" aria-label="Abbrechen" style={{ color: 'rgba(242,236,226,0.45)' }}><X size={17} /></button>
       </div>
       <div className="mt-5 flex gap-2">
         <button ref={cancelRef} type="button" onClick={onCancel} disabled={busy} className="tap h-12 flex-1 rounded-2xl text-[14px] font-medium disabled:opacity-50" style={{ color: 'rgba(242,236,226,0.75)', background: 'rgba(255,247,235,0.06)' }}>Abbrechen</button>

@@ -112,7 +112,7 @@ export default function ForgePlanPage() {
     <section className="space-y-3">
       <div className="flex items-end justify-between">
         <h2 className="text-[18px] font-semibold" style={{ color: W_TEXT }}>Trainingstage</h2>
-        <button type="button" onClick={() => navigate('/forge/days/new')} className="tap flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }}><Plus size={15} />Neuer Tag</button>
+        <button type="button" onClick={() => navigate('/forge/days/new')} className="tap flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium relative hit" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }}><Plus size={15} />Neuer Tag</button>
       </div>
       {plans.map((plan) => <TrainingDayCard key={plan.id} plan={plan} stats={overview?.days[plan.id]} next={plan.id === nextPlanId}
         starting={startingId === plan.id} onOpen={() => navigate(`/forge/days/${plan.id}`)} onStart={() => void startDay(plan)} onMenu={() => setMenuPlan(plan)} />)}
@@ -143,7 +143,7 @@ export default function ForgePlanPage() {
       }} />}
 
     {menuPlan && <ForgeSheet label="Aktionen" onClose={() => setMenuPlan(null)}>
-      <div className="flex items-center justify-between pb-3"><p className="truncate text-[15px] font-semibold" style={{ color: TEXT }}>{menuPlan.name}</p><button type="button" onClick={() => setMenuPlan(null)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={18} /></button></div>
+      <div className="flex items-center justify-between pb-3"><p className="truncate text-[15px] font-semibold" style={{ color: TEXT }}>{menuPlan.name}</p><button type="button" onClick={() => setMenuPlan(null)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><X size={18} /></button></div>
       <div className="space-y-1.5">
         {[
           { icon: <Pencil size={18} />, label: 'Bearbeiten', onClick: () => navigate(`/forge/days/${menuPlan.id}`) },

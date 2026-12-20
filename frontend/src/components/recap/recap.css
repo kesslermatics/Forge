@@ -10,6 +10,8 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  /* Holding to pause must not open the copy/share callout on iOS (e.g. on the photo slide). */
+  -webkit-touch-callout: none;
 }
 
 .recap-stage {
@@ -24,7 +26,7 @@
 }
 
 .recap-display {
-  font-family: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  font-family: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
   font-weight: 800;
   line-height: 0.88;
   letter-spacing: -0.01em;
@@ -66,12 +68,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  /* 44px: the smallest target a thumb hits reliably. */
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   color: var(--recap-fg);
   background: color-mix(in srgb, var(--recap-fg) 10%, transparent);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+.recap-chrome-button:active { transform: scale(0.95); }
+/* Keyboard focus in the slide's own colour. */
 .recap-chrome-button:focus-visible,
 .recap-button:focus-visible {
   outline: 2px solid var(--recap-fg);
@@ -84,15 +90,24 @@
   display: flex;
   flex-direction: column;
   padding: calc(env(safe-area-inset-top, 0px) + 72px) 28px calc(env(safe-area-inset-bottom, 0px) + 36px);
+  /* A scrolling slide (the proposals) stops at its end instead of dragging the page behind. */
+  overscroll-behavior: contain;
 }
 
 .recap-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   height: 48px;
   border-radius: 14px;
   padding: 0 18px;
   font-size: 15px;
   font-weight: 600;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+/* Pressing answers at once, before the finger lifts. */
+.recap-button:active:not(:disabled) { transform: scale(0.97); }
 
 @media (prefers-reduced-motion: reduce) {
   .recap-stage { transition: none; }

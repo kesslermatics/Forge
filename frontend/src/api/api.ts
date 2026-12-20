@@ -19,19 +19,50 @@ export const isAuthenticated = (): boolean => getToken() !== null;
 
 /* ── Generic request ────────────────────────────────────── */
 
-function apiErrorMessage(payload: unknown, fallback: string): string {
+/** Shown when the request never reached the server (offline, dead zone in the gym, DNS). */
+const OFFLINE_MESSAGE = 'Keine Verbindung zu Forge. Prüf dein Internet und versuch es nochmal.';
+
+/** A German sentence for a failed response that carries no message of its own. */
+function statusMessage(status: number): string {
+  if (status === 401) return 'Du bist nicht mehr angemeldet. Bitte melde dich neu an.';
+  if (status === 403) return 'Dafür fehlt dir die Berechtigung.';
+  if (status === 404) return 'Das gibt es nicht mehr. Lade die Seite neu.';
+  if (status === 409) return 'Das wurde gerade an anderer Stelle geändert. Lade die Seite neu und versuch es nochmal.';
+  if (status === 413) return 'Die Datei ist zu groß.';
+  if (status === 422) return 'Bitte prüf deine Eingaben.';
+  if (status === 429) return 'Gerade zu viele Anfragen. Warte kurz und versuch es nochmal.';
+  if (status >= 500) return 'Forge ist gerade nicht erreichbar. Versuch es in einer Minute nochmal.';
+  return 'Das hat nicht geklappt. Versuch es nochmal.';
+}
+
+/**
+ * The server's own message (Forge writes them in German). FastAPI's automatic input checks are
+ * English ("Field required"), so those become one German sentence; a validator's own text
+ * ("Value error, …") is kept without the prefix.
+ */
+function apiErrorMessage(payload: unknown, status: number): string {
+  const fallback = statusMessage(status);
   if (!payload || typeof payload !== 'object') return fallback;
   const detail = (payload as { detail?: unknown }).detail;
   if (typeof detail === 'string' && detail.trim()) return detail;
   if (Array.isArray(detail)) {
-    const messages = detail
-      .map((item) => item && typeof item === 'object' && typeof (item as { msg?: unknown }).msg === 'string'
-        ? (item as { msg: string }).msg
-        : null)
-      .filter((message): message is string => Boolean(message));
-    if (messages.length) return messages.join(' · ');
+    const own = detail
+      .map((item) => item && typeof item === 'object' && typeof (item as { msg?: unknown }).msg === 'string' ? (item as { msg: string }).msg : '')
+      .filter((message) => message.startsWith('Value error, '))
+      .map((message) => message.slice('Value error, '.length));
+    return own.length ? own.join(' · ') : statusMessage(422);
   }
   return fallback;
+}
+
+/** fetch, but a network failure becomes a German message. A cancelled request stays an AbortError. */
+async function send(input: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError(OFFLINE_MESSAGE, 0);
+  }
 }
 
 export class ApiError extends Error {
@@ -50,10 +81,10 @@ async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promi
   }
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const res = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
+  const res = await send(`${API_URL}${endpoint}`, { ...options, headers });
   if (!res.ok) {
     const payload: unknown = await res.json().catch(() => null);
-    throw new ApiError(apiErrorMessage(payload, `Error ${res.status}`), res.status);
+    throw new ApiError(apiErrorMessage(payload, res.status), res.status);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -63,10 +94,10 @@ async function apiBlob(endpoint: string): Promise<Blob> {
   const headers = new Headers();
   const token = getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const res = await fetch(`${API_URL}${endpoint}`, { headers, cache: 'no-store' });
+  const res = await send(`${API_URL}${endpoint}`, { headers, cache: 'no-store' });
   if (!res.ok) {
     const payload: unknown = await res.json().catch(() => null);
-    throw new Error(apiErrorMessage(payload, `Error ${res.status}`));
+    throw new Error(apiErrorMessage(payload, res.status));
   }
   return res.blob();
 }
@@ -355,7 +386,7 @@ export const streamChatMessage = async (
   const token = getToken();
   const headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' });
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const response = await fetch(`${API_URL}/api/briefing/chat/conversations/${conversationId}/messages/stream`, {
+  const response = await send(`${API_URL}/api/briefing/chat/conversations/${conversationId}/messages/stream`, {
     method: 'POST',
     headers,
     body: JSON.stringify(messageId ? { message, message_id: messageId } : { message }),
@@ -363,13 +394,23 @@ export const streamChatMessage = async (
   });
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
-    throw new Error(apiErrorMessage(payload, `Error ${response.status}`));
+    throw new Error(apiErrorMessage(payload, response.status));
   }
   if (!response.body) throw new Error('Der Chat-Stream ist nicht verfügbar.');
   await readEventStream(response.body, onEvent);
 };
 
 /** Parses a server-sent-events body (`data: {json}` blocks) and hands each event to `onEvent`. */
+/** One chunk of a stream; a connection that drops midway becomes a German message, a cancel stays an AbortError. */
+async function readChunk(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<ReadableStreamReadResult<Uint8Array>> {
+  try {
+    return await readChunk(reader);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError('Die Verbindung ist abgebrochen. Versuch es nochmal.', 0);
+  }
+}
+
 async function readEventStream<T>(body: ReadableStream<Uint8Array>, onEvent: (event: T) => void): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -384,7 +425,7 @@ async function readEventStream<T>(body: ReadableStream<Uint8Array>, onEvent: (ev
   };
 
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await readChunk(reader);
     buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
     const blocks = buffer.split(/\r?\n\r?\n/);
     buffer = blocks.pop() ?? '';
@@ -706,10 +747,10 @@ export const streamSmartTrack = async (
   const token = getToken();
   const headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' });
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const response = await fetch(`${API_URL}/api/nutrition/smart-track`, { method: 'POST', headers, body: JSON.stringify(data), signal });
+  const response = await send(`${API_URL}/api/nutrition/smart-track`, { method: 'POST', headers, body: JSON.stringify(data), signal });
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
-    throw new Error(apiErrorMessage(payload, `Error ${response.status}`));
+    throw new Error(apiErrorMessage(payload, response.status));
   }
   if (!response.body) throw new Error('Der Stream ist nicht verfügbar.');
   await readEventStream(response.body, onEvent);
@@ -1224,10 +1265,10 @@ export const streamForgeSessionStartCoaching = async (
   const token = getToken();
   const headers = new Headers({ Accept: 'text/event-stream' });
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const response = await fetch(`${API_URL}/api/forge/sessions/${id}/start-coaching/stream`, { method: 'POST', headers, signal });
+  const response = await send(`${API_URL}/api/forge/sessions/${id}/start-coaching/stream`, { method: 'POST', headers, signal });
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
-    throw new Error(apiErrorMessage(payload, `Error ${response.status}`));
+    throw new Error(apiErrorMessage(payload, response.status));
   }
   if (!response.body) throw new Error('Der Fortschritts-Stream ist nicht verfügbar.');
 
@@ -1244,7 +1285,7 @@ export const streamForgeSessionStartCoaching = async (
     onEvent(event);
   };
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await readChunk(reader);
     buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
     const blocks = buffer.split(/\r?\n\r?\n/);
     buffer = blocks.pop() ?? '';

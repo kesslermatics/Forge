@@ -126,8 +126,8 @@ export default function TrackDayPage() {
         <h1 className="forge-display truncate text-[32px]" style={{ color: TEXT }}>{dayLabel(date)}</h1>
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <button type="button" onClick={() => setDate(shiftDate(date, -1))} aria-label="Vorheriger Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronLeft size={19} /></button>
-        <button type="button" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= berlinToday()} aria-label="Nächster Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-25" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronRight size={19} /></button>
+        <button type="button" onClick={() => setDate(shiftDate(date, -1))} aria-label="Vorheriger Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronLeft size={19} /></button>
+        <button type="button" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= berlinToday()} aria-label="Nächster Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-25 relative hit" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronRight size={19} /></button>
       </div>
     </header>
     <CraveInboxBanner />
@@ -189,13 +189,13 @@ export default function TrackDayPage() {
           </div>;
         })}
         <div className="flex justify-center pt-1">
-          <button type="button" onClick={() => { haptic('tap'); setManageOpen(true); }} className="tap flex h-10 items-center gap-2 rounded-full px-4 text-[12px] font-medium" style={{ color: DIM, border: `1px solid ${BORDER}` }}><Settings2 size={14} style={{ color: SAND }} />Mahlzeiten bearbeiten</button>
+          <button type="button" onClick={() => { haptic('tap'); setManageOpen(true); }} className="tap flex h-10 items-center gap-2 rounded-full px-4 text-[12px] font-medium relative hit" style={{ color: DIM, border: `1px solid ${BORDER}` }}><Settings2 size={14} style={{ color: SAND }} />Mahlzeiten bearbeiten</button>
         </div>
         <StatsLink onClick={() => { haptic('tap'); navigate('/nutrition'); }} />
       </section> : <section className="card-forge forge-anim forge-d2 p-5">
         <h2 className="text-[17px] font-semibold" style={{ color: TEXT }}>Wie teilst du deinen Tag ein?</h2>
         <p className="mt-1 text-[12px] leading-relaxed" style={{ color: DIM }}>Lege deine Mahlzeiten einmal an, zum Beispiel Frühstück oder Pre-Workout. Du kannst sie jederzeit umbenennen oder löschen.</p>
-        <div className="mt-4 flex flex-wrap gap-2">{SLOT_SUGGESTIONS.map((item) => <button key={item} type="button" disabled={creating !== null} onClick={() => void quickCreate(item)} className="tap flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] disabled:opacity-50" style={{ color: TEXT, background: 'rgba(255,247,235,0.05)', border: `1px solid ${BORDER}` }}>{creating === item ? <Loader2 size={13} className="animate-spin" style={{ color: SAND }} /> : <span style={{ color: SAND }}><SlotIcon name={item} size={14} /></span>}{item}</button>)}</div>
+        <div className="mt-4 flex flex-wrap gap-2">{SLOT_SUGGESTIONS.map((item) => <button key={item} type="button" disabled={creating !== null} onClick={() => void quickCreate(item)} className="tap flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] disabled:opacity-50 relative hit" style={{ color: TEXT, background: 'rgba(255,247,235,0.05)', border: `1px solid ${BORDER}` }}>{creating === item ? <Loader2 size={13} className="animate-spin" style={{ color: SAND }} /> : <span style={{ color: SAND }}><SlotIcon name={item} size={14} /></span>}{item}</button>)}</div>
         <button type="button" onClick={() => setManageOpen(true)} className="tap mt-3 text-[12px] font-medium" style={{ color: SAND }}>Eigene Mahlzeit anlegen</button>
       </section>}
       {slots.length === 0 && <StatsLink onClick={() => { haptic('tap'); navigate('/nutrition'); }} />}

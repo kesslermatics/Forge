@@ -3,7 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, BrainCircuit, ChevronDown, ChevronLeft, ChevronRight, CirclePlus, ListOrdered,
-  Check, Flag, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw, Replace, Trash2, Undo2, X,
+  Check, Flag, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw, Replace, Trash2, X,
 } from 'lucide-react';
 import {
   addForgeSessionExercise, addForgeSessionSet, applyForgeSessionAction, completeForgeSession,
@@ -22,6 +22,7 @@ import WeightStack from './forge/WeightStack';
 import { muscleLabel, profileKind, weightSummary } from './forge/labels';
 import ForgeSheet from './ForgeSheet';
 import ConfirmDialog from './ConfirmDialog';
+import ForgeToast, { ToastArea } from './ForgeToast';
 import SetRow from './forgeSession/SetRow';
 import ExerciseStatsCard from './forgeSession/ExerciseStatsCard';
 import SessionCoachSheet from './forgeSession/SessionCoachSheet';
@@ -934,7 +935,7 @@ export default function ForgeSessionPage() {
 
     {active && startCoachingError && !session.start_coaching && <div className="forge-msg-in flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.25)' }}>
       <p className="flex-1 text-[12px]" style={{ color: '#fca5a5' }}>{startCoachingError}</p>
-      <button type="button" onClick={() => void prepareCoaching(session.id)} disabled={preparing} className="tap flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12px] font-medium" style={{ color: ACCENT, border: `1px solid ${ACCENT}44` }}>{preparing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}Erneut</button>
+      <button type="button" onClick={() => void prepareCoaching(session.id)} disabled={preparing} className="tap flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12px] font-medium relative hit" style={{ color: ACCENT, border: `1px solid ${ACCENT}44` }}>{preparing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}Erneut</button>
     </div>}
 
     {/* ── exercise navigation ── */}
@@ -984,7 +985,7 @@ export default function ForgeSessionPage() {
           <div className="flex items-start gap-2.5">
             <BrainCircuit className="mt-0.5 shrink-0" size={16} style={{ color: ACCENT }} />
             {exerciseCoaching ? <div className="flex-1 space-y-1.5" aria-label="Coach plant diese Übung"><div className="forge-skeleton h-3 w-11/12 rounded" /><div className="forge-skeleton h-3 w-3/4 rounded" /><p className="pt-0.5 text-[11px]" style={{ color: DIM }}>Coach plant diese Übung…</p></div>
-              : coachingError ? <div className="flex flex-1 items-center gap-2"><p className="flex-1 text-[12px]" style={{ color: DIM }}>{coachingError}</p><button type="button" onClick={() => retryCoaching(activeExercise.id)} className="tap flex h-9 items-center gap-1 rounded-lg px-2.5 text-[11px]" style={{ color: ACCENT }}><RefreshCw size={13} />Erneut</button></div>
+              : coachingError ? <div className="flex flex-1 items-center gap-2"><p className="flex-1 text-[12px]" style={{ color: DIM }}>{coachingError}</p><button type="button" onClick={() => retryCoaching(activeExercise.id)} className="tap flex h-9 items-center gap-1 rounded-lg px-2.5 text-[11px] relative hit" style={{ color: ACCENT }}><RefreshCw size={13} />Erneut</button></div>
                 : <div className="min-w-0 flex-1">
                   <p className="text-[13px] leading-relaxed" style={{ color: 'rgba(242,236,226,0.85)' }}>{decision}</p>
                   {increaseOpen && increase && !askIncrease && !workingStarted && <p className="mt-1.5 text-[12px]" style={{ color: ACCENT }}>Vorschlag {formatKg(increase.weight_kg)} kg · du entscheidest nach dem Aufwärmen</p>}
@@ -1057,21 +1058,15 @@ export default function ForgeSessionPage() {
     {active && <button type="button" onClick={openAdd} className="card-forge tap flex h-12 w-full items-center justify-center gap-2 text-[13px] font-medium" style={{ color: ACCENT }}><CirclePlus size={16} />Übung hinzufügen</button>}
 
     {/* ── floating coach ── */}
-    {active && <button type="button" onClick={() => setChatOpen(true)} className="forge-fab tap fixed bottom-[84px] right-4 z-30 flex h-14 items-center gap-2 rounded-full pl-4 pr-5 text-[14px] font-semibold" style={{ color: ACCENT, background: 'rgba(30,24,18,0.94)', border: '1px solid rgba(255,160,77,0.38)', backdropFilter: 'blur(12px)', boxShadow: '0 10px 30px -8px rgba(0,0,0,0.7), 0 0 22px -8px rgba(255,140,40,0.5)' }} aria-label="Session-Coach öffnen">
+    {active && <button type="button" onClick={() => setChatOpen(true)} className="forge-fab tap fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] right-4 z-30 flex h-14 items-center gap-2 rounded-full pl-4 pr-5 text-[14px] font-semibold" style={{ color: ACCENT, background: 'rgba(30,24,18,0.94)', border: '1px solid rgba(255,160,77,0.38)', backdropFilter: 'blur(12px)', boxShadow: '0 10px 30px -8px rgba(0,0,0,0.7), 0 0 22px -8px rgba(255,140,40,0.5)' }} aria-label="Session-Coach öffnen">
       {chatSending ? <Loader2 size={18} className="animate-spin" /> : <CoachIcon active size={20} />}Coach
     </button>}
 
     {/* ── toasts ── */}
-    {(undo || toast) && <div className="pointer-events-none fixed inset-x-0 bottom-[150px] z-40 flex flex-col items-center gap-2 px-4">
-      {undo && <div className="forge-toast pointer-events-auto flex items-center gap-3 rounded-2xl py-2 pl-4 pr-2 text-[13px] shadow-2xl" style={{ color: TEXT, background: '#2a2318', border: `1px solid ${ACCENT}44` }}>
-        Satz gelöscht
-        <button type="button" onClick={undoDelete} className="tap flex h-9 items-center gap-1.5 rounded-xl px-3 font-semibold" style={{ color: ACCENT }}><Undo2 size={15} />Rückgängig</button>
-      </div>}
-      {toast && <div role="status" className="forge-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2 text-[13px] shadow-2xl" style={{ color: TEXT, background: '#2a2318', border: '1px solid rgba(248,113,113,0.3)' }}>
-        <span className="flex-1">{toast}</span>
-        <button type="button" onClick={() => setToast(null)} aria-label="Hinweis schließen" className="tap flex h-8 w-8 items-center justify-center rounded-full" style={{ color: DIM }}><X size={15} /></button>
-      </div>}
-    </div>}
+    {(undo || toast) && <ToastArea bottom="calc(150px + env(safe-area-inset-bottom, 0px))">
+      {undo && <ForgeToast key={undo.setId} title="Satz gelöscht" action={{ label: 'Rückgängig', onClick: undoDelete }} onDismiss={() => setUndo(null)} duration={UNDO_WINDOW} />}
+      {toast && <ForgeToast tone="error" title={toast} onDismiss={() => setToast(null)} />}
+    </ToastArea>}
 
     {/* ── sheets & dialogs ── */}
     <AnimatePresence>{briefOpen && session.start_coaching && <SessionIntro
@@ -1153,7 +1148,7 @@ export default function ForgeSessionPage() {
       <div className="p-1">
         <div className="flex items-start justify-between gap-3">
           <div><p className="text-[10px] uppercase tracking-[0.17em]" style={{ color: ACCENT }}>Vor dem Abschluss</p><h2 className="mt-1 text-[20px] font-semibold" style={{ color: TEXT }}>Plan anpassen?</h2><p className="mt-1 text-[12px] leading-relaxed" style={{ color: DIM }}>Diese Strukturänderungen kannst du in den Plan übernehmen. Gewichte und Wiederholungen bleiben in deiner Historie.</p></div>
-          <button type="button" onClick={() => setCompletionChanges(null)} disabled={completing} className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }} aria-label="Prüfung schließen"><X size={17} /></button>
+          <button type="button" onClick={() => setCompletionChanges(null)} disabled={completing} className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM }} aria-label="Prüfung schließen"><X size={17} /></button>
         </div>
         <div className="mt-4 space-y-2">{completionChanges.changes.map((change, index) => <article key={`${change.kind}-${index}`} className="rounded-2xl p-3" style={{ background: 'rgba(255,247,235,0.035)', border: `1px solid ${BORDER}` }}><p className="text-[13px] font-medium" style={{ color: TEXT }}>{change.label}</p><p className="mt-1 text-[11px] leading-relaxed" style={{ color: DIM }}>{change.detail}</p></article>)}</div>
         <div className="mt-5 space-y-2">

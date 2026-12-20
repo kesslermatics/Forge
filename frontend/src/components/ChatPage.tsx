@@ -169,8 +169,8 @@ export default function ChatPage() {
         <header className="flex shrink-0 items-center gap-3 pb-3">
             <h1 className="forge-display flex-1 text-[34px]" style={{ color: TEXT }}>Coach</h1>
             {loading
-                ? <button type="button" onClick={stop} className="tap flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}><Square size={11} fill="currentColor" />Stoppen</button>
-                : messages.length > 0 && <button type="button" onClick={fresh} className="tap flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold" style={{ color: EMBER, background: EMBER_BG }}><SquarePen size={14} />Neues Gespräch</button>}
+                ? <button type="button" onClick={stop} className="tap flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold relative hit" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}><Square size={11} fill="currentColor" />Stoppen</button>
+                : messages.length > 0 && <button type="button" onClick={fresh} className="tap flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold relative hit" style={{ color: EMBER, background: EMBER_BG }}><SquarePen size={14} />Neues Gespräch</button>}
         </header>
         {error && <div role="alert" className="mb-2 flex shrink-0 items-start gap-2 rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}><span className="flex-1">{error}</span><button type="button" onClick={() => setError(null)} aria-label="Hinweis schließen" className="tap"><X size={15} /></button></div>}
 
@@ -192,9 +192,9 @@ export default function ChatPage() {
                     onChange={event => editingId ? setEditingValue(event.target.value) : setInput(event.target.value)}
                     onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && window.matchMedia('(hover: hover)').matches) { event.preventDefault(); submit(); } }}
                     placeholder={editingId ? 'Korrigierte Frage …' : 'Frag deinen Coach …'} aria-label="Nachricht an den Coach"
-                    className="max-h-[132px] min-h-[40px] flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-snug outline-none disabled:opacity-60" style={{ color: TEXT }} />
+                    className="max-h-[132px] min-h-[40px] flex-1 resize-none bg-transparent py-2.5 text-[15px] pointer-coarse:text-[16px] leading-snug outline-none disabled:opacity-60" style={{ color: TEXT }} />
                 <button type="submit" disabled={!canSend} aria-label={editingId ? 'Korrektur senden' : 'Senden'}
-                    className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-100" style={canSend ? FORGE_BUTTON : { color: FAINT, background: 'rgba(255,247,235,0.06)' }}>
+                    className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-100 relative hit" style={canSend ? FORGE_BUTTON : { color: FAINT, background: 'rgba(255,247,235,0.06)' }}>
                     {editingId ? <Check size={18} /> : <ArrowUp size={19} strokeWidth={2.4} />}
                 </button>
             </form>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { RecapProposal, WeeklyRecap } from './types';
 import { fmt, weekRange } from './format';
@@ -156,9 +156,16 @@ export function CoachInsightSlide({ insight, index, total }: { insight: { title:
 
 type Decision = 'accepted' | 'kept';
 
+/** Strong ease-out: moves at once, settles softly. */
+const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+
 function ProposalCard({ proposal, decision, busy, error, onDecide }: {
   proposal: RecapProposal; decision: Decision | undefined; busy: boolean; error: string | null; onDecide: (decision: Decision) => void;
 }) {
+  // Which button was pressed, so only that one shows the spinner while the decision is saved.
+  const [pressed, setPressed] = useState<Decision | null>(null);
+  const choose = (choice: Decision) => { setPressed(choice); onDecide(choice); };
+  const spinner = (choice: Decision) => busy && pressed === choice ? <Loader2 size={16} strokeWidth={2.5} className="animate-spin" aria-hidden="true" /> : null;
   return <motion.article
     className="rounded-[20px] p-5"
     style={{ background: 'rgba(232,197,138,0.08)', border: '1px solid rgba(232,197,138,0.22)' }}
@@ -171,13 +178,18 @@ function ProposalCard({ proposal, decision, busy, error, onDecide }: {
       <span className="recap-display text-[44px]" style={{ color: 'var(--recap-accent)', opacity: decision === 'kept' ? 0.4 : 1 }}>{proposal.to}</span>
     </div>
     <p className="mt-3 text-[15px] leading-[1.55]">{proposal.reason}</p>
+    {/* The answer takes the buttons' exact height (48px), so nothing below jumps when they go. */}
     {decision
-      ? <p className="mt-4 flex items-center gap-2 text-[14px] font-semibold" style={{ color: 'var(--recap-accent)' }} role="status">
-        <Check size={16} strokeWidth={3} />{decision === 'accepted' ? `Übernommen: ${proposal.to}` : `Bleibt bei ${proposal.from}`}
-      </p>
-      : <div className="mt-4 grid grid-cols-2 gap-2" data-recap-interactive>
-        <button type="button" disabled={busy} className="recap-button disabled:opacity-50" style={{ background: 'var(--recap-accent)', color: '#16130f' }} onClick={() => onDecide('accepted')}>Übernehmen</button>
-        <button type="button" disabled={busy} className="recap-button disabled:opacity-50" style={{ border: '1px solid rgba(242,236,224,0.25)' }} onClick={() => onDecide('kept')}>Behalten</button>
+      ? <motion.p className="mt-4 flex h-12 items-center gap-2 text-[14px] font-semibold" style={{ color: 'var(--recap-accent)' }} role="status"
+        initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
+        <motion.span className="flex" initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', duration: 0.4, bounce: 0.3 }}>
+          <Check size={16} strokeWidth={3} />
+        </motion.span>
+        {decision === 'accepted' ? `Übernommen: ${proposal.to}` : `Bleibt bei ${proposal.from}`}
+      </motion.p>
+      : <div className="mt-4 grid grid-cols-2 gap-2" data-recap-interactive aria-busy={busy}>
+        <button type="button" disabled={busy} className="recap-button disabled:opacity-50" style={{ background: 'var(--recap-accent)', color: '#16130f' }} onClick={() => choose('accepted')}>{spinner('accepted')}Übernehmen</button>
+        <button type="button" disabled={busy} className="recap-button disabled:opacity-50" style={{ border: '1px solid rgba(242,236,224,0.25)' }} onClick={() => choose('kept')}>{spinner('kept')}Behalten</button>
       </div>}
     {error && <p className="mt-3 text-[13.5px] leading-snug" style={{ color: '#fca5a5' }} role="alert">{error}</p>}
   </motion.article>;

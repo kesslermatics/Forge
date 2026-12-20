@@ -70,7 +70,7 @@ export default function SessionWrapUp({ session, now, editable, canComplete, com
                 aria-checked={selected}
                 disabled={!editable}
                 onClick={() => { haptic(6); onCardio(true, selected ? null : value); }}
-                className="tap h-9 min-w-[52px] rounded-full px-3 text-[12.5px] font-medium tabular-nums disabled:opacity-60"
+                className="tap h-9 min-w-[52px] rounded-full px-3 text-[12.5px] font-medium tabular-nums disabled:opacity-60 relative hit"
                 style={selected ? { color: '#16130f', background: ACCENT } : { color: TEXT, background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}
               >{value} min</button>;
             })}

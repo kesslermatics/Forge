@@ -5,7 +5,7 @@ import { DIM, EMBER, EMBER_BORDER, FAINT, TEXT } from '../forge/workshop';
 import { FORGE_BUTTON } from '../forgeSession/shared';
 
 export const LINE = 'rgba(255,247,235,0.07)';
-export const INPUT = 'h-12 w-full rounded-2xl px-3.5 text-[15px] outline-none';
+export const INPUT = 'h-12 w-full rounded-2xl px-3.5 text-[15px] pointer-coarse:text-[16px] outline-none';
 export const INPUT_STYLE = { color: TEXT, background: 'rgba(255,247,235,0.04)', border: `1px solid ${LINE}`, colorScheme: 'dark' } as const;
 
 export type Feedback = { type: 'success' | 'error'; text: string } | null;
@@ -50,7 +50,7 @@ export function EditSheet({ label, title, intro, onClose, onSave, saving, saveLa
           <h2 className="forge-display text-[26px]" style={{ color: TEXT }}>{title}</h2>
           {intro && <p className="mt-1 text-[12.5px] leading-relaxed" style={{ color: DIM }}>{intro}</p>}
         </div>
-        <button type="button" onClick={onClose} aria-label="Schließen" className="tap -mr-1 flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={19} /></button>
+        <button type="button" onClick={onClose} aria-label="Schließen" className="tap -mr-1 flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><X size={19} /></button>
       </div>
       {children}
       {feedback && <p role="status" className="rounded-xl px-3.5 py-2.5 text-[12.5px]" style={{ color: feedback.type === 'success' ? '#8fe0b5' : '#fca5a5', background: feedback.type === 'success' ? 'rgba(143,224,181,0.08)' : 'rgba(248,113,113,0.1)' }}>{feedback.text}</p>}

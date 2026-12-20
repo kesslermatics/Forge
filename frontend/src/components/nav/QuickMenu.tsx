@@ -83,7 +83,7 @@ export default function QuickMenu({ tab, color, anchorX, session, onClose }: {
   return createPortal(<>
     <div className="forge-fade-in fixed inset-0 z-[41]" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={onClose} aria-hidden="true" />
     <div role="menu" aria-label="Schnellzugriff" className="forge-pop-up fixed z-[42] overflow-hidden rounded-2xl"
-      style={{ left, width, bottom: 74, background: '#1a1815', border: `1px solid ${LINE}`, boxShadow: `0 18px 50px rgba(0,0,0,0.6), 0 0 0 1px ${color}22` }}>
+      style={{ left, width, bottom: 'calc(74px + env(safe-area-inset-bottom, 0px))', background: '#1a1815', border: `1px solid ${LINE}`, boxShadow: `0 18px 50px rgba(0,0,0,0.6), 0 0 0 1px ${color}22` }}>
       <div className="h-[3px]" style={{ background: color, boxShadow: `0 0 14px ${color}` }} />
       {rows.map((row, index) => <button key={row.key} type="button" role="menuitem" disabled={busy !== null} onClick={() => { haptic('tap'); void row.run(); }}
         className="tap flex w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-60" style={{ borderTop: index ? `1px solid ${LINE}` : 'none' }}>

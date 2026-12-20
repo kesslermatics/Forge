@@ -3,6 +3,7 @@ import { Check, Minus, Plus, Trash2 } from 'lucide-react';
 import type { ForgeSessionExercise, ForgeSessionSet } from '../../api/api';
 import { BORDER, DIM, ACCENT, SET_ROW_COLUMNS, TEXT, formatKg, haptic, stepWeight } from './shared';
 import { SparkBurst } from './ForgeFx';
+import { useSwipe } from '../forge/useSwipe';
 
 const SWIPE_DELETE_THRESHOLD = 96;
 
@@ -46,11 +47,10 @@ export default function SetRow({
   set, label, exercise, active, readOnly, pending, justChecked, burst, weightDraft,
   onActivate, onWeightInput, onWeightPick, onWeightBlur, onReps, onToggle, onDelete, onToggleType,
 }: Props) {
-  const [dx, setDx] = useState(0);
   const [leaving, setLeaving] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const swiping = useRef(false);
+  const [armed, setArmed] = useState(false);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const warmup = set.set_type === 'warmup';
   const weightValue = weightDraft ?? (set.actual_weight_kg != null ? formatKg(set.actual_weight_kg) : '');
   const currentWeight = set.actual_weight_kg ?? set.target_weight_kg;
@@ -61,59 +61,29 @@ export default function SetRow({
   const weightDown = stepWeight(exercise, currentWeight, -1);
   const weightUp = stepWeight(exercise, currentWeight, 1);
 
-  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    // Swipes may start anywhere on the row (also on fields and steppers); taps are unaffected
-    // because a swipe only begins after a clear horizontal movement.
-    if (!canSwipe) return;
-    start.current = { x: event.clientX, y: event.clientY };
-    swiping.current = false;
-  };
-  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!start.current) return;
-    const deltaX = event.clientX - start.current.x;
-    const deltaY = event.clientY - start.current.y;
-    if (!swiping.current) {
-      if (Math.abs(deltaY) > 12) { start.current = null; return; }
-      if (deltaX < -10 && Math.abs(deltaX) > Math.abs(deltaY)) {
-        swiping.current = true;
-        setDragging(true);
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } else return;
-    }
-    const next = Math.min(0, deltaX);
-    if (dx > -SWIPE_DELETE_THRESHOLD && next <= -SWIPE_DELETE_THRESHOLD) haptic(8);
-    setDx(next);
-  };
-  const onPointerEnd = () => {
-    const wasSwiping = swiping.current;
-    start.current = null;
-    swiping.current = false;
-    setDragging(false);
-    if (!wasSwiping) return;
-    if (dx <= -SWIPE_DELETE_THRESHOLD) {
-      haptic(15);
-      setLeaving(true);
-      setDx(-480);
-      window.setTimeout(onDelete, 170);
-    } else {
-      setDx(0);
-    }
-  };
+  // Swipes may start anywhere on the row (also on fields and steppers); taps are unaffected because a
+  // swipe only begins after a clear horizontal movement. A quick flick to the left deletes too.
+  const swipe = useSwipe(surfaceRef, {
+    direction: -1,
+    threshold: SWIPE_DELETE_THRESHOLD,
+    enabled: canSwipe,
+    leave: true,
+    onMove: (distance) => { if (stripRef.current) stripRef.current.style.opacity = distance > 0 ? '1' : '0'; },
+    onArmed: (value) => { setArmed(value); if (value) haptic(8); },
+    onDone: () => { haptic(15); setLeaving(true); },
+    onCommit: onDelete,
+  });
 
   const fieldStyle = { background: 'rgba(255,247,235,0.045)', border: '1px solid rgba(255,247,235,0.09)' };
 
   return <div className={`relative overflow-hidden rounded-2xl ${leaving ? 'forge-row-leave' : 'forge-row-enter'}`}>
-    {canSwipe && <div aria-hidden="true" className="absolute inset-0 flex items-center justify-end gap-2 pr-5 text-[12px] font-semibold" style={{ background: dx <= -SWIPE_DELETE_THRESHOLD ? 'rgba(220,38,38,0.85)' : 'rgba(220,38,38,0.35)', color: '#fff1f2', opacity: dx < 0 ? 1 : 0 }}><Trash2 size={16} />Löschen</div>}
+    {canSwipe && <div ref={stripRef} aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-end gap-2 pr-5 text-[12px] font-semibold" style={{ background: armed ? 'rgba(220,38,38,0.85)' : 'rgba(220,38,38,0.35)', color: '#fff1f2', opacity: 0, transition: 'background-color 0.15s' }}><Trash2 size={16} />Löschen</div>}
     <div
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
+      ref={surfaceRef}
+      {...swipe}
       onClick={() => { if (!active && !readOnly) onActivate(); }}
       className={`relative ${set.completed ? 'forge-set-done' : ''} ${justChecked ? 'forge-set-check' : ''}`}
       style={{
-        transform: `translateX(${dx}px)`,
-        transition: dragging ? 'none' : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
         touchAction: 'pan-y',
         // The set at work is the iron in the fire: a glowing ember edge shows where to continue.
         background: active && !set.completed ? 'linear-gradient(90deg, rgba(255,122,26,0.09), rgba(255,122,26,0.03))' : 'rgba(30,26,20,0.98)',
@@ -129,7 +99,7 @@ export default function SetRow({
           disabled={locked}
           onClick={(event) => { event.stopPropagation(); onToggleType(); }}
           aria-label={warmup ? 'Aufwärmsatz – tippen für Arbeitssatz' : `Arbeitssatz ${label} – tippen für Aufwärmsatz`}
-          className="tap flex h-9 w-9 items-center justify-center rounded-xl text-[13px] font-semibold disabled:opacity-70"
+          className="tap flex h-9 w-9 items-center justify-center rounded-xl text-[13px] font-semibold disabled:opacity-70 relative hit"
           style={{ color: warmup ? DIM : ACCENT, background: warmup ? 'rgba(255,247,235,0.07)' : 'rgba(255,160,77,0.08)', border: `1px solid ${warmup ? 'rgba(255,247,235,0.12)' : 'rgba(255,160,77,0.26)'}` }}
         >{warmup ? 'W' : label}</button>
 
@@ -146,7 +116,7 @@ export default function SetRow({
               onChange={(event) => onWeightInput(event.target.value)}
               onBlur={onWeightBlur}
               placeholder={set.target_weight_kg != null ? formatKg(set.target_weight_kg) : bodyweight ? 'BW' : 'kg'}
-              className="h-11 w-full min-w-0 bg-transparent text-center text-[15px] font-semibold tabular-nums outline-none placeholder:font-medium placeholder:text-[rgba(242,236,226,0.4)]"
+              className="h-11 w-full min-w-0 bg-transparent text-center text-[15px] pointer-coarse:text-[16px] font-semibold tabular-nums outline-none placeholder:font-medium placeholder:text-[rgba(242,236,226,0.4)]"
               style={{ color: TEXT }}
             />
           </label>
@@ -168,7 +138,7 @@ export default function SetRow({
                 onReps(raw ? Math.min(200, Number(raw)) : null);
               }}
               placeholder={set.target_reps != null ? String(set.target_reps) : 'Wdh.'}
-              className="h-11 w-full min-w-0 bg-transparent text-center text-[15px] font-semibold tabular-nums outline-none placeholder:font-medium placeholder:text-[rgba(242,236,226,0.4)]"
+              className="h-11 w-full min-w-0 bg-transparent text-center text-[15px] pointer-coarse:text-[16px] font-semibold tabular-nums outline-none placeholder:font-medium placeholder:text-[rgba(242,236,226,0.4)]"
               style={{ color: TEXT }}
             />
           </label>
@@ -191,5 +161,9 @@ export default function SetRow({
       </div>
       {pending && <span className="sr-only">Wird gespeichert</span>}
     </div>
+    {/* Without a swipe (keyboard, screen reader) a set can be deleted too. */}
+    {canSwipe && <button type="button" className="sr-only" onClick={() => { haptic(15); setLeaving(true); window.setTimeout(onDelete, 170); }}>
+      {warmup ? 'Aufwärmsatz löschen' : `Satz ${label} löschen`}
+    </button>}
   </div>;
 }

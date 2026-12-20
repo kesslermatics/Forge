@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
 import { haptic } from '../navigation';
 import { hasLeaveGuard, requestLeave } from '../forge/leaveGuard';
 import { AnvilIcon, CoachIcon, FuelIcon, HearthIcon, RagnarokIcon } from './navIcons';
@@ -74,17 +74,29 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   };
 
   const tabs = TABS.filter((tab) => tab.id !== 'game' || ragnarokOn(preferences));
+  // The Ragnarök tab shows its own emblem instead of the bar.
+  const emberIndex = tabs.findIndex((tab) => tab.id === current?.id && tab.id !== 'game');
+  const emberColor = emberIndex >= 0 ? (tabs[emberIndex].id === 'home' && status.session ? LIVE : tabs[emberIndex].color) : LIVE;
   return <>
     <nav className="fixed bottom-0 left-0 right-0 z-40" aria-label="Hauptnavigation" aria-hidden={hidden || undefined}
-      style={{ background: 'rgba(16,14,11,0.94)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(255,255,255,0.06)', transform: hidden ? 'translateY(110%)' : 'none', transition: 'transform 0.2s ease' }}>
-      <div className="mx-auto grid h-16 max-w-2xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', background: 'rgba(16,14,11,0.94)', backdropFilter: 'blur(24px)', borderTop: '1px solid rgba(255,255,255,0.06)', transform: hidden ? 'translateY(110%)' : 'none', transition: 'transform 0.2s ease' }}>
+      <div className="relative mx-auto grid h-16 max-w-2xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+        {/* The glowing bar slides to the active tab: a plain transform, so it stays smooth while the
+            new page is loading (a layout animation would run on the busy main thread). */}
+        {emberIndex >= 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0"
+          style={{ width: `${100 / tabs.length}%`, transform: `translateX(${emberIndex * 100}%)`, transition: reduce ? 'none' : 'transform 0.32s cubic-bezier(0.23, 1, 0.32, 1)' }}>
+          <span className="absolute inset-x-2 inset-y-0">
+            <span className="absolute left-1/2 top-0 h-[3px] w-8 -translate-x-1/2 rounded-b-full" style={{ background: emberColor, boxShadow: `0 0 12px ${emberColor}, 0 0 4px ${emberColor}`, transition: 'background-color 0.25s, box-shadow 0.25s' }} />
+            <span className="absolute inset-0" style={{ background: `radial-gradient(60% 70% at 50% 0%, ${emberColor}24, transparent 75%)` }} />
+          </span>
+        </span>}
         {tabs.map((tab) => {
           const live = tab.id === 'home' && status.session !== null;
           const active = current?.id === tab.id;
           const color = live ? LIVE : tab.color;
           const dot = !active && tab.id === 'home' && (status.recapNew || status.photoDue);
           if (tab.id === 'game') return <GameEmblem key={tab.id} active={active} color={tab.color} onPress={() => press(tab)} />;
-          return <TabButton key={tab.id} tab={tab} active={active} live={live} color={color} dot={dot} reduce={Boolean(reduce)}
+          return <TabButton key={tab.id} tab={tab} active={active} live={live} color={color} dot={dot}
             label={live && status.session ? <LiveClock startedAt={status.session.startedAt} /> : tab.label}
             ariaLabel={`${live ? 'Home, Training läuft' : tab.label}${dot ? ', neu' : ''}`}
             onPress={() => press(tab)} onLongPress={(x) => { haptic('basket'); setMenu({ tab, x }); }} />;
@@ -96,8 +108,8 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   </>;
 }
 
-function TabButton({ tab, active, live, color, dot, reduce, label, ariaLabel, onPress, onLongPress }: {
-  tab: TabDef; active: boolean; live: boolean; color: string; dot: boolean; reduce: boolean;
+function TabButton({ tab, active, live, color, dot, label, ariaLabel, onPress, onLongPress }: {
+  tab: TabDef; active: boolean; live: boolean; color: string; dot: boolean;
   label: React.ReactNode; ariaLabel: string; onPress: () => void; onLongPress: (x: number) => void;
 }) {
   const timer = useRef<number | undefined>(undefined);
@@ -125,11 +137,6 @@ function TabButton({ tab, active, live, color, dot, reduce, label, ariaLabel, on
     onContextMenu={(event) => { event.preventDefault(); cancel(); fire(); }}
     onClick={() => { if (fired.current) { fired.current = false; return; } onPress(); }}
     className="relative flex select-none flex-col items-center justify-center gap-1" style={{ WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent' }}>
-    {active && <motion.span layoutId="nav-ember" aria-hidden="true" className="pointer-events-none absolute inset-x-2 top-0 bottom-0"
-      transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}>
-      <span className="absolute left-1/2 top-0 h-[3px] w-8 -translate-x-1/2 rounded-b-full" style={{ background: color, boxShadow: `0 0 12px ${color}, 0 0 4px ${color}` }} />
-      <span className="absolute inset-0" style={{ background: `radial-gradient(60% 70% at 50% 0%, ${color}24, transparent 75%)` }} />
-    </motion.span>}
     <span className={`relative ${live ? 'nav-live' : ''}`} style={{ color: lit ? color : IDLE, transition: 'color 0.25s', filter: active ? `drop-shadow(0 0 6px ${color}66)` : undefined }}>
       <Icon active={lit} />
       {dot && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full" style={{ background: tab.color, boxShadow: `0 0 6px ${tab.color}`, border: '1.5px solid #100e0b' }} />}

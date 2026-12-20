@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, X } from 'lucide-react';
 import type { ForgeProgram } from '../api/api';
 import { buildProgramExport } from './forgeProgramExport';
+import { useBackDismiss } from './navigation';
+import { exitGhost, playDialogExit } from './exitGhost';
 
 const ACCENT = '#ff9a3c';
 const TEXT = '#f2ece0';
@@ -29,6 +31,14 @@ export default function ForgeProgramExportDialog({ program, onClose }: Props) {
   const previousFocus = useRef<HTMLElement | null>(null);
   const [copied, setCopied] = useState<'ok' | 'error' | null>(null);
   const json = useMemo(() => JSON.stringify(buildProgramExport(program), null, 2), [program]);
+  // The phone's back button closes the dialog instead of leaving the page.
+  useBackDismiss(onClose);
+
+  // Leaving: a copy of the dialog fades and sinks a little while the page is usable again.
+  useLayoutEffect(() => {
+    const root = dialogRef.current?.parentElement ?? null;
+    return () => exitGhost(root, playDialogExit);
+  }, []);
 
   useEffect(() => {
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -63,7 +73,7 @@ export default function ForgeProgramExportDialog({ program, onClose }: Props) {
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="forge-export-title" className="card-forge relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col p-5 shadow-2xl" style={{ borderColor: 'rgba(255,154,60,0.34)', background: '#211c14' }}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: ACCENT }}>Export</p><h2 id="forge-export-title" className="mt-1 truncate text-[17px] font-semibold" style={{ color: TEXT }}>{program.name}</h2></div>
-        <button ref={closeRef} type="button" onClick={onClose} className="tap -mr-1 -mt-1 p-1" aria-label="Schließen" style={{ color: DIM }}><X size={17} /></button>
+        <button ref={closeRef} type="button" onClick={onClose} className="tap -mr-1 -mt-1 p-1 relative hit" aria-label="Schließen" style={{ color: DIM }}><X size={17} /></button>
       </div>
       <textarea readOnly value={json} aria-label="Plan als JSON" spellCheck={false} onFocus={(event) => event.currentTarget.select()} className="mt-4 min-h-[220px] w-full flex-1 resize-none rounded-xl p-3 font-mono text-[11px] leading-relaxed" style={{ color: TEXT, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,247,235,0.08)' }} />
       <button type="button" onClick={() => void handleCopy()} className="btn-forge mt-4 flex w-full items-center justify-center gap-2">{copied === 'ok' ? <Check size={14} /> : <Copy size={14} />}{copied === 'ok' ? 'Kopiert' : copied === 'error' ? 'Kopieren fehlgeschlagen' : 'JSON kopieren'}</button>

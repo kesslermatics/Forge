@@ -14,7 +14,7 @@ export default function RanksSheet({ data, onClose }: { data: RankOverview; onCl
   return <ForgeSheet label="Deine Ränge" onClose={onClose} fullscreen>
     <header className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: BORDER }}>
       <h2 className="forge-display text-[26px]" style={{ color: TEXT }}>Deine Ränge</h2>
-      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
+      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
     </header>
     <div className="flex-1 overflow-y-auto px-4 pb-8">
       {overall && <section className="flex items-center gap-4 py-5">

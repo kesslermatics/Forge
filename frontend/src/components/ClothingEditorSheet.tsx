@@ -63,7 +63,7 @@ export default function ClothingEditorSheet({ items, onSaved, onClose }: Props) 
         <h2 className="text-[18px] font-semibold leading-snug" style={{ color: TEXT }}>Kleidung beim Wiegen</h2>
         <p className="mt-0.5 text-[12px]" style={{ color: DIM }}>Das Gewicht wird beim Antippen vom Wert abgezogen.</p>
       </div>
-      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
+      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
     </div>
 
     <ul className="mt-4 space-y-2">

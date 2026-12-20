@@ -47,6 +47,6 @@ export function FilterSummary({ parts, count, onClear }: { parts: string[]; coun
   if (!parts.length) return null;
   return <div className="flex items-center gap-2 px-1 text-[12.5px]">
     <span className="min-w-0 flex-1 truncate" style={{ color: DIM }}><span style={{ color: HOT }}>{parts.join(' · ')}</span> · {count} {count === 1 ? 'Übung' : 'Übungen'}</span>
-    <button type="button" onClick={onClear} className="tap flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px]" style={{ color: FAINT }}><X size={13} />Filter löschen</button>
+    <button type="button" onClick={onClear} className="tap flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] relative hit" style={{ color: FAINT }}><X size={13} />Filter löschen</button>
   </div>;
 }

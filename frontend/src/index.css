@@ -43,7 +43,7 @@
   --color-cream-100: #f2ece0;
   --color-cream-200: #e8dcc8;
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 /* ── Scrollbar ─────────────────────────────────────── */
@@ -62,14 +62,14 @@ body {
   min-height: 100dvh;
 }
 
-/* ── Kill browser/Tailwind focus outlines everywhere ── */
-*:focus {
-  outline: none !important;
-  box-shadow: none !important;
-}
-*:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
+/* ── Focus ─────────────────────────────────────────── */
+/* A tap or click shows no ring; the keyboard always shows where it is, in ember. Text fields keep
+   their own focus look (border and glow). In the base layer, so a component's own focus style or
+   an explicit `outline-none` still wins. */
+@layer base {
+  :focus:not(:focus-visible) { outline: none; }
+  :focus-visible { outline: 2px solid #ff9a3c; outline-offset: 2px; }
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select):focus-visible { outline: none; }
 }
 
 /* ── Sand gradient text ────────────────────────────── */
@@ -84,7 +84,7 @@ body {
 /* Numbers read at a glance (kcal, kg, %, sets): Inter with even digits. The condensed display type
    is only for names and headings; its 6, 8 and 0 are too alike for a quick look. */
 .forge-number {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter Variable', system-ui, sans-serif;
   font-weight: 650;
   line-height: 1;
   letter-spacing: -0.025em;
@@ -93,7 +93,7 @@ body {
 
 /* Forge display type (Big Shoulders), for names and headings, not for numbers. */
 .forge-display {
-  font-family: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  font-family: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
   font-weight: 800;
   /* Tall enough that truncated or clamped names never cut off ascenders, umlauts or descenders. */
   line-height: 1.12;
@@ -133,7 +133,10 @@ body {
   border: none;
   box-shadow: 0 6px 22px -8px rgba(255,122,26,0.65);
 }
-.btn-forge:hover { filter: brightness(1.06); }
+/* Hover only where there is a real mouse: on a phone it would stick after the tap. */
+@media (hover: hover) and (pointer: fine) {
+  .btn-forge:hover { filter: brightness(1.06); }
+}
 /* Nutrition ("Brennstoff") keeps its gold, also in its sheets. */
 .fuel .btn-forge { background: linear-gradient(135deg, #f9df98 0%, #eab64f 55%, #f4cf76 100%); color: #1f1505; box-shadow: 0 6px 20px -8px rgba(234,182,79,0.55); }
 .btn-forge:active { transform: scale(0.97); }
@@ -155,7 +158,9 @@ body {
   color: #16130f;
   border: none;
 }
-.btn-gold:hover { background: linear-gradient(135deg, #ff9a3c, #d4aa70); box-shadow: 0 6px 24px -8px rgba(255,154,60,0.4); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-gold:hover { background: linear-gradient(135deg, #ff9a3c, #d4aa70); box-shadow: 0 6px 24px -8px rgba(255,154,60,0.4); }
+}
 .btn-gold:active { transform: scale(0.97); }
 .btn-gold:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
@@ -195,19 +200,24 @@ body {
   border-color: rgba(255,154,60,0.45);
   box-shadow: 0 0 0 3px rgba(255,154,60,0.08);
 }
+/* iOS zooms into every focused field under 16px and does not zoom back out. */
+@media (pointer: coarse) {
+  .input-forge, .input-dark { font-size: 16px; }
+}
 
 /* ── Forge enter animation ─────────────────────────── */
 @keyframes forge-up {
   from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.forge-anim { animation: forge-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.forge-d1 { animation-delay: 0.06s; }
-.forge-d2 { animation-delay: 0.12s; }
-.forge-d3 { animation-delay: 0.18s; }
-.forge-d4 { animation-delay: 0.24s; }
-.forge-d5 { animation-delay: 0.30s; }
-.forge-d6 { animation-delay: 0.36s; }
+/* Pages are opened many times a day: a short entrance with a tight stagger (all in within ~0.5 s). */
+.forge-anim { animation: forge-up 0.32s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.forge-d1 { animation-delay: 0.04s; }
+.forge-d2 { animation-delay: 0.08s; }
+.forge-d3 { animation-delay: 0.12s; }
+.forge-d4 { animation-delay: 0.16s; }
+.forge-d5 { animation-delay: 0.20s; }
+.forge-d6 { animation-delay: 0.24s; }
 @keyframes forge-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ── Consistency timeline ───────────────────────────── */
@@ -227,18 +237,25 @@ body {
 }
 
 /* ── Bar fill ──────────────────────────────────────── */
+/* The bar has its final width (--bar-w) and is uncovered from the left: no layout work per frame. */
 @keyframes bar-fill {
-  from { width: 0; }
-  to   { width: var(--bar-w); }
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
 }
-.bar-anim { animation: bar-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.bar-anim { width: var(--bar-w); animation: bar-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
 /* ── Tap feedback ──────────────────────────────────── */
-.tap { transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1); }
+/* A press answers at once and settles without overshoot (no bounce: a press applies no force). */
+.tap { transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
 .tap:active { transform: scale(0.97); }
-.tap:focus-visible { outline: none; }
-button:focus-visible { outline: none; }
-button:focus { outline: none; }
+
+/* ── Small controls ────────────────────────────────── */
+/* Keeps a small control's look but gives it a 44px target. The control must be positioned. */
+.hit::before { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+
+/* ── Long lists ────────────────────────────────────── */
+/* Rows far off screen are not laid out or painted until they come near. */
+.cv-auto { content-visibility: auto; contain-intrinsic-size: auto var(--cv-h, 72px); }
 
 /* ── Forge session feedback ─────────────────────────── */
 @keyframes forge-set-check {
@@ -358,8 +375,8 @@ button:focus { outline: none; }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes forge-shimmer {
-  from { background-position: -200% 0; }
-  to { background-position: 200% 0; }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 @keyframes forge-typing-dot {
   0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
@@ -368,15 +385,24 @@ button:focus { outline: none; }
 .forge-slide-left { animation: forge-slide-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .forge-slide-right { animation: forge-slide-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .forge-row-enter { animation: forge-row-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; max-height: 260px; }
-.forge-row-leave { animation: forge-row-out 0.18s ease-in 0.12s both; }
+/* The gap closes after the row has slid away. Height has to animate here so the rows below follow. */
+.forge-row-leave { animation: forge-row-out 0.18s cubic-bezier(0.23, 1, 0.32, 1) 0.12s both; }
 .forge-expand { animation: forge-expand-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .forge-pop-up { animation: forge-pop-up 0.2s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: bottom center; }
 .forge-msg-in { animation: forge-row-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .forge-toast { animation: forge-toast-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .forge-fab { animation: forge-fab-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; box-shadow: 0 14px 34px -10px rgba(255,154,60,0.55), 0 4px 14px rgba(0,0,0,0.45); }
-.forge-skeleton {
-  background: linear-gradient(90deg, rgba(255,247,235,0.05) 0%, rgba(255,247,235,0.13) 50%, rgba(255,247,235,0.05) 100%);
-  background-size: 200% 100%;
+/* Placeholder: a sheen glides across (transform only, so nothing is repainted per frame). In the
+   components layer, so a utility such as `absolute` still wins over the position here. */
+@layer components {
+  .forge-skeleton { position: relative; overflow: hidden; background: rgba(255,247,235,0.05); }
+}
+.forge-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,247,235,0.08) 50%, transparent);
+  transform: translateX(-100%);
   animation: forge-shimmer 1.4s linear infinite;
 }
 .forge-typing { display: inline-flex; gap: 3px; }
@@ -385,21 +411,34 @@ button:focus { outline: none; }
 .forge-typing span:nth-child(3) { animation-delay: 0.3s; }
 @media (prefers-reduced-motion: reduce) {
   .forge-slide-left, .forge-slide-right, .forge-row-enter, .forge-row-leave, .forge-expand, .forge-pop-up, .forge-msg-in,
-  .forge-toast, .forge-fab, .forge-skeleton, .forge-typing span { animation: none; }
+  .forge-toast, .forge-fab, .forge-skeleton::after, .forge-typing span { animation: none; }
 }
 
 /* ── Sheets & sortable lists ─────────────────────────── */
-@keyframes forge-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+/* Phones: a sheet rises from the bottom edge on the iOS sheet curve while its backdrop darkens.
+   Wide screens: it appears as a dialog. `backwards` fill only: once in, the sheet's own transform
+   (a drag) applies again. */
+@keyframes forge-sheet-up { from { transform: translateY(100%); } }
+@keyframes forge-dialog-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes forge-shade-in { from { background-color: rgba(0,0,0,0); } }
 @keyframes forge-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.forge-fade-in { animation: forge-fade-in 0.16s ease-out both; }
 .forge-sheet-backdrop { animation: forge-fade-in 0.18s ease-out both; }
-.forge-sheet-panel { animation: forge-sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.forge-sheet-shade { animation: forge-shade-in 0.3s ease-out backwards; }
+.forge-sheet-panel { animation: forge-sheet-up 0.45s cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+@media (min-width: 640px) {
+  .forge-sheet-shade { animation-duration: 0.18s; }
+  .forge-sheet-panel { animation: forge-dialog-in 0.24s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+}
+/* The copy that plays an overlay's exit (exitGhost.ts) must not replay any entrance. */
+.forge-exit-ghost, .forge-exit-ghost * { animation: none !important; }
 .forge-sortable-item { transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); -webkit-touch-callout: none; user-select: none; }
 .forge-sortable-item.is-dragging { transition: none; position: relative; z-index: 20; }
 .forge-sortable-item.is-dragging > * { box-shadow: 0 18px 40px -12px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,154,60,0.45); transform: scale(1.02); }
 .forge-chip-row { scrollbar-width: none; }
 .forge-chip-row::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .forge-sheet-backdrop, .forge-sheet-panel { animation: none; }
+  .forge-sheet-backdrop, .forge-sheet-shade, .forge-sheet-panel, .forge-fade-in { animation: none; }
   .forge-sortable-item { transition: none; }
 }
 
@@ -493,7 +532,9 @@ button:focus { outline: none; }
 .auth-page .input-forge { background: rgba(255,247,235,0.035); border-color: rgba(255,154,60,0.18); }
 .auth-page .input-forge:focus { border-color: rgba(255,154,60,0.6); box-shadow: 0 0 0 3px rgba(255,122,26,0.15); }
 .auth-hammer { transform-origin: 22% 78%; transform: rotate(-14deg); transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
-.auth-button:hover:not(:disabled) .auth-hammer { transform: rotate(-40deg); }
+@media (hover: hover) and (pointer: fine) {
+  .auth-button:hover:not(:disabled) .auth-hammer { transform: rotate(-40deg); }
+}
 @keyframes auth-hammer-strike {
   0% { transform: rotate(-48deg); }
   45% { transform: rotate(16deg); }
@@ -524,8 +565,9 @@ button, a, label, [role="button"] { touch-action: manipulation; -webkit-user-sel
 input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 
 /* ── Weight entry autosave countdown ────────────────── */
-@keyframes weight-countdown { from { width: 0; } to { width: 100%; } }
-.weight-countdown { animation-name: weight-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
+/* The bar grows by scaling from the left edge, so nothing is laid out again per frame. */
+@keyframes weight-countdown { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.weight-countdown { width: 100%; transform-origin: left center; animation-name: weight-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
 @media (prefers-reduced-motion: reduce) { .weight-countdown { animation: none; width: 100%; opacity: 0.35; } }
 
 /* Nutrition overview */

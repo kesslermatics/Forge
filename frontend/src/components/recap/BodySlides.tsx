@@ -25,9 +25,10 @@ export function NutritionSlide({ recap }: { recap: WeeklyRecap }) {
               ? <span className="w-full rounded-lg border-2 border-dashed" style={{ height: '18%', borderColor: 'rgba(31,22,11,0.35)' }} title="Nicht vollständig getrackt" />
               : <motion.span
                 className="w-full rounded-t-lg rounded-b-sm"
-                style={{ background: over ? 'var(--recap-accent)' : 'var(--recap-fg)', transformOrigin: 'bottom' }}
-                initial={{ height: 0 }}
-                animate={{ height: `${(day / top) * 100}%` }}
+                // The bar has its final height from the start and is uncovered from below: no layout work per frame.
+                style={{ height: `${(day / top) * 100}%`, background: over ? 'var(--recap-accent)' : 'var(--recap-fg)' }}
+                initial={{ clipPath: 'inset(100% 0 0 0)' }}
+                animate={{ clipPath: 'inset(0% 0 0 0)' }}
                 transition={{ delay: 1 + index * 0.1, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
               />}
           </div>;
@@ -120,14 +121,14 @@ export function EnergySlide({ recap }: { recap: WeeklyRecap }) {
       <div>
         <p className="text-[15px] font-medium">Gegessen</p>
         <div className="relative mt-2 h-12">
-          <motion.span className="absolute inset-y-0 left-0 rounded-r-xl" style={{ background: 'var(--recap-fg)' }} initial={{ width: 0 }} animate={{ width: bar(energy.intake_kcal) }} transition={{ delay: 0.5, duration: 1, ease: [0.22, 1, 0.36, 1] }} />
+          <motion.span className="absolute inset-y-0 left-0 rounded-r-xl" style={{ width: bar(energy.intake_kcal), background: 'var(--recap-fg)' }} initial={{ clipPath: 'inset(0 100% 0 0)' }} animate={{ clipPath: 'inset(0 0% 0 0)' }} transition={{ delay: 0.5, duration: 1, ease: [0.22, 1, 0.36, 1] }} />
         </div>
         <p className="recap-display mt-2 text-[44px]"><CountUp value={energy.intake_kcal} delay={500} /></p>
       </div>
       <div>
         <p className="text-[15px] font-medium">Verbraucht</p>
         <div className="relative mt-2 h-12">
-          <motion.span className="absolute inset-y-0 left-0 rounded-r-xl" style={{ background: 'var(--recap-accent)' }} initial={{ width: 0 }} animate={{ width: bar(expenditure) }} transition={{ delay: 1.2, duration: 1, ease: [0.22, 1, 0.36, 1] }} />
+          <motion.span className="absolute inset-y-0 left-0 rounded-r-xl" style={{ width: bar(expenditure), background: 'var(--recap-accent)' }} initial={{ clipPath: 'inset(0 100% 0 0)' }} animate={{ clipPath: 'inset(0 0% 0 0)' }} transition={{ delay: 1.2, duration: 1, ease: [0.22, 1, 0.36, 1] }} />
           {uncertainty > 0 && <motion.span
             className="absolute inset-y-0 rounded-sm"
             style={{ left: bar(expenditure - uncertainty), width: bar(2 * uncertainty), background: 'repeating-linear-gradient(135deg, rgba(29,19,10,0.32) 0 3px, transparent 3px 7px)' }}

@@ -58,7 +58,7 @@ export default function SessionCoachSheet({ session, sending, applyingId, contex
             <p className="text-[11px]" style={{ color: DIM }}>{context ? `Gerade bei: ${context}` : 'Fragt nach, schlägt vor – du bestätigst.'}</p>
           </div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Coach schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
+        <button type="button" onClick={onClose} aria-label="Coach schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-3">

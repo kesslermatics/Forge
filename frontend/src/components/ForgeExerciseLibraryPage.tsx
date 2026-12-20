@@ -71,12 +71,12 @@ export default function ForgeExerciseLibraryPage() {
     </header>
     {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
 
-    <div className="sticky top-0 z-20 -mx-4 space-y-2 px-4 pb-2 pt-1" style={{ background: 'rgba(22,19,15,0.94)', backdropFilter: 'blur(12px)' }}>
+    <div className="sticky top-[env(safe-area-inset-top,0px)] z-20 -mx-4 space-y-2 px-4 pb-2 pt-1" style={{ background: 'rgba(22,19,15,0.94)', backdropFilter: 'blur(12px)' }}>
       <div className="flex gap-2">
         <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3.5" style={{ background: 'rgba(255,247,235,0.04)', border: `1px solid ${EMBER_BORDER}` }}>
           <Search size={17} style={{ color: DIM }} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={`${exercises.length} Übungen durchsuchen`} aria-label="Übung suchen" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" style={{ color: TEXT }} />
-          {query && <button type="button" onClick={() => setQuery('')} aria-label="Suche leeren" className="tap p-1" style={{ color: DIM }}><X size={16} /></button>}
+          <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={`${exercises.length} Übungen durchsuchen`} aria-label="Übung suchen" className="min-w-0 flex-1 bg-transparent text-[15px] pointer-coarse:text-[16px] outline-none" style={{ color: TEXT }} />
+          {query && <button type="button" onClick={() => setQuery('')} aria-label="Suche leeren" className="tap p-1 relative hit" style={{ color: DIM }}><X size={16} /></button>}
         </label>
         <FilterButton open={filterOpen} active={filterParts.length > 0} onClick={() => setFilterOpen(!filterOpen)} />
       </div>
@@ -93,7 +93,7 @@ export default function ForgeExerciseLibraryPage() {
           const last = relativeDays(exercise.last_performance?.completed_at);
           const record = overview?.exercises[exercise.id]?.record ?? null;
           const meta = [equipmentLabel(exercise.equipment), last ? `zuletzt ${last}` : 'noch nie trainiert', usedIn ? `in ${usedIn} ${usedIn === 1 ? 'Tag' : 'Tagen'}` : null].filter(Boolean).join(' · ');
-          return <button key={exercise.id} type="button" onClick={() => navigate(`/forge/exercises/${exercise.id}/history`)} className="tap flex w-full items-center gap-3 px-3 py-3 text-left" style={{ borderTop: index ? `1px solid ${EMBER_BORDER}` : 'none' }}>
+          return <button key={exercise.id} type="button" onClick={() => navigate(`/forge/exercises/${exercise.id}/history`)} className="tap cv-auto flex w-full items-center gap-3 px-3 py-3 text-left" style={{ borderTop: index ? `1px solid ${EMBER_BORDER}` : 'none' }}>
             <MuscleGlyph primary={exercise.primary_muscle_group} secondary={exercise.secondary_muscle_groups} size={44} />
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 text-[14.5px] font-medium leading-snug" style={{ color: TEXT }}>{exercise.name}</span>

@@ -56,7 +56,7 @@ export default function WeightGoalCard({ entries, goal, today, onEditGoal }: {
       <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: '#ffb35c' }}><Scale size={12} />Gewicht</p>
       {target
         ? status && <p className="text-[14px] font-semibold" style={{ color: status.color }}>{status.text}</p>
-        : <button type="button" onClick={onEditGoal} className="tap flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px]" style={{ color: HOT, background: 'rgba(255,154,60,0.08)' }}><Target size={12} />Ziel festlegen</button>}
+        : <button type="button" onClick={onEditGoal} className="tap flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] relative hit" style={{ color: HOT, background: 'rgba(255,154,60,0.08)' }}><Target size={12} />Ziel festlegen</button>}
     </div>
 
     {target && <div className="mt-3">

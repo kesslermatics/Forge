@@ -53,11 +53,11 @@ export default function ForgeAlternativeStartSheet({ plans, suggestedPlanId, sta
     finally { setBusy(null); }
   };
 
-  const closeButton = <button type="button" onClick={onClose} disabled={busy !== null} className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40" aria-label="Auswahl schließen" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={17} /></button>;
+  const closeButton = <button type="button" onClick={onClose} disabled={busy !== null} className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40 relative hit" aria-label="Auswahl schließen" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={17} /></button>;
 
   if (mode === 'pick') {
     if (!library) return <ForgeSheet label="Übungen laden" onClose={onClose}>
-      <div className="flex justify-between"><button type="button" onClick={() => setMode('menu')} className="tap flex h-10 items-center gap-1.5 rounded-full px-3 text-[12px]" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><ArrowLeft size={15} />Zurück</button>{closeButton}</div>
+      <div className="flex justify-between"><button type="button" onClick={() => setMode('menu')} className="tap flex h-10 items-center gap-1.5 rounded-full px-3 text-[12px] relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><ArrowLeft size={15} />Zurück</button>{closeButton}</div>
       {error ? <p className="mt-3 rounded-xl px-3 py-2.5 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>
         : <div className="flex justify-center py-10"><Loader2 size={20} className="animate-spin" style={{ color: ACCENT }} /></div>}
     </ForgeSheet>;

@@ -180,12 +180,12 @@ export default function FoodDetailPage() {
             aria-label="Produktname" placeholder="Produktname" className="h-11 w-full rounded-xl px-3 text-[17px] font-semibold outline-none"
             style={{ color: TEXT, background: 'rgba(255,247,235,0.06)', border: `1px solid ${SAND}55` }} />
           <input value={draft.brand} onChange={(event) => setDraft((current) => ({ ...current, brand: event.target.value }))} maxLength={120}
-            aria-label="Marke" placeholder="Marke (optional)" className="h-10 w-full rounded-xl px-3 text-[14px] outline-none"
+            aria-label="Marke" placeholder="Marke (optional)" className="h-10 w-full rounded-xl px-3 text-[14px] pointer-coarse:text-[16px] outline-none"
             style={{ color: SAND, background: 'rgba(255,247,235,0.06)', border: `1px solid ${BORDER}` }} />
           <div className="flex gap-2">
-            <button type="submit" disabled={!draft.name.trim() || savingNames} className="tap flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold disabled:opacity-40"
+            <button type="submit" disabled={!draft.name.trim() || savingNames} className="tap flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold disabled:opacity-40 relative hit"
               style={{ color: ON_GOLD, background: GOLD_METAL }}>{savingNames ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Speichern</button>
-            <button type="button" onClick={() => setEditing(false)} disabled={savingNames} className="tap flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-[13px]"
+            <button type="button" onClick={() => setEditing(false)} disabled={savingNames} className="tap flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-[13px] relative hit"
               style={{ color: TEXT, background: 'rgba(255,247,235,0.06)' }}><X size={15} />Abbrechen</button>
           </div>
         </form> : <button type="button" onClick={startEditing} aria-label="Name und Marke bearbeiten" className="tap block w-full text-left">

@@ -20,7 +20,7 @@ export default function ExerciseOverviewSheet({ exercises, activeIndex, readOnly
         <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: ACCENT }}>Übersicht</p>
         <h2 className="mt-1 text-[18px] font-semibold" style={{ color: TEXT }}>Reihenfolge</h2>
       </div>
-      <button type="button" onClick={onClose} aria-label="Übersicht schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
+      <button type="button" onClick={onClose} aria-label="Übersicht schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
     </div>
     <ol className="space-y-2">
       {exercises.map((exercise, index) => {
@@ -36,8 +36,8 @@ export default function ExerciseOverviewSheet({ exercises, activeIndex, readOnly
             </span>
           </button>
           {!readOnly && <div className="flex shrink-0 gap-1">
-            <button type="button" disabled={index === 0} onClick={() => onMove(index, index - 1)} aria-label={`${exercise.name} nach oben`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-20" style={{ color: ACCENT, background: 'rgba(255,247,235,0.05)' }}><ArrowUp size={17} /></button>
-            <button type="button" disabled={index === exercises.length - 1} onClick={() => onMove(index, index + 1)} aria-label={`${exercise.name} nach unten`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-20" style={{ color: ACCENT, background: 'rgba(255,247,235,0.05)' }}><ArrowDown size={17} /></button>
+            <button type="button" disabled={index === 0} onClick={() => onMove(index, index - 1)} aria-label={`${exercise.name} nach oben`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-20 relative hit" style={{ color: ACCENT, background: 'rgba(255,247,235,0.05)' }}><ArrowUp size={17} /></button>
+            <button type="button" disabled={index === exercises.length - 1} onClick={() => onMove(index, index + 1)} aria-label={`${exercise.name} nach unten`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-20 relative hit" style={{ color: ACCENT, background: 'rgba(255,247,235,0.05)' }}><ArrowDown size={17} /></button>
           </div>}
         </li>;
       })}

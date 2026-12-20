@@ -145,7 +145,7 @@ export default function ProgressCamera({ initialView, ghost, busy, onCapture, on
     <div className="space-y-4 px-4 pt-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)', background: '#0b0b0b' }}>
       <div className="grid grid-cols-4 gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Ansicht" style={{ background: 'rgba(255,255,255,0.06)' }}>
         {VIEWS.map((item) => <button key={item.value} type="button" role="radio" aria-checked={view === item.value} onClick={() => setView(item.value)}
-          className="tap h-9 rounded-xl text-[12.5px] font-semibold" style={view === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.value === 'other' ? 'Sonst.' : item.label}</button>)}
+          className="tap h-9 rounded-xl text-[12.5px] font-semibold relative hit" style={view === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.value === 'other' ? 'Sonst.' : item.label}</button>)}
       </div>
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => galleryRef.current?.click()} aria-label="Aus der Galerie" className="tap flex h-12 w-12 items-center justify-center rounded-2xl" style={{ color: TEXT, background: 'rgba(255,255,255,0.08)' }}><ImageIcon size={20} /></button>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Clock3, History, Leaf, ListPlus, Loader2, Plus, Search, Sparkles, X } from 'lucide-react';
 import { getRecentFoods, searchFoods, type FoodSummary, type RecentFoods, type TrackContext } from '../../api/api';
 import { haptic } from '../navigation';
+import { useSwipe } from '../forge/useSwipe';
 import { ATTRIBUTION, BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, cacheSearch, cachedSearch, fmt, fmtAmount, foodKey, scaled } from './trackUtils';
 
 interface Props {
@@ -36,76 +37,61 @@ function FoodRow({ item, state, onOpen, onQuickAdd, onSwipeAdd }: {
   onQuickAdd: () => void;
   onSwipeAdd?: (from: DOMRect) => void;
 }) {
-  const [dx, setDx] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const [armedNow, setArmedNow] = useState(false);
   const [landed, setLanded] = useState(0);
   // Keeps the "added" look on the revealed strip while the row springs back.
   const [holding, setHolding] = useState(false);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const swiping = useRef(false);
-  // A swipe must not end in a tap on the row or the "+" underneath the finger.
-  const suppressClick = useRef(false);
   const rowRef = useRef<HTMLLIElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const done = state?.status === 'done';
-  const armed = dx >= SWIPE_ADD || holding;
-  const progress = Math.min(1, dx / SWIPE_ADD);
+  const armed = armedNow || holding;
   // Values refer to the amount that the + button tracks, not to 100 g.
   const kcal = scaled(item.kcal, item.default_amount);
   const protein = scaled(item.protein, item.default_amount);
 
-  const end = () => {
-    const wasSwiping = swiping.current;
-    start.current = null; swiping.current = false; setDragging(false);
-    if (!wasSwiping) return;
-    suppressClick.current = true;
-    window.setTimeout(() => { suppressClick.current = false; }, 0);
-    if (dx >= SWIPE_ADD && onSwipeAdd && rowRef.current) {
+  // Swipe right: the row follows the finger and stops at a detent; past it (or with a quick flick)
+  // the food lands on the meal's list. The strip behind reads its progress from two CSS variables,
+  // written straight to the DOM, so nothing re-renders while the finger moves.
+  const swipe = useSwipe(surfaceRef, {
+    direction: 1,
+    threshold: SWIPE_ADD,
+    enabled: Boolean(onSwipeAdd),
+    detent: true,
+    onMove: (distance) => {
+      const strip = stripRef.current;
+      if (!strip) return;
+      // While dragging the strip follows at once; after letting go it fades out with the row.
+      strip.style.transition = distance > 0 ? 'background 0.18s, color 0.18s' : 'background 0.18s, color 0.18s, opacity 0.3s';
+      strip.style.setProperty('--dx', String(distance));
+      strip.style.setProperty('--p', String(Math.min(1, distance / SWIPE_ADD)));
+    },
+    onArmed: (value) => { setArmedNow(value); if (value) haptic('tap'); },
+    onCommit: () => {
+      if (!onSwipeAdd || !rowRef.current) return;
       onSwipeAdd(rowRef.current.getBoundingClientRect());
       setLanded((count) => count + 1);
       setHolding(true);
       window.setTimeout(() => setHolding(false), 380);
-    }
-    setDx(0);
-  };
+    },
+  });
 
   return <li ref={rowRef} className="relative overflow-hidden rounded-2xl">
-    {onSwipeAdd && <div aria-hidden="true" className="absolute inset-0 flex items-center gap-2 rounded-2xl pl-4 text-[12.5px] font-semibold"
+    {onSwipeAdd && <div ref={stripRef} aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center gap-2 rounded-2xl pl-4 text-[12.5px] font-semibold"
       style={{
-        opacity: dx > 0 || holding ? 1 : 0,
+        opacity: holding ? 1 : 'clamp(0, calc(var(--dx, 0) * 100), 1)',
         color: armed ? '#16130f' : SAND,
-        background: armed ? `${GOLD_METAL}` : `rgba(239,192,98,${0.06 + progress * 0.12})`,
-        transition: dragging ? 'background 0.18s, color 0.18s' : 'background 0.18s, color 0.18s, opacity 0.3s',
+        background: armed ? `${GOLD_METAL}` : 'rgba(239,192,98,calc(0.06 + var(--p, 0) * 0.12))',
+        transition: 'background 0.18s, color 0.18s, opacity 0.3s',
       }}>
-      <span className="flex" style={{ transform: `scale(${armed ? 1.18 : 0.7 + progress * 0.3}) rotate(${armed ? 0 : -12 + progress * 12}deg)`, transition: 'transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)' }}><ListPlus size={19} /></span>
-      <span style={{ opacity: Math.min(1, Math.max(0, (dx - 24) / 40)) }}>{armed ? 'Loslassen' : 'In die Liste'}</span>
+      <span className="flex" style={{ transform: armed ? 'scale(1.18)' : 'scale(calc(0.7 + var(--p, 0) * 0.3)) rotate(calc(-12deg + var(--p, 0) * 12deg))', transition: 'transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)' }}><ListPlus size={19} /></span>
+      <span style={{ opacity: 'clamp(0, calc((var(--dx, 0) - 24) / 40), 1)' }}>{armed ? 'Loslassen' : 'In die Liste'}</span>
     </div>}
     <div
+      ref={surfaceRef}
       className="relative flex items-center rounded-2xl"
-      onPointerDown={(event) => { if (onSwipeAdd && event.button === 0) { start.current = { x: event.clientX, y: event.clientY }; swiping.current = false; } }}
-      onPointerMove={(event) => {
-        if (!start.current) return;
-        const deltaX = event.clientX - start.current.x;
-        const deltaY = event.clientY - start.current.y;
-        if (!swiping.current) {
-          if (Math.abs(deltaY) > 12 || deltaX < -12) { start.current = null; return; }
-          if (deltaX > 12 && deltaX > Math.abs(deltaY) * 1.4) {
-            swiping.current = true; setDragging(true);
-            try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* ignore */ }
-          } else return;
-        }
-        const raw = Math.max(0, deltaX);
-        // Past the threshold the row follows with resistance, so it feels like a detent.
-        const next = raw <= SWIPE_ADD ? raw : SWIPE_ADD + (raw - SWIPE_ADD) * 0.3;
-        if (dx < SWIPE_ADD && next >= SWIPE_ADD) haptic('tap');
-        setDx(next);
-      }}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onClickCapture={(event) => { if (suppressClick.current || dx !== 0) { event.stopPropagation(); event.preventDefault(); } }}
+      {...swipe}
       style={{
-        transform: `translateX(${dx}px)`,
-        // Springs back with a small overshoot after letting go.
-        transition: dragging ? 'none' : 'transform 0.38s cubic-bezier(0.34, 1.4, 0.64, 1)',
         // Opaque, so the strip behind only shows where the row has moved away.
         background: onSwipeAdd ? '#16130f' : undefined,
         touchAction: 'pan-y',
@@ -250,7 +236,7 @@ export default function FoodSearchPanel({ query, onQueryChange, onQuickAdd, onOp
       <input ref={inputRef} value={query} onChange={(event) => onQueryChange(event.target.value)} onFocus={liftIntoView}
         type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
         placeholder="Lebensmittel oder Marke suchen" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none" style={{ color: TEXT }} aria-label="Lebensmittel suchen" />
-      {query && <button type="button" onClick={() => { onQueryChange(''); inputRef.current?.focus(); }} aria-label="Suche leeren" className="tap -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={15} /></button>}
+      {query && <button type="button" onClick={() => { onQueryChange(''); inputRef.current?.focus(); }} aria-label="Suche leeren" className="tap -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={15} /></button>}
     </label>
 
     {onSwipeAdd && swipeHint && <p className="flex items-center gap-1.5 px-1 pt-2.5 text-[11px]" style={{ color: FAINT }}><ListPlus size={13} style={{ color: SAND }} />Produkt nach rechts wischen, um eine Mahlzeit zusammenzustellen</p>}

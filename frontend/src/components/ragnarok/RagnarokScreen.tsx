@@ -212,7 +212,7 @@ export default function RagnarokScreen({ state, bottom = 'var(--forge-nav-h, 64p
 function InfoCard({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return <div className="absolute inset-x-3 bottom-3 z-[32] mx-auto max-w-md rounded-[22px] px-5 py-4 forge-pop-up"
     style={{ background: NIGHT.panel, border: `1px solid ${NIGHT.line}`, boxShadow: '0 18px 50px rgba(0,0,0,0.65)', backdropFilter: 'blur(14px)' }}>
-    <button type="button" onClick={onClose} aria-label="Schließen" className="tap absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full" style={{ color: NIGHT.dim }}>
+    <button type="button" onClick={onClose} aria-label="Schließen" className="tap absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full hit" style={{ color: NIGHT.dim }}>
       <X size={17} />
     </button>
     {children}

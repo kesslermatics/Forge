@@ -57,7 +57,7 @@ export default function NutritionPage() {
         failed ? (
           <div className="card-forge flex flex-col items-center gap-3 px-6 py-10 text-center">
             <p className="text-[14px]" style={{ color: DIM }}>Die Übersicht konnte nicht geladen werden.</p>
-            <button type="button" onClick={() => { setFailed(false); load(); }} className="tap flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
+            <button type="button" onClick={() => { setFailed(false); load(); }} className="tap flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold relative hit" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}>
               <RefreshCw size={14} />Erneut versuchen
             </button>
           </div>

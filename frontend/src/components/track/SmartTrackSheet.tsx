@@ -248,7 +248,7 @@ export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }
                     const active = current.weigh_state === value;
                     return <button key={value} type="button" role="radio" aria-checked={active} disabled={!settings}
                         onClick={() => { if (!active) changeSettings({ ...current, weigh_state: value }); }}
-                        className="tap h-10 rounded-lg text-[12.5px] font-semibold disabled:opacity-40"
+                        className="tap h-10 rounded-lg text-[12.5px] font-semibold disabled:opacity-40 relative hit"
                         style={active ? { color: ON_GOLD, background: GOLD_METAL } : { color: DIM }}>{WEIGH_LABEL[value]}</button>;
                 })}
             </div>
@@ -268,7 +268,7 @@ export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }
                             {current.min_kcal ? `${current.min_kcal} kcal` : 'Aus'}
                         </span>
                         <button type="button" onClick={() => stepMinKcal(1)} disabled={!settings || current.min_kcal >= MIN_KCAL_STEPS[MIN_KCAL_STEPS.length - 1]} aria-label="Grenze erhöhen"
-                            className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: SAND }}><Plus size={15} /></button>
+                            className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25 relative hit" style={{ color: SAND }}><Plus size={15} /></button>
                     </div>
                 </div>
             </div>
@@ -313,12 +313,12 @@ export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }
                         {recipe ? 'Rezept aus Crave.' : photoMode ? 'Ich erkenne die Bestandteile und schätze die Mengen.' : 'Schreib, was du gegessen hast. Mengen darfst du schätzen lassen.'} Bevor etwas getrackt wird, prüfst du alles in der Liste.
                     </p>
                 </div>
-                <button type="button" onClick={close} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
+                <button type="button" onClick={close} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
             </div>
             {image && <div className="relative mt-4">
                 <img src={image} alt="Dein Foto" className={`w-full rounded-2xl object-cover ${phase === 'input' ? 'h-52' : 'h-36'}`} style={{ border: `1px solid ${BORDER}`, transition: 'height 0.3s' }} />
                 {phase === 'input' && <button type="button" onClick={() => fileRef.current?.click()}
-                    className="tap absolute bottom-2 right-2 flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold"
+                    className="tap absolute bottom-2 right-2 flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold hit"
                     style={{ color: TEXT, background: 'rgba(22,19,15,0.78)', border: `1px solid ${BORDER}`, backdropFilter: 'blur(6px)' }}><ImagePlus size={14} />Anderes Foto</button>}
             </div>}
             {photoMode && <input ref={fileRef} type="file" accept="image/*" className="hidden" aria-hidden="true" tabIndex={-1}

@@ -226,11 +226,11 @@ export default function ForgeProgressPhotosPage() {
     {activeView && series.length > 0 && <section className="space-y-3">
       <div className="flex items-end justify-between gap-3">
         <h2 className="forge-display text-[24px]" style={{ color: TEXT }}>Vergleich</h2>
-        {series.length >= 3 && <button type="button" onClick={() => setTimelapse(true)} className="tap flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold" style={{ color: STEEL, border: `1px solid ${LINE}` }}><Film size={14} />Zeitraffer</button>}
+        {series.length >= 3 && <button type="button" onClick={() => setTimelapse(true)} className="tap flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold relative hit" style={{ color: STEEL, border: `1px solid ${LINE}` }}><Film size={14} />Zeitraffer</button>}
       </div>
       {views.length > 1 && <div className="grid gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Ansicht vergleichen" style={{ gridTemplateColumns: `repeat(${views.length}, minmax(0, 1fr))`, background: 'rgba(255,255,255,0.05)' }}>
         {views.map((item) => <button key={item.value} type="button" role="radio" aria-checked={activeView === item.value} onClick={() => { setCompareView(item.value); setPair(null); }}
-          className="tap h-9 rounded-xl text-[12.5px] font-semibold" style={activeView === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.label}</button>)}
+          className="tap h-9 rounded-xl text-[12.5px] font-semibold relative hit" style={activeView === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.label}</button>)}
       </div>}
 
       {before && after && before.id !== after.id
@@ -307,12 +307,12 @@ function SavedCard({ url, view, saving, nextView, busy, onChange, onUndo, onNext
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start gap-2">
           <p className="flex-1 text-[15px] font-semibold" style={{ color: TEXT }}>{saving ? 'Wird entwickelt …' : 'Gespeichert'}</p>
-          {!saving && <button type="button" onClick={onDismiss} aria-label="Schließen" className="tap -m-1 p-1" style={{ color: FAINT }}><X size={16} /></button>}
+          {!saving && <button type="button" onClick={onDismiss} aria-label="Schließen" className="tap -m-1 p-1 relative hit" style={{ color: FAINT }}><X size={16} /></button>}
         </div>
         <p className="mt-0.5 text-[12.5px]" style={{ color: DIM }}>{viewLabel(view)} · heute</p>
         {!saving && <div className="mt-auto flex gap-2 pt-2">
-          <button type="button" onClick={onChange} className="tap h-9 rounded-xl px-3 text-[12.5px] font-semibold" style={{ color: TEXT, background: 'rgba(255,255,255,0.07)' }}>Ändern</button>
-          <button type="button" onClick={onUndo} disabled={busy} className="tap flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold disabled:opacity-50" style={{ color: DIM, background: 'rgba(255,255,255,0.04)' }}><Undo2 size={13} />Rückgängig</button>
+          <button type="button" onClick={onChange} className="tap h-9 rounded-xl px-3 text-[12.5px] font-semibold relative hit" style={{ color: TEXT, background: 'rgba(255,255,255,0.07)' }}>Ändern</button>
+          <button type="button" onClick={onUndo} disabled={busy} className="tap flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold disabled:opacity-50 relative hit" style={{ color: DIM, background: 'rgba(255,255,255,0.04)' }}><Undo2 size={13} />Rückgängig</button>
         </div>}
         {saving && <Loader2 size={16} className="mt-auto animate-spin" style={{ color: FAINT }} />}
       </div>
@@ -337,12 +337,12 @@ function PickRow({ label, photo, canBack, canForward, onStep, divider = false }:
   label: string; photo: ForgeProgressPhoto; canBack: boolean; canForward: boolean; onStep: (by: number) => void; divider?: boolean;
 }) {
   return <div className="flex items-center gap-2 px-2 py-1.5" style={{ borderTop: divider ? `1px solid ${LINE}` : 'none' }}>
-    <button type="button" onClick={() => onStep(-1)} disabled={!canBack} aria-label={`${label}: älteres Foto`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: TEXT }}><ChevronLeft size={18} /></button>
+    <button type="button" onClick={() => onStep(-1)} disabled={!canBack} aria-label={`${label}: älteres Foto`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25 relative hit" style={{ color: TEXT }}><ChevronLeft size={18} /></button>
     <div className="min-w-0 flex-1 text-center">
       <p className="text-[11px]" style={{ color: DIM }}>{label}</p>
       <p className="text-[13.5px] font-semibold" style={{ color: TEXT }}>{shortDate(photo.taken_on)}{photo.context.weight_kg != null && <span className="forge-number font-normal" style={{ color: DIM }}> · {kg(photo.context.weight_kg)} kg</span>}</p>
     </div>
-    <button type="button" onClick={() => onStep(1)} disabled={!canForward} aria-label={`${label}: neueres Foto`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25" style={{ color: TEXT }}><ChevronRight size={18} /></button>
+    <button type="button" onClick={() => onStep(1)} disabled={!canForward} aria-label={`${label}: neueres Foto`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-25 relative hit" style={{ color: TEXT }}><ChevronRight size={18} /></button>
   </div>;
 }
 

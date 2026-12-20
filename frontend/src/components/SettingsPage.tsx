@@ -154,7 +154,7 @@ export default function SettingsPage() {
                     <span className="min-w-0 flex-1 text-[14.5px]" style={{ color: TEXT }}>Mehr Gewicht</span>
                     <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-xl p-0.5" role="radiogroup" aria-label="Mehr Gewicht" style={{ background: 'rgba(255,247,235,0.06)' }}>
                         {([[false, 'Direkt'], [true, 'Fragen']] as const).map(([value, label]) => <button key={label} type="button" role="radio" aria-checked={confirmMode === value} onClick={() => void changeIncreaseMode(value)}
-                            className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold" style={confirmMode === value ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{label}</button>)}
+                            className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold relative hit" style={confirmMode === value ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{label}</button>)}
                     </span>
                 </div>
                 <p className="mt-2 pl-[30px] text-[12px] leading-snug" style={{ color: FAINT }}>
@@ -202,7 +202,7 @@ export default function SettingsPage() {
                 <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-xl p-0.5" role="radiogroup" aria-label="Kraftnormen für" style={{ background: 'rgba(255,247,235,0.06)' }}>
                     {([['m', 'Männer'], ['w', 'Frauen']] as const).map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={(preferences?.strength_sex ?? 'm') === value}
                         onClick={() => void changePreference({ strength_sex: value })}
-                        className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold" style={(preferences?.strength_sex ?? 'm') === value ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{text}</button>)}
+                        className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold relative hit" style={(preferences?.strength_sex ?? 'm') === value ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{text}</button>)}
                 </span>} />
         </Section>
 
@@ -212,7 +212,7 @@ export default function SettingsPage() {
             <Row divider={false} icon={<Globe size={18} />} label="Sprache" trailing={
                 <span className="grid shrink-0 grid-cols-2 gap-0.5 rounded-xl p-0.5" role="radiogroup" aria-label="Sprache" style={{ background: 'rgba(255,247,235,0.06)' }}>
                     {(['de', 'en'] as Lang[]).map((item) => <button key={item} type="button" role="radio" aria-checked={lang === item} onClick={() => void changeLanguage(item)}
-                        className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold" style={lang === item ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{item === 'de' ? 'Deutsch' : 'English'}</button>)}
+                        className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold relative hit" style={lang === item ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{item === 'de' ? 'Deutsch' : 'English'}</button>)}
                 </span>} />
         </Section>
 

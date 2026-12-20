@@ -37,7 +37,7 @@ export default function AmountInput({ value, unit, onChange, servings = [], auto
     {servings.length > 0 && <div className="forge-chip-row -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1">{servings.map((serving) => {
       const active = parseAmount(value) === serving.amount;
       return <button key={`${serving.label}-${serving.amount}`} type="button" onClick={() => onChange(toAmountInput(serving.amount))} aria-pressed={active}
-        className="tap flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px]"
+        className="tap flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] relative hit"
         style={{ color: active ? '#16130f' : TEXT, background: active ? SAND : 'rgba(255,247,235,0.05)', border: `1px solid ${active ? SAND : BORDER}` }}>
         <span className="font-medium">{serving.label}</span>{serving.detail && <span style={{ opacity: 0.7 }}>{serving.detail}</span>}
       </button>;

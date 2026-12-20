@@ -137,8 +137,8 @@ export function MealBasketSheet({
           </span>}
         </p>
         {smart && !smart.unsure && others.length > 0 && <button type="button" onClick={() => toggleSwap(item.key)} aria-expanded={swapping === item.key} aria-label={`Anderes Produkt für ${item.name}`}
-          className="tap -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ color: swapping === item.key ? SAND : FAINT }}><ArrowLeftRight size={15} /></button>}
-        <button type="button" onClick={() => { haptic('tap'); onRemove(item.key); }} aria-label={`${item.name} aus der Liste nehmen`} className="tap -mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ color: FAINT }}><X size={16} /></button>
+          className="tap -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: swapping === item.key ? SAND : FAINT }}><ArrowLeftRight size={15} /></button>}
+        <button type="button" onClick={() => { haptic('tap'); onRemove(item.key); }} aria-label={`${item.name} aus der Liste nehmen`} className="tap -mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: FAINT }}><X size={16} /></button>
       </div>
       <div className="mt-2 flex items-center gap-3">
         <div className="flex min-w-0 flex-1 items-center rounded-xl" style={{ background: 'rgba(255,247,235,0.045)', border: '1px solid rgba(255,247,235,0.09)' }}>
@@ -172,11 +172,11 @@ export function MealBasketSheet({
       {smart?.unsure && <div className="mt-2.5 flex items-center gap-1.5 pt-2.5" style={{ borderTop: `1px solid ${SAND}22` }}>
         <p className="min-w-0 flex-1 text-[12px] leading-snug" style={{ color: SAND }}>Passt das zu „{smart.query}“?</p>
         {others.length > 0 && <button type="button" onClick={() => toggleSwap(item.key)} aria-expanded={swapping === item.key}
-          className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[12.5px] font-semibold" style={{ color: swapping === item.key ? SAND : DIM }}>
+          className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[12.5px] font-semibold relative hit" style={{ color: swapping === item.key ? SAND : DIM }}>
           <ArrowLeftRight size={13} />Andere
         </button>}
         <button type="button" onClick={() => { haptic('success'); onConfirm(item.key); if (swapping === item.key) setSwapping(null); }}
-          className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold" style={{ color: ON_GOLD, background: GOLD_METAL }}>
+          className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold relative hit" style={{ color: ON_GOLD, background: GOLD_METAL }}>
           <Check size={14} strokeWidth={2.6} />Passt
         </button>
       </div>}
@@ -198,7 +198,7 @@ export function MealBasketSheet({
             {unsure > 0 && <span style={{ color: SAND }}> {unsure === 1 ? 'Bei einem Produkt' : `Bei ${unsure} Produkten`} bin ich unsicher.</span>}
           </p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: DIM }}><X size={17} /></button>
+        <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><X size={17} /></button>
       </div>
 
       {items.length > 0
@@ -214,9 +214,9 @@ export function MealBasketSheet({
               <span className="block text-[11.5px]" style={{ color: leftover.kind === 'open' ? SAND : DIM }}>{leftover.kind === 'open' ? 'Welches meinst du?' : 'Nichts Passendes gefunden'}</span>
             </p>
             <button type="button" onClick={() => { haptic('tap'); onSearchLeftover(leftover); }}
-              className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><Search size={13} />Suchen</button>
+              className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold relative hit" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><Search size={13} />Suchen</button>
             <button type="button" onClick={() => { haptic('tap'); onDismissLeftover(leftover.id); }} aria-label={`${leftover.query} verwerfen`}
-              className="tap -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ color: FAINT }}><X size={16} /></button>
+              className="tap -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: FAINT }}><X size={16} /></button>
           </div>
           {leftover.kind === 'open' && <ul className="mt-2 space-y-1">
             {leftover.options.map((option) => <OptionRow key={foodKey(option)} option={option} amount={option.amount} onPick={() => onAddLeftover(leftover, option)} />)}
@@ -243,7 +243,7 @@ export function MealBasketSheet({
               {option && <span className="block text-[11px] tabular-nums" style={{ color: DIM }}>{fmtAmount(option.amount)} {option.unit} · {fmt(leftover.kcal, 1)} kcal</span>}
             </span>
             {option && <button type="button" onClick={() => onAddLeftover(leftover, option)} aria-label={`${option.name} doch in die Liste`}
-              className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: SAND }}><Plus size={17} /></button>}
+              className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: SAND }}><Plus size={17} /></button>}
           </li>;
         })}</ul>}
       </section>}

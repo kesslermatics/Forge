@@ -106,7 +106,7 @@ export function RulesSheet({ goals, onSaved, onClose }: SheetProps) {
     intro="Der Coach kennt sie und hält sich daran.">
     <textarea value={rules} rows={6} maxLength={MAX_RULES} onChange={(event) => setRules(event.target.value.slice(0, MAX_RULES))} aria-label="Ernährungsregeln"
       placeholder="z. B. kein Alkohol unter der Woche, abends wenig Kohlenhydrate, samstags Cheat-Meal"
-      className="w-full resize-none rounded-2xl px-3.5 py-3 text-[15px] leading-relaxed outline-none" style={INPUT_STYLE} />
+      className="w-full resize-none rounded-2xl px-3.5 py-3 text-[15px] pointer-coarse:text-[16px] leading-relaxed outline-none" style={INPUT_STYLE} />
     <p className="text-right text-[11px]" style={{ color: FAINT }}>{rules.length} / {MAX_RULES}</p>
   </EditSheet>;
 }

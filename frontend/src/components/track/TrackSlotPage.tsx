@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Camera, Check, ChevronRight, MessageSquareText, ScanBarcode, Search, Trash2, Undo2 } from 'lucide-react';
+import ForgeToast, { ToastArea } from '../ForgeToast';
 import {
   createTrackEntry, deleteTrackEntry, getMealSlots, getTrackDay, getTrackEntries, removeNutritionInbox, updateTrackEntry,
   type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type SmartTrackOption, type TrackEntry, type TrackMacros,
@@ -366,22 +367,16 @@ export default function TrackSlotPage() {
     {basketShown && <MealBasketBar items={basket.items} bump={basketBump} busy={basketBusy}
       onOpen={() => { setBasketError(null); setBasketOpen(true); }} onTrack={() => void trackBasket()} />}
 
-    {undo && <div className="pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4" style={{ bottom: `calc(var(--forge-nav-h, 64px) + ${basketShown ? 96 : 20}px)`, transition: 'bottom 0.2s' }}>
+    {undo && <ToastArea bottom={`calc(var(--forge-nav-h, 64px) + ${basketShown ? 96 : 20}px)`}>
       {/* Full name on up to two lines, amount and kcal below; a thin bar runs down until it goes. */}
-      <div key={`${undo.kind}-${undo.entries.map((entry) => entry.id).join()}`} role="status"
-        className="forge-toast pointer-events-auto relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-2xl py-3 pl-4 pr-3 shadow-2xl"
-        style={{ background: 'linear-gradient(160deg, #2a2112, #1c160d)', border: '1px solid rgba(239,192,98,0.3)' }}>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={undo.kind === 'added' ? { background: GOLD_METAL, color: ON_GOLD } : { background: 'rgba(255,247,235,0.08)', color: DIM }}>
-          {undo.kind === 'added' ? <Check size={16} strokeWidth={2.8} /> : <Trash2 size={15} />}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-[13.5px] font-semibold leading-snug" style={{ color: TEXT }}>{undo.title}</span>
-          <span className="mt-0.5 block text-[11.5px] tabular-nums" style={{ color: DIM }}>{undo.detail}</span>
-        </span>
-        <button type="button" onClick={() => void undoLast()} className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold" style={{ color: SAND, border: '1px solid rgba(239,192,98,0.4)' }}><Undo2 size={14} />Rückgängig</button>
-        <span aria-hidden="true" className="weight-countdown absolute bottom-0 left-0 h-[2px]" style={{ background: SAND, opacity: 0.6, animationDuration: `${UNDO_MS}ms`, animationDirection: 'reverse' }} />
-      </div>
-    </div>}
+      <ForgeToast key={`${undo.kind}-${undo.entries.map((entry) => entry.id).join()}`} tone="gold"
+        icon={undo.kind === 'added'
+          ? <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: GOLD_METAL, color: ON_GOLD }}><Check size={16} strokeWidth={2.8} /></span>
+          : <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: 'rgba(255,247,235,0.08)', color: DIM }}><Trash2 size={15} /></span>}
+        title={undo.title} detail={undo.detail}
+        action={{ label: 'Rückgängig', onClick: () => void undoLast(), icon: <Undo2 size={14} /> }}
+        onDismiss={() => { window.clearTimeout(undoTimer.current); setUndo(null); }} duration={UNDO_MS} />
+    </ToastArea>}
     {stamp && <GoalStampBanner key={stamp.id} stamp={stamp} />}
 
     {scanOpen && <BarcodeScannerSheet

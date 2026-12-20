@@ -68,7 +68,7 @@ export default function Hud({ stage, shownXp, weekXp, onChronicle, onRunestone, 
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2 pt-0.5">
         <button type="button" onClick={onChronicle} aria-label="Chronik öffnen"
-          className="tap pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full"
+          className="tap pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full relative hit"
           style={{ color: NIGHT.text, background: 'rgba(15,24,44,0.75)', border: `1px solid ${NIGHT.line}` }}>
           <ScrollText size={18} />
         </button>

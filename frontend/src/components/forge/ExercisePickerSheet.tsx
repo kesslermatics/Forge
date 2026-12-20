@@ -111,13 +111,13 @@ export default function ExercisePickerSheet({
     <header className="space-y-3 border-b px-4 pb-3 pt-3" style={{ borderColor: BORDER }}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[18px] font-semibold" style={{ color: TEXT }}>{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
+        <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
       </div>
       <div className="flex gap-2">
       <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3.5" style={{ background: 'rgba(255,247,235,0.05)', border: `1px solid ${BORDER}` }}>
         <Search size={17} style={{ color: DIM }} />
-        <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" enterKeyHint="search" placeholder={`${library.length} Übungen durchsuchen`} className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" style={{ color: TEXT }} aria-label="Übung suchen" />
-        {query && <button type="button" onClick={() => setQuery('')} aria-label="Suche leeren" className="tap p-1" style={{ color: DIM }}><X size={16} /></button>}
+        <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" enterKeyHint="search" placeholder={`${library.length} Übungen durchsuchen`} className="min-w-0 flex-1 bg-transparent text-[15px] pointer-coarse:text-[16px] outline-none" style={{ color: TEXT }} aria-label="Übung suchen" />
+        {query && <button type="button" onClick={() => setQuery('')} aria-label="Suche leeren" className="tap p-1 relative hit" style={{ color: DIM }}><X size={16} /></button>}
       </label>
         <FilterButton open={filterOpen} active={Boolean(muscle || equipment)} onClick={() => setFilterOpen(!filterOpen)} />
       </div>

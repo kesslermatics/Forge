@@ -83,7 +83,7 @@ export default function MachineProfileFormSheet({ profile, exercises, initialExe
   return <ForgeSheet label={profile ? 'Geräteprofil bearbeiten' : 'Neues Geräteprofil'} onClose={onClose} fullscreen>
     <header className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: BORDER }}>
       <h2 className="forge-display min-w-0 truncate text-[26px]" style={{ color: TEXT }}>{profile ? profile.name : 'Neues Gerät'}</h2>
-      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
+      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
     </header>
 
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5">
@@ -115,7 +115,7 @@ export default function MachineProfileFormSheet({ profile, exercises, initialExe
       <section>
         <div className="mb-2 flex items-center justify-between"><span className="text-[12.5px] font-semibold" style={{ color: DIM }}>Gewichtsstufen · {weights.length}</span>{weights.length > 0 && <button type="button" onClick={() => setWeights([])} className="tap text-[12px]" style={{ color: DIM }}>Alle entfernen</button>}</div>
         <p className="mb-3 text-[11.5px] leading-relaxed" style={{ color: DIM }}>Der Coach schlägt am Gerät nur Gewichte vor, die hier stehen. Ohne Stufen nutzt er 2,5-kg-Schritte.</p>
-        {weights.length > 0 ? <div className="grid grid-cols-4 gap-1.5">{weights.map((value) => <button key={value} type="button" onClick={() => setWeights((current) => current.filter((item) => item !== value))} aria-label={`${formatKg(value)} kg entfernen`} className="tap flex h-10 items-center justify-between rounded-xl pl-2.5 pr-1.5 text-[13.5px] font-medium tabular-nums" style={{ color: TEXT, background: 'rgba(255,154,60,0.07)', border: `1px solid ${BORDER}` }}>{formatKg(value)}<X size={13} style={{ color: DIM }} /></button>)}</div>
+        {weights.length > 0 ? <div className="grid grid-cols-4 gap-1.5">{weights.map((value) => <button key={value} type="button" onClick={() => setWeights((current) => current.filter((item) => item !== value))} aria-label={`${formatKg(value)} kg entfernen`} className="tap flex h-10 items-center justify-between rounded-xl pl-2.5 pr-1.5 text-[13.5px] font-medium tabular-nums relative hit" style={{ color: TEXT, background: 'rgba(255,154,60,0.07)', border: `1px solid ${BORDER}` }}>{formatKg(value)}<X size={13} style={{ color: DIM }} /></button>)}</div>
           : <p className="rounded-xl p-3 text-center text-[12px]" style={{ color: DIM, border: `1px dashed ${BORDER}` }}>Noch keine Stufen</p>}
         <div className="mt-3 flex gap-2">
           <input value={single} onChange={(event) => setSingle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSingle(); } }} inputMode="decimal" className="input-forge h-11 min-w-0 flex-1 text-[14px]" placeholder="Gewicht hinzufügen, z. B. 12,5" aria-label="Einzelnes Gewicht" />

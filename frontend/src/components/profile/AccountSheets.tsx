@@ -134,7 +134,7 @@ export function ApiKeysSheet({ keys, onKeys, onClose }: { keys: PersonalApiKey[]
             <p className="truncate text-[14px]" style={{ color: TEXT }}>{key.name}</p>
             <p className="truncate text-[11.5px]" style={{ color: FAINT }}><span className="font-mono">{key.prefix}…</span> · {key.revoked_at ? 'widerrufen' : key.last_used_at ? `zuletzt ${when(key.last_used_at)}` : 'noch nie benutzt'}</p>
           </div>
-          {!key.revoked_at && <button type="button" onClick={() => setRevoking(key)} disabled={busyId === key.id} aria-label={`${key.name} widerrufen`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-40" style={{ color: '#fca5a5' }}>
+          {!key.revoked_at && <button type="button" onClick={() => setRevoking(key)} disabled={busyId === key.id} aria-label={`${key.name} widerrufen`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-40 relative hit" style={{ color: '#fca5a5' }}>
             {busyId === key.id ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
           </button>}
         </div>)}

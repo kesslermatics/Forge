@@ -39,7 +39,7 @@ function Tile({ selected, onClick, children, check = false }: { selected: boolea
 
 /** A smaller tile for the parts of a muscle group. */
 function PartTile({ selected, disabled = false, onClick, children }: { selected: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" onClick={onClick} disabled={disabled} aria-pressed={selected} className="tap flex h-10 min-w-0 items-center rounded-xl px-2.5 text-left text-[12.5px] disabled:opacity-35"
+  return <button type="button" onClick={onClick} disabled={disabled} aria-pressed={selected} className="tap flex h-10 min-w-0 items-center rounded-xl px-2.5 text-left text-[12.5px] disabled:opacity-35 relative hit"
     style={{ color: selected ? ACCENT : TEXT, background: selected ? 'rgba(255,154,60,0.1)' : 'rgba(255,247,235,0.03)', border: `1px solid ${selected ? `${ACCENT}77` : BORDER}` }}>
     <span className="truncate">{children}</span>
     {selected && <Check size={13} strokeWidth={3} className="ml-auto shrink-0" />}
@@ -122,7 +122,7 @@ export default function ExerciseFormSheet({ exercise, initialName = '', library,
   return <ForgeSheet label={editing ? 'Übung bearbeiten' : 'Neue Übung'} onClose={onClose} fullscreen>
     <header className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: BORDER }}>
       <h2 className="forge-display text-[26px]" style={{ color: TEXT }}>{editing ? 'Übung bearbeiten' : 'Neue Übung'}</h2>
-      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
+      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
     </header>
 
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5">
@@ -147,7 +147,7 @@ export default function ExerciseFormSheet({ exercise, initialName = '', library,
           <div className="mt-2 space-y-1.5">{duplicates.map((item) => <div key={item.id} className="flex items-center gap-3 rounded-xl p-2" style={{ background: 'rgba(22,19,15,0.5)' }}>
             <EquipmentIcon equipment={item.equipment} size={34} />
             <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px]" style={{ color: TEXT }}>{item.name}</span><span className="block text-[11px]" style={{ color: DIM }}>{muscleLabel(item.primary_muscle_group)} · {equipmentLabel(item.equipment)}</span></span>
-            {onUseExisting && <button type="button" onClick={() => onUseExisting(item)} className="tap h-9 shrink-0 rounded-lg px-3 text-[12px] font-medium" style={{ color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' }}>Verwenden</button>}
+            {onUseExisting && <button type="button" onClick={() => onUseExisting(item)} className="tap h-9 shrink-0 rounded-lg px-3 text-[12px] font-medium relative hit" style={{ color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' }}>Verwenden</button>}
           </div>)}</div>
         </div>}
       </section>

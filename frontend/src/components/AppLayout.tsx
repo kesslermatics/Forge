@@ -11,6 +11,8 @@ import { isTabSwitch } from './nav/tabs';
 const EMBER = '#ff9a3c';
 
 const NAV_HEIGHT = 64;
+/** The tab bar plus the home-indicator strip of phones without a home button (0 on most Androids). */
+const NAV_RESTING = `calc(${NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))`;
 const scrollPositions = new Map<string, number>();
 
 /**
@@ -88,9 +90,9 @@ function useKeyboardInset() {
             const inset = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
             const open = inset > 120;
             setKeyboardOpen(open);
-            root.style.setProperty('--forge-nav-h', `${open ? Math.round(inset) : NAV_HEIGHT}px`);
+            root.style.setProperty('--forge-nav-h', open ? `${Math.round(inset)}px` : NAV_RESTING);
         };
-        root.style.setProperty('--forge-nav-h', `${NAV_HEIGHT}px`);
+        root.style.setProperty('--forge-nav-h', NAV_RESTING);
         viewport?.addEventListener('resize', update);
         viewport?.addEventListener('scroll', update);
         return () => {
@@ -141,7 +143,7 @@ export default function AppLayout() {
         <ScrollManager />
         <TabSwitchMarker />
         <div className="min-h-dvh flex flex-col" style={{ background: '#16130f' }}>
-            <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-28"><Outlet context={{ user, refreshUser }} /></main>
+            <main className="flex-1 w-full max-w-2xl mx-auto px-4" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(7rem + env(safe-area-inset-bottom, 0px))' }}><Outlet context={{ user, refreshUser }} /></main>
             <BottomNav hidden={keyboardOpen} />
         </div>
     </LanguageContext.Provider>;

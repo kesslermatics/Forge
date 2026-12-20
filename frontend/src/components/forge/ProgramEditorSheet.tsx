@@ -74,7 +74,7 @@ export default function ProgramEditorSheet({ program, plans, overview, onSaved, 
   return <ForgeSheet label="Ablauf bearbeiten" onClose={onClose} fullscreen>
     <header className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: EMBER_BORDER }}>
       <h2 className="forge-display text-[26px]" style={{ color: TEXT }}>Ablauf</h2>
-      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
+      <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.06)' }}><X size={18} /></button>
     </header>
 
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
@@ -100,7 +100,7 @@ export default function ProgramEditorSheet({ program, plans, overview, onSaved, 
                 style={index === 0 ? { color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' } : { color: HOT, background: '#2a1f15', border: '1px solid rgba(255,154,60,0.35)' }}>{index + 1}</span>
               <span className="forge-display line-clamp-2 min-w-0 flex-1 text-[21px]" style={{ color: TEXT }}>{planById.get(slot.plan_id)?.name ?? 'Gelöschter Tag'}</span>
               <GripVertical size={16} style={{ color: FAINT }} aria-hidden="true" />
-              <button type="button" data-nodrag onClick={() => setRotation((current) => current.filter((item) => item.key !== slot.key))} aria-label="Aus dem Ablauf entfernen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={17} /></button>
+              <button type="button" data-nodrag onClick={() => setRotation((current) => current.filter((item) => item.key !== slot.key))} aria-label="Aus dem Ablauf entfernen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><X size={17} /></button>
             </div>} />
         </div>
         {!rotation.length && <p className="rounded-2xl p-4 text-center text-[12.5px]" style={{ color: DIM, border: `1px dashed ${EMBER_BORDER}` }}>Noch keine Tage im Ablauf.</p>}

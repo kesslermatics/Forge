@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, CalendarDays, ChevronDown, Copy, Dumbbell, GripVertical, History, ImagePlus, Loader2, MoreHorizontal, Play, Plus,
-  Replace, RotateCcw, Sparkles, Trash2, Trophy, Undo2, X,
+  Replace, RotateCcw, Sparkles, Trash2, Trophy, X,
 } from 'lucide-react';
 import { createForgePlan, deleteForgePlan, generateForgePlanEditDraft, getForgeExercises, getForgePlanOverview, getForgePlans, getForgePrograms, startForgeSession, updateForgePlan } from '../api/api';
 import type { ForgeBestSet, ForgeExercise, ForgePlan, ForgePlanInput, ForgePlanOverview, ForgePlanType } from '../api/api';
 import ConfirmDialog from './ConfirmDialog';
+import ForgeToast from './ForgeToast';
 import ForgePlanImageCard from './ForgePlanImageCard';
 import ForgeSheet from './ForgeSheet';
 import ForgePlanImagePreview from './ForgePlanImagePreview';
@@ -22,6 +23,8 @@ import { useGoBack } from './navigation';
 import { equipmentLabel, estimateMinutes, machineCapable, relativeDays } from './forge/labels';
 
 // Workshop colours of the training area: ember accents instead of sand.
+/** How long a removed exercise can be brought back. */
+const REMOVED_MS = 5000;
 const SAND = '#ffb35c'; const TEXT = '#f2ece0'; const DIM = 'rgba(242,236,226,0.5)'; const BORDER = 'rgba(255,154,60,0.15)';
 const HOT = '#ffd38f';
 
@@ -157,7 +160,7 @@ export default function ForgeTrainingDayPage() {
     setDraft((current) => ({ ...current, exercises: current.exercises.filter((entry) => entry.key !== key) }));
     if (expanded === key) setExpanded(null);
     if (removedTimer.current) clearTimeout(removedTimer.current);
-    removedTimer.current = setTimeout(() => setRemoved(null), 5000);
+    removedTimer.current = setTimeout(() => setRemoved(null), REMOVED_MS);
   };
 
   const undoRemove = () => {
@@ -315,7 +318,7 @@ export default function ForgeTrainingDayPage() {
         {plan?.has_image && <ForgePlanImagePreview plan={plan} fit="natural" className="mx-auto mt-3 flex h-[180px] max-w-[80%] justify-center" imageClassName="rounded-xl shadow-[0_16px_34px_-10px_rgba(0,0,0,0.9),0_0_40px_-12px_rgba(255,140,40,0.45)]" />}
         <div className={plan?.has_image ? 'pt-4' : 'pt-5'}>
           <input value={draft.name} onChange={(event) => update({ name: event.target.value })} maxLength={255} placeholder="Name, z. B. Push A" aria-label="Name des Trainingstags" className="forge-display w-full bg-transparent text-[40px] outline-none placeholder:text-[rgba(242,236,226,0.25)]" style={{ color: TEXT }} />
-          <textarea value={draft.description} onChange={(event) => update({ description: event.target.value })} maxLength={500} rows={2} placeholder="Fokus oder kurze Beschreibung (optional)" aria-label="Beschreibung" className="mt-1 w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none placeholder:text-[rgba(242,236,226,0.3)]" style={{ color: 'rgba(242,236,226,0.8)' }} />
+          <textarea value={draft.description} onChange={(event) => update({ description: event.target.value })} maxLength={500} rows={2} placeholder="Fokus oder kurze Beschreibung (optional)" aria-label="Beschreibung" className="mt-1 w-full resize-none bg-transparent text-[14px] pointer-coarse:text-[16px] leading-relaxed outline-none placeholder:text-[rgba(242,236,226,0.3)]" style={{ color: 'rgba(242,236,226,0.8)' }} />
         </div>
         {plan && draft.plan_type === 'workout' && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] tabular-nums" style={{ color: DIM }}>
           <span><span className="font-semibold" style={{ color: TEXT }}>{entries.length}</span> Übungen</span>
@@ -329,18 +332,18 @@ export default function ForgeTrainingDayPage() {
 
     {/* The type is chosen once when creating; afterwards it lives in the menu. */}
     {!plan && <div className="grid grid-cols-2 gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Art des Trainingstags" style={{ background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}>
-      {([['workout', 'Workout', Dumbbell], ['course', 'Kurs', CalendarDays]] as const).map(([value, label, Icon]) => <button key={value} type="button" role="radio" aria-checked={draft.plan_type === value} onClick={() => setPlanType(value)} className="tap flex h-10 items-center justify-center gap-2 rounded-xl text-[13px] font-medium" style={{ color: draft.plan_type === value ? '#16130f' : DIM, background: draft.plan_type === value ? SAND : 'transparent' }}><Icon size={15} />{label}</button>)}
+      {([['workout', 'Workout', Dumbbell], ['course', 'Kurs', CalendarDays]] as const).map(([value, label, Icon]) => <button key={value} type="button" role="radio" aria-checked={draft.plan_type === value} onClick={() => setPlanType(value)} className="tap flex h-10 items-center justify-center gap-2 rounded-xl text-[13px] font-medium relative hit" style={{ color: draft.plan_type === value ? '#16130f' : DIM, background: draft.plan_type === value ? SAND : 'transparent' }}><Icon size={15} />{label}</button>)}
     </div>}
 
     {restored && dirty && <div className="forge-msg-in flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'rgba(255,154,60,0.08)', border: `1px solid ${BORDER}` }}>
       <p className="flex-1 text-[12.5px]" style={{ color: TEXT }}>Ungespeicherte Änderungen wiederhergestellt.</p>
-      <button type="button" onClick={discard} className="tap h-9 rounded-lg px-3 text-[12px]" style={{ color: DIM }}>Verwerfen</button>
+      <button type="button" onClick={discard} className="tap h-9 rounded-lg px-3 text-[12px] relative hit" style={{ color: DIM }}>Verwerfen</button>
     </div>}
 
     {draft.plan_type === 'course' ? <section className="card-forge space-y-3 p-4">
       <p className="text-[13px]" style={{ color: DIM }}>Ein Kurs wird auf dem Dashboard mit einem Tipp als erledigt markiert, ohne Sätze zu tracken.</p>
       <Stepper label="Dauer in Minuten" value={draft.duration ?? 60} min={5} max={720} onChange={(value) => update({ duration: value })} suffix="min" />
-      <div className="flex gap-1.5">{[30, 45, 60, 90].map((value) => <button key={value} type="button" onClick={() => update({ duration: value })} className="tap h-9 flex-1 rounded-full text-[12.5px]" style={{ color: draft.duration === value ? '#16130f' : TEXT, background: draft.duration === value ? SAND : 'rgba(255,247,235,0.05)' }}>{value} min</button>)}</div>
+      <div className="flex gap-1.5">{[30, 45, 60, 90].map((value) => <button key={value} type="button" onClick={() => update({ duration: value })} className="tap h-9 flex-1 rounded-full text-[12.5px] relative hit" style={{ color: draft.duration === value ? '#16130f' : TEXT, background: draft.duration === value ? SAND : 'rgba(255,247,235,0.05)' }}>{value} min</button>)}</div>
     </section> : <>
       <section className="space-y-2.5">
         {muscleEntries.length > 0 && <div className="rounded-2xl p-3.5" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${BORDER}` }}>
@@ -422,7 +425,7 @@ export default function ForgeTrainingDayPage() {
         {aiResult && <div className="forge-msg-in mt-3 flex items-start gap-2 rounded-xl p-3" style={{ background: 'rgba(22,19,15,0.5)' }}>
           <Sparkles size={14} className="mt-0.5 shrink-0" style={{ color: SAND }} />
           <p className="flex-1 text-[12.5px] leading-relaxed" style={{ color: TEXT }}>{aiResult.summary}</p>
-          <button type="button" onClick={() => { setDraft(aiResult.previous); setAiResult(null); }} className="tap flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px]" style={{ color: SAND }}><RotateCcw size={13} />Zurück</button>
+          <button type="button" onClick={() => { setDraft(aiResult.previous); setAiResult(null); }} className="tap flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] relative hit" style={{ color: SAND }}><RotateCcw size={13} />Zurück</button>
         </div>}
         <textarea value={aiText} onChange={(event) => setAiText(event.target.value)} disabled={aiBusy} rows={2} maxLength={2000} className="input-forge mt-3 w-full resize-none text-[14px]" placeholder="z. B. Ersetz Bankdrücken durch die Brustpresse" />
         <button type="button" onClick={() => void reworkWithAi()} disabled={aiBusy || aiText.trim().length < 3} className="tap mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[13.5px] font-semibold disabled:opacity-40" style={{ color: HOT, background: 'rgba(255,154,60,0.1)', border: '1px solid rgba(255,154,60,0.35)' }}>{aiBusy ? <><Loader2 size={15} className="animate-spin" />KI baut um…</> : <><Sparkles size={15} />Umbauen</>}</button>
@@ -431,21 +434,19 @@ export default function ForgeTrainingDayPage() {
 
     {error && <p className="rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>}
 
-    {plan && draft.plan_type === 'workout' && !dirty && !removed && entries.length > 0 && <div className="fixed inset-x-0 bottom-[76px] z-30 flex justify-center px-4">
+    {plan && draft.plan_type === 'workout' && !dirty && !removed && entries.length > 0 && <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-30 flex justify-center px-4">
       <button type="button" onClick={() => void start()} disabled={starting} className="tap flex h-12 w-full max-w-2xl items-center justify-center gap-2 rounded-2xl text-[14.5px] font-semibold shadow-2xl disabled:opacity-70" style={FORGE_BUTTON}>
         {starting ? <Loader2 size={17} className="animate-spin" /> : <Play size={16} fill="currentColor" />}{plan.name} starten
       </button>
     </div>}
 
-    {(removed || dirty || !plan) && <div className="fixed inset-x-0 bottom-[72px] z-30 flex flex-col items-center gap-2 px-4">
-      {removed && <div className="forge-toast flex items-center gap-3 rounded-2xl py-2 pl-4 pr-2 text-[13px] shadow-2xl" style={{ color: TEXT, background: '#2a2318', border: `1px solid ${SAND}44` }}>
-        {byId.get(removed.entry.exercise_id)?.name ?? 'Übung'} entfernt
-        <button type="button" onClick={undoRemove} className="tap flex h-9 items-center gap-1.5 rounded-xl px-3 font-semibold" style={{ color: SAND }}><Undo2 size={15} />Rückgängig</button>
-      </div>}
+    {(removed || dirty || !plan) && <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom,0px))] z-30 flex flex-col items-center gap-2 px-4">
+      {removed && <ForgeToast key={removed.entry.key} title={`${byId.get(removed.entry.exercise_id)?.name ?? 'Übung'} entfernt`}
+        action={{ label: 'Rückgängig', onClick: undoRemove }} onDismiss={() => setRemoved(null)} duration={REMOVED_MS} />}
       {(dirty || !plan) && <div className="forge-toast flex w-full max-w-2xl items-center gap-2 rounded-2xl p-2 pl-4 shadow-2xl" style={{ background: '#2a2318', border: `1px solid ${SAND}55` }}>
         <p className="min-w-0 flex-1 truncate text-[13px]" style={{ color: TEXT }}>{plan ? 'Ungespeicherte Änderungen' : 'Neuer Trainingstag'}</p>
-        {plan && <button type="button" onClick={discard} disabled={saving} className="tap h-10 rounded-xl px-3 text-[13px]" style={{ color: DIM }}>Verwerfen</button>}
-        <button type="button" onClick={() => void save()} disabled={saving} className="tap flex h-10 items-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold" style={{ color: '#16130f', background: SAND }}>{saving && <Loader2 size={14} className="animate-spin" />}{plan ? 'Speichern' : 'Anlegen'}</button>
+        {plan && <button type="button" onClick={discard} disabled={saving} className="tap h-10 rounded-xl px-3 text-[13px] relative hit" style={{ color: DIM }}>Verwerfen</button>}
+        <button type="button" onClick={() => void save()} disabled={saving} className="tap flex h-10 items-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold relative hit" style={{ color: '#16130f', background: SAND }}>{saving && <Loader2 size={14} className="animate-spin" />}{plan ? 'Speichern' : 'Anlegen'}</button>
       </div>}
     </div>}
 
@@ -471,7 +472,7 @@ export default function ForgeTrainingDayPage() {
     />}
 
     {menuOpen && plan && <ForgeSheet label="Aktionen" onClose={() => setMenuOpen(false)}>
-      <div className="flex items-center justify-between pb-3"><p className="text-[15px] font-semibold" style={{ color: TEXT }}>{plan.name}</p><button type="button" onClick={() => setMenuOpen(false)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={18} /></button></div>
+      <div className="flex items-center justify-between pb-3"><p className="text-[15px] font-semibold" style={{ color: TEXT }}>{plan.name}</p><button type="button" onClick={() => setMenuOpen(false)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><X size={18} /></button></div>
       <div className="space-y-1.5">
         <button type="button" onClick={() => { setMenuOpen(false); setImageOpen(true); }} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: TEXT }}><ImagePlus size={18} style={{ color: SAND }} /><span><span className="block text-[14px] font-medium">{plan.has_image ? 'Bild ändern' : 'Bild hinzufügen'}</span><span className="block text-[11px]" style={{ color: DIM }}>Erscheint oben auf dieser Seite und auf der Karte</span></span></button>
         <button type="button" onClick={() => { setMenuOpen(false); setPlanType(draft.plan_type === 'course' ? 'workout' : 'course'); }} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}`, color: TEXT }}>{draft.plan_type === 'course' ? <Dumbbell size={18} style={{ color: SAND }} /> : <CalendarDays size={18} style={{ color: SAND }} />}<span><span className="block text-[14px] font-medium">{draft.plan_type === 'course' ? 'In Workout umwandeln' : 'In Kurs umwandeln'}</span><span className="block text-[11px]" style={{ color: DIM }}>{draft.plan_type === 'course' ? 'Mit Übungen und Sätzen' : 'Ohne Tracking, nur als erledigt abhaken'}</span></span></button>
@@ -481,7 +482,7 @@ export default function ForgeTrainingDayPage() {
     </ForgeSheet>}
 
     {imageOpen && plan && <ForgeSheet label="Bild" onClose={() => setImageOpen(false)}>
-      <div className="flex items-center justify-between pb-3"><p className="text-[15px] font-semibold" style={{ color: TEXT }}>Bild für {plan.name}</p><button type="button" onClick={() => setImageOpen(false)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={18} /></button></div>
+      <div className="flex items-center justify-between pb-3"><p className="text-[15px] font-semibold" style={{ color: TEXT }}>Bild für {plan.name}</p><button type="button" onClick={() => setImageOpen(false)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><X size={18} /></button></div>
       <ForgePlanImageCard plan={plan} onUpdated={setPlan} />
     </ForgeSheet>}
 

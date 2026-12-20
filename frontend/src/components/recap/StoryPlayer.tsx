@@ -10,6 +10,8 @@ import './recap.css';
 const HOLD_MS = 220;
 /** A pointer that moved further was a scroll, not a tap. */
 const TAP_SLOP_PX = 10;
+/** Strong ease-out: the slide moves at once and settles softly. */
+const SLIDE_EASE = [0.23, 1, 0.32, 1] as const;
 
 /** One page of a story; `duration` null waits for the user (e.g. a decision or a closing button). */
 export type StorySlide = { id: string; label: string; theme: ThemeName; duration: number | null; node: ReactNode };
@@ -105,15 +107,17 @@ export default function StoryPlayer({ slides, title, onClose, startAt = 0 }: {
         </div>
         <p className="sr-only" aria-live="polite">{`Seite ${index + 1} von ${slides.length}: ${slide.label}`}</p>
 
-        {/* No initial={false}: it would also freeze every entrance animation on the first slide. */}
+        {/* No initial={false}: it would also freeze every entrance animation on the first slide.
+            The old slide leaves faster than the new one arrives, and blurs as it goes, so the two
+            never read as one double image while they cross. */}
         <AnimatePresence>
           <motion.div
             key={slide.id}
             className="absolute inset-0"
             initial={{ opacity: 0, scale: 1.03 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
+            exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.16, ease: SLIDE_EASE } }}
+            transition={{ duration: 0.28, ease: SLIDE_EASE }}
           >{slide.node}</motion.div>
         </AnimatePresence>
       </div>

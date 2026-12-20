@@ -101,7 +101,7 @@ function RecipeCard({ recipe, slots, waiting, onDone }: { recipe: InboxRecipe; s
         <p className="mt-0.5 text-[12px]" style={{ color: DIM }}>{lines.length} {lines.length === 1 ? 'Zutat' : 'Zutaten'} · Rezept für {portionsLabel(recipe.servings)}</p>
       </div>
       <button type="button" onClick={() => void dismiss()} disabled={dismissing} aria-label="Rezept verwerfen"
-        className="tap -mr-1.5 -mt-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40" style={{ color: FAINT }}>
+        className="tap -mr-1.5 -mt-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40 relative hit" style={{ color: FAINT }}>
         {dismissing ? <Loader2 size={16} className="animate-spin" /> : <X size={17} />}
       </button>
     </div>
@@ -110,7 +110,7 @@ function RecipeCard({ recipe, slots, waiting, onDone }: { recipe: InboxRecipe; s
       {shown.map((line, index) => <li key={index} className="truncate">{line}</li>)}
     </ul>
     {lines.length > PREVIEW_LINES && <button type="button" onClick={() => { haptic('tap'); setExpanded((value) => !value); }} aria-expanded={expanded}
-      className="tap ml-2.5 mt-0.5 flex h-9 items-center gap-1 rounded-lg px-1.5 text-[12px] font-medium" style={{ color: DIM }}>
+      className="tap ml-2.5 mt-0.5 flex h-9 items-center gap-1 rounded-lg px-1.5 text-[12px] font-medium relative hit" style={{ color: DIM }}>
       {expanded ? 'Weniger zeigen' : `Alle ${lines.length} Zutaten`}
       <ChevronDown size={14} style={{ transform: expanded ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
     </button>}

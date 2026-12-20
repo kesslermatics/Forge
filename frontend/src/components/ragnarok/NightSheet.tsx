@@ -35,7 +35,7 @@ export default function NightSheet({ label, title, onClose, children }: {
         <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full sm:hidden" style={{ background: 'rgba(214,226,245,0.18)' }} />
         <div className="mb-1 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">{title}</div>
-          <button type="button" onClick={onClose} aria-label="Schließen" className="tap -mr-1 -mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          <button type="button" onClick={onClose} aria-label="Schließen" className="tap -mr-1 -mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full relative hit"
             style={{ color: NIGHT.dim }}><X size={18} /></button>
         </div>
         {children}

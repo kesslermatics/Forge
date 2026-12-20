@@ -59,7 +59,7 @@ function LoginFormInner() {
                         placeholder={t('login.passwordPlaceholder')}
                         value={password} onChange={e => setPassword(e.target.value)} required />
                     <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? 'Passwort verbergen' : 'Passwort zeigen'}
-                        className="tap absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center" style={{ color: 'rgba(242,236,226,0.45)' }}>
+                        className="tap absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center hit" style={{ color: 'rgba(242,236,226,0.45)' }}>
                         {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
                     </button>
                 </div>

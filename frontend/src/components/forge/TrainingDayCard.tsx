@@ -40,7 +40,7 @@ export default function TrainingDayCard({ plan, stats, next, starting, onOpen, o
           <span className="forge-display line-clamp-2 text-[26px]" style={{ color: next ? HOT : TEXT }}>{plan.name}</span>
           <span className="mt-0.5 block text-[12px] leading-snug tabular-nums" style={{ color: DIM }}>{facts}</span>
         </button>
-        <button type="button" onClick={onMenu} className="tap -mt-1 flex h-10 w-10 shrink-0 items-center justify-center" aria-label={`Aktionen für ${plan.name}`} style={{ color: DIM }}><MoreHorizontal size={19} /></button>
+        <button type="button" onClick={onMenu} className="tap -mt-1 flex h-10 w-10 shrink-0 items-center justify-center relative hit" aria-label={`Aktionen für ${plan.name}`} style={{ color: DIM }}><MoreHorizontal size={19} /></button>
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-3 pr-2">
         <span className="flex min-w-0 items-center gap-2.5 text-[12px] tabular-nums" style={{ color: DIM }}>
@@ -48,7 +48,7 @@ export default function TrainingDayCard({ plan, stats, next, starting, onOpen, o
           {records > 0 && <span className="flex shrink-0 items-center gap-1 font-semibold" style={{ color: EMBER }} aria-label={`${records} Rekorde in 4 Wochen`} title="Rekorde in 4 Wochen"><Trophy size={13} />{records}</span>}
         </span>
         <button type="button" onClick={onStart} disabled={starting} aria-label={course ? `${plan.name} als erledigt markieren` : `${plan.name} starten`}
-          className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold disabled:opacity-60"
+          className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold disabled:opacity-60 relative hit"
           style={next ? { color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' } : { color: HOT, border: '1px solid rgba(255,154,60,0.4)' }}>
           {starting ? <Loader2 size={14} className="animate-spin" /> : <Play size={13} fill="currentColor" />}{course ? 'Erledigt' : 'Starten'}
         </button>

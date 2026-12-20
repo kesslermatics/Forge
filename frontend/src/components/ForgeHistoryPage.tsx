@@ -149,7 +149,7 @@ export default function ForgeHistoryPage() {
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => changeMonth(-1)} disabled={month <= earliest} aria-label="Vorheriger Monat" className="tap flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-25" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }}><ChevronLeft size={19} /></button>
           <h2 className="forge-display min-w-0 flex-1 text-center text-[26px] capitalize" style={{ color: TEXT }}>{monthLabel(month)}</h2>
-          <button type="button" onClick={() => changeMonth(1)} disabled={month >= latest} aria-label="Nächster Monat" className="tap flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-25" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }}><ChevronRight size={19} /></button>
+          <button type="button" onClick={() => changeMonth(1)} disabled={month >= latest} aria-label="Nächster Monat" className="tap flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-25 relative hit" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }}><ChevronRight size={19} /></button>
         </div>
         <dl className="mt-4 grid grid-cols-4 gap-2">
           {[
@@ -213,7 +213,7 @@ export default function ForgeHistoryPage() {
     </>}
 
     {menu && <ForgeSheet label="Aktionen" onClose={() => setMenu(null)}>
-      <div className="flex items-center justify-between pb-3"><p className="min-w-0 truncate text-[15px] font-semibold" style={{ color: TEXT }}>{menu.name} · {dayLabel(menu.date)}</p><button type="button" onClick={() => setMenu(null)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full" style={{ color: DIM }}><X size={18} /></button></div>
+      <div className="flex items-center justify-between pb-3"><p className="min-w-0 truncate text-[15px] font-semibold" style={{ color: TEXT }}>{menu.name} · {dayLabel(menu.date)}</p><button type="button" onClick={() => setMenu(null)} aria-label="Schließen" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><X size={18} /></button></div>
       <div className="space-y-1.5">
         <button type="button" onClick={() => { setStory({ id: menu.id, cover: { name: menu.name, volume: menu.volume_kg, minutes: menu.minutes, sets: menu.sets, reps: 0, records: null, headline: '' } }); setMenu(null); }}
           className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${EMBER_BORDER}`, color: TEXT }}><Hammer size={18} style={{ color: EMBER }} /><span className="text-[14px] font-medium">Trainings-Story ansehen</span></button>

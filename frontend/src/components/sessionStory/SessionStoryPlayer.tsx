@@ -7,6 +7,7 @@ import type { StoryCover } from './SessionStorySlides';
 import RagnarokStrikeSlide from './RagnarokStrikeSlide';
 import RankUpSlide from './RankUpSlide';
 import { getRagnarokStrike, getSessionRanks } from '../../api/api';
+import { useBackDismiss } from '../navigation';
 import type { RagnarokStrike, RankEvent } from '../../api/api';
 import { ragnarokOn, ranksOn, usePreferences } from '../uiPreferences';
 import type { SessionStory, SessionStoryTexts } from './types';
@@ -47,6 +48,8 @@ export default function SessionStoryPlayer({ cover, load, loadTexts, onClose }: 
   loadTexts?: () => Promise<SessionStoryTexts>;
   onClose: () => void;
 }) {
+  // The phone's back button closes the story instead of leaving the page underneath.
+  useBackDismiss(onClose);
   const [story, setStory] = useState<SessionStory | null>(null);
   const [strike, setStrike] = useState<RagnarokStrike | null>(null);
   const preferences = usePreferences();

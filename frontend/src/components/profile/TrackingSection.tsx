@@ -80,7 +80,7 @@ export default function TrackingSection({ onError }: { onError: (message: string
             const active = settings?.weigh_state === value;
             return <button key={value} type="button" role="radio" aria-checked={active} disabled={!settings}
               onClick={() => { if (settings && !active) change({ ...settings, weigh_state: value }); }}
-              className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold disabled:opacity-40" style={active ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{label}</button>;
+              className="tap h-8 rounded-[10px] px-3 text-[12.5px] font-semibold disabled:opacity-40 relative hit" style={active ? { color: '#1d0f03', background: EMBER } : { color: DIM }}>{label}</button>;
           })}
         </span>
       </div>

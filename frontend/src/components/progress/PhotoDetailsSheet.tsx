@@ -28,19 +28,19 @@ export default function PhotoDetailsSheet({ photo, onSave, onClose }: {
       <label className="block">
         <span className="text-[12px] font-medium" style={{ color: DIM }}>Datum</span>
         <input type="date" max={berlinToday()} value={takenOn} onChange={(event) => setTakenOn(event.target.value)}
-          className="mt-1.5 h-12 w-full rounded-2xl bg-transparent px-3.5 text-[15px] outline-none" style={{ color: TEXT, border: `1px solid ${LINE}`, colorScheme: 'dark' }} />
+          className="mt-1.5 h-12 w-full rounded-2xl bg-transparent px-3.5 text-[15px] pointer-coarse:text-[16px] outline-none" style={{ color: TEXT, border: `1px solid ${LINE}`, colorScheme: 'dark' }} />
       </label>
       <div>
         <span className="text-[12px] font-medium" style={{ color: DIM }}>Ansicht</span>
         <div className="mt-1.5 grid grid-cols-4 gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Ansicht" style={{ background: 'rgba(255,255,255,0.05)' }}>
           {VIEWS.map((item) => <button key={item.value} type="button" role="radio" aria-checked={view === item.value} onClick={() => setView(item.value)}
-            className="tap h-10 rounded-xl text-[13px] font-semibold" style={view === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.value === 'other' ? 'Sonst.' : item.label}</button>)}
+            className="tap h-10 rounded-xl text-[13px] font-semibold relative hit" style={view === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.value === 'other' ? 'Sonst.' : item.label}</button>)}
         </div>
       </div>
       <label className="block">
         <span className="text-[12px] font-medium" style={{ color: DIM }}>Notiz</span>
         <textarea value={note} maxLength={500} rows={2} onChange={(event) => setNote(event.target.value)} placeholder="z. B. morgens, nach Push-Tag"
-          className="mt-1.5 w-full resize-none rounded-2xl bg-transparent px-3.5 py-3 text-[14px] outline-none" style={{ color: TEXT, border: `1px solid ${LINE}` }} />
+          className="mt-1.5 w-full resize-none rounded-2xl bg-transparent px-3.5 py-3 text-[14px] pointer-coarse:text-[16px] outline-none" style={{ color: TEXT, border: `1px solid ${LINE}` }} />
       </label>
       {error && <p className="text-[12.5px]" style={{ color: '#fca5a5' }}>{error}</p>}
       <div className="flex gap-2 pb-[env(safe-area-inset-bottom,0px)]">

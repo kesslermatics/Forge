@@ -303,7 +303,7 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
             const armed = confirmId === entry.id;
             return <button key={entry.id} type="button" onClick={() => void pressMeasurement(entry)}
               aria-label={armed ? 'Messung löschen' : `Messung ${entry.time ?? ''} ${format(entry.weight_kg)} Kilogramm, zum Löschen zweimal tippen`}
-              className="tap flex h-8 items-center gap-1.5 rounded-full px-3 text-[11.5px] tabular-nums"
+              className="tap flex h-8 items-center gap-1.5 rounded-full px-3 text-[11.5px] tabular-nums relative hit"
               style={armed ? { color: '#fca5a5', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.35)' } : { color: DIM, background: EMBER_BG, border: `1px solid ${EMBER_BORDER}` }}>
               {armed ? <><Trash2 size={12} />Löschen?</> : <>{entry.time && <span style={{ color: FAINT }}>{entry.time}</span>}<span style={{ color: TEXT }}>{format(entry.weight_kg)} kg</span></>}
             </button>;

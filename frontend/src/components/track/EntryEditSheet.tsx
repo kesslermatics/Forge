@@ -35,7 +35,7 @@ export default function EntryEditSheet({ entry, onSave, onDelete, onOpenFood, on
           <h2 className="text-[18px] font-semibold leading-snug" style={{ color: TEXT }}>{entry.name}</h2>
           <p className="mt-0.5 flex items-center gap-1 text-[12px]" style={{ color: DIM }}>{entry.brand ? `${entry.brand} · ` : ''}Produkt ansehen<ChevronRight size={12} /></p>
         </button>
-        <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
+        <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
       </div>
       <div className="mt-4"><AmountInput value={value} unit={entry.unit} onChange={setValue} /></div>
       <div className="mt-4 flex items-end justify-between gap-3">
