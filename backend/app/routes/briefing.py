@@ -453,7 +453,7 @@ def get_weight_history(
         try:
             cutoff = date.fromisoformat(start_date)
         except ValueError:
-            raise HTTPException(status_code=422, detail="start_date must be a valid ISO date (YYYY-MM-DD)")
+            raise HTTPException(status_code=422, detail="start_date muss ein gültiges Datum sein (JJJJ-MM-TT).")
     elif profile is not None and profile.start_date is not None:
         cutoff = profile.start_date
     else:

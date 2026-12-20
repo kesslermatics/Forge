@@ -104,7 +104,7 @@ def _not_found(detail: str = "Not found") -> HTTPException:
 
 def _validate_progress_photo_date(taken_on: date) -> None:
     if taken_on > date.today():
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="A progress photo cannot be dated in the future.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Ein Fortschrittsfoto kann nicht in der Zukunft liegen.")
 
 
 def _owned_progress_photo(db: Session, user_id: UUID, photo_id: UUID) -> ForgeProgressPhoto:
@@ -149,7 +149,7 @@ def _serialize_progress_photo(db: Session, user: User, photo: ForgeProgressPhoto
 
 def _validate_note(note: str | None) -> str | None:
     if note is not None and len(note) > 500:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Notes must be 500 characters or fewer.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Notizen dürfen höchstens 500 Zeichen lang sein.")
     return note.strip() if note and note.strip() else None
 
 
@@ -466,7 +466,7 @@ def _validate_exercise_input(data: ForgeExerciseInput) -> None:
     if data.machine_profile_ids is not None and data.machine_profiles is not None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Submit machine_profile_ids or legacy machine_profiles, not both.",
+            detail="Bitte entweder machine_profile_ids oder machine_profiles senden, nicht beides.",
         )
     if data.equipment not in {"machine", "cable"} and (submitted_profiles or submitted_profile_ids):
         raise HTTPException(
@@ -475,7 +475,7 @@ def _validate_exercise_input(data: ForgeExerciseInput) -> None:
         )
     normalized_groups = [group.strip().lower() for group in data.secondary_muscle_groups]
     if len(set(normalized_groups)) != len(normalized_groups):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Secondary muscle groups must be unique.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Jede Nebenmuskelgruppe darf nur einmal vorkommen.")
 
 
 def _clear_plan_profile_references(
@@ -557,18 +557,18 @@ def _owned_exercises(db: Session, user_id: UUID, exercise_ids: list[UUID]) -> di
     exercises = db.query(ForgeExercise).filter(ForgeExercise.user_id == user_id, ForgeExercise.id.in_(exercise_ids)).all()
     by_id = {exercise.id: exercise for exercise in exercises}
     if len(by_id) != len(set(exercise_ids)):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="One or more exercises do not belong to you.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Mindestens eine Übung gehört nicht zu deinem Konto.")
     return by_id
 
 
 def _validate_plan_input(data: ForgePlanInput) -> None:
     if data.plan_type == "course":
         if data.exercises:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Courses cannot contain exercises.")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Kurse können keine Übungen enthalten.")
         if data.default_duration_minutes is None:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Courses require a default duration.")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Kurse brauchen eine Standarddauer.")
     elif data.default_duration_minutes is not None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Only courses can have a default duration.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Nur Kurse können eine Standarddauer haben.")
 
 
 def _replace_plan_exercises(db: Session, plan: ForgeTrainingPlan, plan_input: ForgePlanInput, user_id: UUID) -> None:
@@ -826,7 +826,7 @@ async def create_exercise(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You already have an exercise with this name.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Du hast schon eine Übung mit diesem Namen.")
     db.refresh(exercise)
     return _serialize_exercise(exercise, db, current_user.id)
 
@@ -868,7 +868,7 @@ async def delete_exercise(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Remove this exercise from your plans before deleting it.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Entferne die Übung zuerst aus deinen Plänen, dann kannst du sie löschen.")
 
 
 @router.get("/plans", response_model=list[ForgePlanResponse])
@@ -1055,7 +1055,7 @@ async def create_plan_edit_draft(
     by_id = {exercise.id: exercise for exercise in library}
     for entry in data.exercises:
         if entry.exercise_id not in by_id:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="One or more exercises do not belong to you.")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Mindestens eine Übung gehört nicht zu deinem Konto.")
     profiles = db.query(ForgeMachineProfile).filter(
         ForgeMachineProfile.is_archived.is_(False),
     ).all()
@@ -1952,7 +1952,7 @@ def _apply_session_plan_changes(db: Session, user_id: UUID, session: ForgeWorkou
     if plan is None or not payload["can_apply"]:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Session changes cannot be applied because the source plan or one of its resources is no longer available.",
+            detail="Die Änderungen lassen sich nicht übernehmen, weil der Plan oder ein Teil davon nicht mehr existiert.",
         )
     if not payload["has_changes"]:
         return
@@ -2026,16 +2026,16 @@ def _apply_program_input(db: Session, program: ForgeTrainingProgram, data: Forge
         ForgeTrainingPlan.id.in_(plan_ids),
     ).all() if plan_ids else []
     if len({plan.id for plan in plans}) != len(set(plan_ids)):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="One or more routines do not belong to you.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Mindestens ein Trainingstag gehört nicht zu deinem Konto.")
     # A rotation is an ordered sequence, so the same routine may repeat (A-B-A). A weekday
     # plan addresses each routine once and keeps all of its days in that single entry.
     if data.mode == "weekly" and len(set(plan_ids)) != len(plan_ids):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="In a weekly plan a routine can only appear once; assign all of its weekdays there.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="In einem Wochenplan darf ein Trainingstag nur einmal vorkommen. Trag dort alle seine Wochentage ein.")
     for routine in data.routines:
         if any(day < 0 or day > 6 for day in routine.weekdays):
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Weekdays must be between Monday (0) and Sunday (6).")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Wochentage gehen von Montag (0) bis Sonntag (6).")
     if data.mode == "weekly" and any(not routine.weekdays for routine in data.routines):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Every weekly routine needs at least one weekday.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Jeder Trainingstag im Wochenplan braucht mindestens einen Wochentag.")
 
     program.name = data.name.strip()
     program.mode = data.mode
@@ -2232,10 +2232,10 @@ async def start_session(data: ForgeStartSessionRequest, current_user: User = Dep
 
     plan = _owned_plan(db, current_user.id, data.plan_id)
     if plan.plan_type == "course":
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Courses are completed directly from the dashboard.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Kurse schließt du direkt auf dem Home-Bildschirm ab.")
     program = _owned_program(db, current_user.id, data.program_id) if data.program_id else None
     if program is not None and not any(link.plan_id == plan.id for link in program.routines):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="This routine is not part of the selected program.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Dieser Trainingstag gehört nicht zum gewählten Programm.")
     last_used_profiles = _last_used_machine_profiles(
         db,
         current_user.id,
@@ -2397,7 +2397,7 @@ async def generate_session_start_coaching(
     """Persist the session briefing; force allows an active session to regenerate it."""
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions do not need a new start briefing.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ein abgeschlossenes Training braucht keine neue Vorbereitung.")
     running = _start_coaching_jobs.get(session_id)
     if running is not None and running.task is not None and not running.task.done():
         # A streamed preparation is already at work (e.g. its client dropped the connection): wait for it.
@@ -2543,7 +2543,7 @@ async def stream_session_start_coaching(
     """
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions do not need a new start briefing.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ein abgeschlossenes Training braucht keine neue Vorbereitung.")
     job = _start_coaching_job(db, current_user.id, session_id, force=force)
     queue = job.subscribe()
 
@@ -2593,7 +2593,7 @@ async def list_completed_sessions(
 ):
     """List completed native Forge workouts for the authenticated user's history."""
     if not 1 <= limit <= 100 or offset < 0:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Limit must be 1–100 and offset cannot be negative.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Limit muss zwischen 1 und 100 liegen, Offset darf nicht negativ sein.")
     sessions = db.query(ForgeWorkoutSession).filter(
         ForgeWorkoutSession.user_id == current_user.id,
         ForgeWorkoutSession.status == "completed",
@@ -2610,7 +2610,7 @@ async def list_progress_photos(
 ):
     """List only the caller's private progress-photo metadata and read-only context."""
     if not 1 <= limit <= 100 or offset < 0:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Limit must be 1–100 and offset cannot be negative.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Limit muss zwischen 1 und 100 liegen, Offset darf nicht negativ sein.")
     query = db.query(ForgeProgressPhoto).filter(ForgeProgressPhoto.user_id == current_user.id)
     photos = query.order_by(ForgeProgressPhoto.taken_on.desc(), ForgeProgressPhoto.created_at.desc()).offset(offset).limit(limit).all()
     return {"items": [_serialize_progress_photo(db, current_user, photo) for photo in photos], "total": query.count()}
@@ -2628,7 +2628,7 @@ async def create_progress_photo(
     """Create a private snapshot after server-side validation and metadata stripping."""
     _validate_progress_photo_date(taken_on)
     if view not in {"front", "side", "back", "other"}:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="View must be front, side, back, or other.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Die Ansicht muss front, side, back oder other sein.")
     try:
         ensure_storage_available()
     except PhotoStorageUnavailable as error:
@@ -2787,14 +2787,14 @@ async def get_session(session_id: UUID, current_user: User = Depends(get_current
 async def add_session_exercise(session_id: UUID, data: ForgeSessionExerciseInput, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions cannot be changed.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ein abgeschlossenes Training lässt sich nicht mehr ändern.")
     exercise = None
     if data.exercise_id:
         exercise = db.query(ForgeExercise).filter(ForgeExercise.id == data.exercise_id, ForgeExercise.user_id == current_user.id).first()
         if exercise is None:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Exercise does not belong to you.")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Diese Übung gehört nicht zu deinem Konto.")
     if exercise is None and not (data.name or "").strip():
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose a library exercise or supply a name.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Wähl eine Übung aus der Bibliothek oder gib einen Namen ein.")
     machine_profile = (
         _last_used_machine_profiles(db, current_user.id, [exercise.id]).get(exercise.id)
         if data.machine_profile_id is None and exercise is not None
@@ -2856,7 +2856,7 @@ async def _apply_isolated_session_exercise_coaching(
         None,
     )
     if decision is None:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Exercise coaching could not be prepared safely.")
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Der Coach konnte diese Übung gerade nicht sicher planen. Versuch es nochmal.")
     exercise.addition_coaching = {
         "recommendation": decision["recommendation"],
         "evidence_refs": decision.get("evidence_refs") or [],
@@ -2870,7 +2870,7 @@ async def generate_session_exercise_addition_coaching(session_id: UUID, session_
     """Create one persisted coaching card for a newly added live-session exercise."""
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions cannot receive new exercise coaching.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Für ein abgeschlossenes Training plant der Coach keine Übungen mehr.")
     exercise = next((item for item in session.exercises if item.id == session_exercise_id), None)
     if exercise is None:
         raise _not_found("Session exercise not found")
@@ -2896,7 +2896,7 @@ def decide_weight_increase(
     """
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only a running session can change its targets.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ziele lassen sich nur in einem laufenden Training ändern.")
     exercise = next((item for item in session.exercises if item.id == session_exercise_id), None)
     if exercise is None:
         raise _not_found("Session exercise not found")
@@ -2919,7 +2919,7 @@ def decide_weight_increase(
             session.start_coaching = coaching
             flag_modified(session, "start_coaching")
     if not found:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="There is no weight suggestion to decide for this exercise.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Für diese Übung gibt es keinen Gewichtsvorschlag zu entscheiden.")
 
     for set_data in exercise.sets:
         if set_data.set_type != "working" or set_data.completed or set_data.coach_suggested_weight_kg is None:
@@ -2942,7 +2942,7 @@ def decide_weight_increase(
 def _ensure_sets_editable(session: ForgeWorkoutSession) -> None:
     """Sets and notes stay editable after completion so the history can be corrected."""
     if session.status not in ("active", "completed"):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This session cannot be changed.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Dieses Training lässt sich nicht ändern.")
 
 
 def _refresh_after_history_edit(db: Session, user_id: UUID, session: ForgeWorkoutSession) -> None:
@@ -2982,7 +2982,7 @@ async def update_session_exercise(session_id: UUID, session_exercise_id: UUID, d
     session = _owned_session(db, current_user.id, session_id)
     _ensure_sets_editable(session)
     if session.status == "completed" and set(data.model_dump(exclude_unset=True)) - {"session_note"}:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions only allow set and note edits.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Bei einem abgeschlossenen Training lassen sich nur Sätze und Notizen ändern.")
     exercise = next((item for item in session.exercises if item.id == session_exercise_id), None)
     if exercise is None:
         raise _not_found("Session exercise not found")
@@ -3115,7 +3115,7 @@ async def update_session_set(session_id: UUID, set_id: UUID, data: ForgeSessionS
             ForgeSessionSet.session_exercise_id == set_data.session_exercise_id,
         ).order_by(ForgeSessionSet.position).all()
         if requested_position >= len(siblings):
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Set position is outside this exercise.")
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Diesen Satz gibt es in der Übung nicht.")
         reordered = [item for item in siblings if item.id != set_data.id]
         reordered.insert(requested_position, set_data)
         # The unique constraint is immediate in PostgreSQL. Move every row to a
@@ -3183,7 +3183,7 @@ async def delete_session_set(session_id: UUID, set_id: UUID, current_user: User 
 async def delete_session_exercise(session_id: UUID, session_exercise_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions cannot be changed.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ein abgeschlossenes Training lässt sich nicht mehr ändern.")
     exercise = next((item for item in session.exercises if item.id == session_exercise_id), None)
     if exercise is None:
         raise _not_found("Session exercise not found")
@@ -3203,7 +3203,7 @@ async def reorder_session_exercises(session_id: UUID, data: ForgeSessionExercise
     """Reorder live exercises without new coaching; the plan review picks up the new order."""
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions cannot be changed.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ein abgeschlossenes Training lässt sich nicht mehr ändern.")
     _reorder_session_exercises(db, session, list(data.session_exercise_ids))
     db.commit()
     db.refresh(session)
@@ -3272,7 +3272,7 @@ async def replace_session_exercise(
     """
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions cannot be changed.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ein abgeschlossenes Training lässt sich nicht mehr ändern.")
     exercise = next((item for item in session.exercises if item.id == session_exercise_id), None)
     if exercise is None:
         raise _not_found("Session exercise not found")
@@ -3281,7 +3281,7 @@ async def replace_session_exercise(
         ForgeExercise.user_id == current_user.id,
     ).first()
     if library_exercise is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Exercise does not belong to you.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Diese Übung gehört nicht zu deinem Konto.")
     if library_exercise.id == exercise.source_exercise_id:
         return _serialize_session(session)
     _replace_session_exercise(db, current_user.id, session, exercise, library_exercise)
@@ -3356,14 +3356,14 @@ async def complete_course(
         ForgeWorkoutSession.status == "active",
     ).first()
     if active_session is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Complete or discard your active session before completing a course.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Beende oder verwirf zuerst dein laufendes Training, dann kannst du den Kurs abschließen.")
 
     plan = _owned_plan(db, current_user.id, plan_id)
     if plan.plan_type != "course" or plan.default_duration_minutes is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="This routine is not a course with a default duration.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Dieser Trainingstag ist kein Kurs mit Standarddauer.")
     program = _owned_program(db, current_user.id, data.program_id) if data.program_id else None
     if program is not None and not any(link.plan_id == plan.id for link in program.routines):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="This routine is not part of the selected program.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Dieser Trainingstag gehört nicht zum gewählten Programm.")
 
     completed_at = datetime.now(timezone.utc)
     session = ForgeWorkoutSession(
@@ -3630,7 +3630,7 @@ async def session_chat(session_id: UUID, data: ForgeSessionChatRequest, current_
 async def apply_session_action(session_id: UUID, data: ForgeApplySessionActionRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     session = _owned_session(db, current_user.id, session_id)
     if session.status != "active":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Completed sessions cannot be changed.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ein abgeschlossenes Training lässt sich nicht mehr ändern.")
     message = db.query(ForgeSessionMessage).filter(
         ForgeSessionMessage.id == data.message_id,
         ForgeSessionMessage.session_id == session.id,
@@ -3641,7 +3641,7 @@ async def apply_session_action(session_id: UUID, data: ForgeApplySessionActionRe
         raise _not_found("Pending action not found")
     actions = _pending_actions(message.proposed_action)
     if not actions:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="This action is no longer valid.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Diese Aktion ist nicht mehr gültig. Lade die Seite neu.")
     # All proposals of one reply are applied together or not at all.
     for action in actions:
         _apply_session_agent_action(db, current_user, session, action)

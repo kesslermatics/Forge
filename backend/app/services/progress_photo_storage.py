@@ -91,9 +91,9 @@ def _object_key(storage_key: str) -> str:
 def prepare_progress_photo(source: bytes) -> tuple[bytes, int, int, str]:
     """Validate, metadata-strip, and resize an allowed image into a WebP payload."""
     if not source:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose an image to upload.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Wähl ein Bild zum Hochladen aus.")
     if len(source) > MAX_INPUT_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Images must be 10 MiB or smaller.")
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Bilder dürfen höchstens 10 MB groß sein.")
 
     try:
         with warnings.catch_warnings():
@@ -104,13 +104,13 @@ def prepare_progress_photo(source: bytes) -> tuple[bytes, int, int, str]:
             if image_format not in _ALLOWED_FORMATS:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="Only JPEG, PNG, and WebP images are supported.",
+                    detail="Nur JPEG-, PNG- und WebP-Bilder werden unterstützt.",
                 )
             with Image.open(BytesIO(source)) as decoded_image:
                 decoded_image.load()
                 image = ImageOps.exif_transpose(decoded_image)
                 if image.width * image.height > MAX_DECODED_PIXELS:
-                    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Image dimensions are too large.")
+                    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Das Bild hat zu viele Pixel.")
                 image = image.convert("RGB")
                 image.thumbnail((MAX_DIMENSION, MAX_DIMENSION), Image.Resampling.LANCZOS)
                 output = BytesIO()
@@ -122,7 +122,7 @@ def prepare_progress_photo(source: bytes) -> tuple[bytes, int, int, str]:
     except (Image.DecompressionBombError, Image.DecompressionBombWarning, UnidentifiedImageError, OSError, ValueError):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="The uploaded file is not a valid supported image.",
+            detail="Die Datei ist kein lesbares Bild.",
         )
 
 

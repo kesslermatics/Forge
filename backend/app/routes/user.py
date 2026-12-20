@@ -101,7 +101,7 @@ async def create_api_key(
             return ApiKeyCreatedResponse(**summary.model_dump(), api_key=plaintext)
         except IntegrityError:
             db.rollback()
-    raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="API key could not be generated")
+    raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Der API-Schlüssel ließ sich nicht erzeugen. Versuch es nochmal.")
 
 
 @router.delete("/api-keys/{api_key_uuid}", status_code=status.HTTP_204_NO_CONTENT)
@@ -116,7 +116,7 @@ async def revoke_api_key(
         ApiKey.user_id == current_user.id,
     ).first()
     if stored_key is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="API key not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Diesen API-Schlüssel gibt es nicht mehr.")
     if stored_key.revoked_at is None:
         stored_key.revoked_at = datetime.now(timezone.utc)
         db.commit()

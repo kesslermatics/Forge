@@ -26,7 +26,7 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username already registered"
+            detail="Diesen Benutzernamen gibt es schon."
         )
 
     # Create new user with hashed password
@@ -61,7 +61,7 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password",
+            detail="Benutzername oder Passwort stimmt nicht.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -69,7 +69,7 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
     if not verify_password(user_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password",
+            detail="Benutzername oder Passwort stimmt nicht.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
