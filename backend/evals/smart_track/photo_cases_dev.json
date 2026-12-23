@@ -1,0 +1,914 @@
+[
+ {
+  "id": "teller-1558115601",
+  "group": "1 Komponente",
+  "photo": "dish_1558115601.jpg",
+  "truth": {
+   "kcal": 85.5,
+   "protein": 2.2,
+   "carbs": 18.9,
+   "fat": 0.1,
+   "mass": 111.0
+  },
+  "contents": [
+   "potatoes 111 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1565107066",
+  "group": "1 Komponente",
+  "photo": "dish_1565107066.jpg",
+  "truth": {
+   "kcal": 127.3,
+   "protein": 8.6,
+   "carbs": 1.4,
+   "fat": 9.5,
+   "mass": 86.0
+  },
+  "contents": [
+   "scrambled eggs 86 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1568401167",
+  "group": "1 Komponente",
+  "photo": "dish_1568401167.jpg",
+  "truth": {
+   "kcal": 426.4,
+   "protein": 36.9,
+   "carbs": 21.0,
+   "fat": 21.0,
+   "mass": 228.0
+  },
+  "contents": [
+   "tuna salad 228 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1561576449",
+  "group": "1 Komponente",
+  "photo": "dish_1561576449.jpg",
+  "truth": {
+   "kcal": 77.0,
+   "protein": 5.5,
+   "carbs": 15.4,
+   "fat": 0.9,
+   "mass": 308.0
+  },
+  "contents": [
+   "cauliflower 308 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1568404850",
+  "group": "1 Komponente",
+  "photo": "dish_1568404850.jpg",
+  "truth": {
+   "kcal": 157.7,
+   "protein": 4.7,
+   "carbs": 29.9,
+   "fat": 2.2,
+   "mass": 100.0
+  },
+  "contents": [
+   "fried rice 100 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1564432094",
+  "group": "1 Komponente",
+  "photo": "dish_1564432094.jpg",
+  "truth": {
+   "kcal": 177.7,
+   "protein": 7.6,
+   "carbs": 20.2,
+   "fat": 7.6,
+   "mass": 63.0
+  },
+  "contents": [
+   "pepperoni pizza 63 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1563465847",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1563465847.jpg",
+  "truth": {
+   "kcal": 267.8,
+   "protein": 16.4,
+   "carbs": 6.7,
+   "fat": 19.1,
+   "mass": 182.0
+  },
+  "contents": [
+   "scrambled eggs 159 g",
+   "roasted potatoes 23 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1561578603",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1561578603.jpg",
+  "truth": {
+   "kcal": 180.5,
+   "protein": 13.9,
+   "carbs": 7.5,
+   "fat": 10.0,
+   "mass": 96.0
+  },
+  "contents": [
+   "beef 50 g",
+   "roasted potatoes 31 g",
+   "millet 7 g",
+   "shallots 3 g",
+   "onions 2 g",
+   "spinach (cooked) 2 g",
+   "bok choy 2 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1558629715",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1558629715.jpg",
+  "truth": {
+   "kcal": 100.5,
+   "protein": 2.4,
+   "carbs": 25.2,
+   "fat": 0.6,
+   "mass": 247.0
+  },
+  "contents": [
+   "apple 142 g",
+   "cauliflower 90 g",
+   "mixed greens 15 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1566851584",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1566851584.jpg",
+  "truth": {
+   "kcal": 286.3,
+   "protein": 13.9,
+   "carbs": 34.4,
+   "fat": 10.9,
+   "mass": 222.0
+  },
+  "contents": [
+   "caesar salad 137 g",
+   "cheese pizza 85 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562783691",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1562783691.jpg",
+  "truth": {
+   "kcal": 421.7,
+   "protein": 40.5,
+   "carbs": 14.5,
+   "fat": 23.9,
+   "mass": 423.0
+  },
+  "contents": [
+   "mixed greens 270 g",
+   "grilled chicken 153 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1564761488",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1564761488.jpg",
+  "truth": {
+   "kcal": 328.0,
+   "protein": 21.7,
+   "carbs": 40.6,
+   "fat": 8.4,
+   "mass": 336.0
+  },
+  "contents": [
+   "honeydew melons 113 g",
+   "egg whites 105 g",
+   "fried rice 97 g",
+   "turkey bacon 21 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562873790",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1562873790.jpg",
+  "truth": {
+   "kcal": 75.7,
+   "protein": 1.0,
+   "carbs": 2.8,
+   "fat": 7.2,
+   "mass": 75.0
+  },
+  "contents": [
+   "mixed greens 26 g",
+   "lettuce 17 g",
+   "cucumbers 9 g",
+   "olive oil 7 g",
+   "cherry tomatoes 7 g",
+   "onions 3 g",
+   "vinegar 3 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1563305913",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1563305913.jpg",
+  "truth": {
+   "kcal": 89.7,
+   "protein": 3.1,
+   "carbs": 5.0,
+   "fat": 7.1,
+   "mass": 107.0
+  },
+  "contents": [
+   "spinach (raw) 40 g",
+   "mushroom 30 g",
+   "kale 11 g",
+   "onions 6 g",
+   "olive oil 6 g",
+   "apple 3 g",
+   "vinegar 3 g",
+   "cranberries 3 g",
+   "caesar dressing 2 g",
+   "parmesan cheese 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1563302391",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1563302391.jpg",
+  "truth": {
+   "kcal": 401.2,
+   "protein": 45.0,
+   "carbs": 22.4,
+   "fat": 14.1,
+   "mass": 311.0
+  },
+  "contents": [
+   "chicken 130 g",
+   "roasted potatoes 96 g",
+   "mushroom 63 g",
+   "wheat berry 13 g",
+   "spinach (raw) 3 g",
+   "olive oil 3 g",
+   "parsley 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562777099",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1562777099.jpg",
+  "truth": {
+   "kcal": 303.7,
+   "protein": 15.6,
+   "carbs": 23.1,
+   "fat": 16.9,
+   "mass": 306.0
+  },
+  "contents": [
+   "scrambled eggs 132 g",
+   "sweet potato 68 g",
+   "strawberries 65 g",
+   "brussels sprouts 38 g",
+   "olive oil 2 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1563898813",
+  "group": "7 und mehr",
+  "photo": "dish_1563898813.jpg",
+  "truth": {
+   "kcal": 626.5,
+   "protein": 37.7,
+   "carbs": 12.0,
+   "fat": 47.4,
+   "mass": 382.0
+  },
+  "contents": [
+   "scrambled eggs 210 g",
+   "broccoli 93 g",
+   "bacon 38 g",
+   "cucumbers 10 g",
+   "bell peppers 10 g",
+   "olive oil 8 g",
+   "radishes 8 g",
+   "vinegar 4 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1565896039",
+  "group": "7 und mehr",
+  "photo": "dish_1565896039.jpg",
+  "truth": {
+   "kcal": 352.5,
+   "protein": 20.7,
+   "carbs": 36.6,
+   "fat": 14.5,
+   "mass": 384.0
+  },
+  "contents": [
+   "green beans 97 g",
+   "quinoa 94 g",
+   "kale 66 g",
+   "chard 66 g",
+   "beef 43 g",
+   "millet 6 g",
+   "olive oil 6 g",
+   "shallots 3 g",
+   "bok choy 1 g",
+   "onions 1 g",
+   "spinach (cooked) 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562183201",
+  "group": "7 und mehr",
+  "photo": "dish_1562183201.jpg",
+  "truth": {
+   "kcal": 558.9,
+   "protein": 18.7,
+   "carbs": 66.2,
+   "fat": 25.5,
+   "mass": 425.0
+  },
+  "contents": [
+   "roasted potatoes 129 g",
+   "pizza 101 g",
+   "mushroom 75 g",
+   "green beans 64 g",
+   "spinach (raw) 23 g",
+   "arugula 14 g",
+   "olive oil 6 g",
+   "blueberries 6 g",
+   "chard 2 g",
+   "carrot 2 g",
+   "vinegar 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1561580659",
+  "group": "7 und mehr",
+  "photo": "dish_1561580659.jpg",
+  "truth": {
+   "kcal": 754.4,
+   "protein": 68.9,
+   "carbs": 16.3,
+   "fat": 43.8,
+   "mass": 480.0
+  },
+  "contents": [
+   "beef 247 g",
+   "cauliflower 81 g",
+   "millet 33 g",
+   "lettuce 32 g",
+   "shallots 16 g",
+   "cucumbers 16 g",
+   "onions 11 g",
+   "spinach (cooked) 8 g",
+   "bok choy 8 g",
+   "cherry tomatoes 8 g",
+   "vinaigrette 6 g",
+   "feta cheese 3 g",
+   "olives 3 g",
+   "bell peppers 3 g",
+   "olive oil 2 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "packung-40084725",
+  "group": "Verpackung",
+  "photo": "pack_40084725.jpg",
+  "truth": {
+   "kcal": 117.9,
+   "protein": 2.2,
+   "carbs": 8.3,
+   "fat": 7.8,
+   "mass": 28
+  },
+  "contents": [
+   "Milchschnitte Einzelpackung (Kinder) 28"
+  ],
+  "source": "Herstellerangabe 40084725"
+ },
+ {
+  "id": "packung-4056489040477",
+  "group": "Verpackung",
+  "photo": "pack_4056489040477.jpg",
+  "truth": {
+   "kcal": 275.5,
+   "protein": 13.9,
+   "carbs": 31.9,
+   "fat": 9.0,
+   "mass": 145
+  },
+  "contents": [
+   "Club sandwich thon crudités (SELECT & GO) 145"
+  ],
+  "source": "Herstellerangabe 4056489040477"
+ },
+ {
+  "id": "packung-4014500520582",
+  "group": "Verpackung",
+  "photo": "pack_4014500520582.jpg",
+  "truth": {
+   "kcal": 150.0,
+   "protein": 20.0,
+   "carbs": 10.2,
+   "fat": 3.0,
+   "mass": 200
+  },
+  "contents": [
+   "Protein-Pudding - Vanillegeschmack (Zott) 200"
+  ],
+  "source": "Herstellerangabe 4014500520582"
+ },
+ {
+  "id": "packung-40144450",
+  "group": "Verpackung",
+  "photo": "pack_40144450.jpg",
+  "truth": {
+   "kcal": 212.4,
+   "protein": 3.4,
+   "carbs": 20.9,
+   "fat": 12.6,
+   "mass": 40
+  },
+  "contents": [
+   "Knoppers Nussriegel Einzelpackung (Storck, Knoppers) 40"
+  ],
+  "source": "Herstellerangabe 40144450"
+ },
+ {
+  "id": "packung-5000157062673",
+  "group": "Verpackung",
+  "photo": "pack_5000157062673.jpg",
+  "truth": {
+   "kcal": 204.0,
+   "protein": 3.2,
+   "carbs": 27.2,
+   "fat": 8.4,
+   "mass": 400
+  },
+  "contents": [
+   "Suppe Cream of Tomato Soup (Heinz) 400"
+  ],
+  "source": "Herstellerangabe 5000157062673"
+ },
+ {
+  "id": "teller-1565021599",
+  "group": "1 Komponente",
+  "photo": "dish_1565021599.jpg",
+  "truth": {
+   "kcal": 207.0,
+   "protein": 39.8,
+   "carbs": 2.8,
+   "fat": 0.8,
+   "mass": 398.0
+  },
+  "contents": [
+   "egg whites 398 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1565974375",
+  "group": "1 Komponente",
+  "photo": "dish_1565974375.jpg",
+  "truth": {
+   "kcal": 459.8,
+   "protein": 31.5,
+   "carbs": 1.2,
+   "fat": 35.7,
+   "mass": 85.0
+  },
+  "contents": [
+   "bacon 85 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1558725193",
+  "group": "1 Komponente",
+  "photo": "dish_1558725193.jpg",
+  "truth": {
+   "kcal": 763.1,
+   "protein": 29.6,
+   "carbs": 30.0,
+   "fat": 65.3,
+   "mass": 132.0
+  },
+  "contents": [
+   "almonds 132 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1560442450",
+  "group": "1 Komponente",
+  "photo": "dish_1560442450.jpg",
+  "truth": {
+   "kcal": 87.8,
+   "protein": 14.9,
+   "carbs": 5.4,
+   "fat": 0.6,
+   "mass": 149.0
+  },
+  "contents": [
+   "yogurt 149 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1565898128",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1565898128.jpg",
+  "truth": {
+   "kcal": 209.0,
+   "protein": 24.3,
+   "carbs": 6.2,
+   "fat": 8.7,
+   "mass": 134.0
+  },
+  "contents": [
+   "salmon 97 g",
+   "brown rice 19 g",
+   "spinach (raw) 5 g",
+   "shallots 3 g",
+   "garlic 3 g",
+   "onions 2 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1558639752",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1558639752.jpg",
+  "truth": {
+   "kcal": 254.1,
+   "protein": 8.9,
+   "carbs": 32.4,
+   "fat": 13.2,
+   "mass": 220.0
+  },
+  "contents": [
+   "corn on the cob 110 g",
+   "cherry tomatoes 89 g",
+   "almonds 21 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562085185",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1562085185.jpg",
+  "truth": {
+   "kcal": 550.5,
+   "protein": 21.1,
+   "carbs": 28.8,
+   "fat": 39.4,
+   "mass": 227.0
+  },
+  "contents": [
+   "scrambled eggs 127 g",
+   "hash browns 83 g",
+   "bacon 17 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1559843690",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1559843690.jpg",
+  "truth": {
+   "kcal": 61.7,
+   "protein": 1.8,
+   "carbs": 14.1,
+   "fat": 0.3,
+   "mass": 134.0
+  },
+  "contents": [
+   "strawberries 77 g",
+   "potatoes 39 g",
+   "broccoli 18 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1560368464",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1560368464.jpg",
+  "truth": {
+   "kcal": 349.4,
+   "protein": 29.1,
+   "carbs": 16.8,
+   "fat": 18.1,
+   "mass": 275.0
+  },
+  "contents": [
+   "honeydew melons 137 g",
+   "pork 107 g",
+   "brown rice 14 g",
+   "cherry tomatoes 4 g",
+   "broccoli 4 g",
+   "olive oil 3 g",
+   "onions 1 g",
+   "pepper 1 g",
+   "garlic 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562775275",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1562775275.jpg",
+  "truth": {
+   "kcal": 173.7,
+   "protein": 4.6,
+   "carbs": 35.9,
+   "fat": 2.4,
+   "mass": 318.0
+  },
+  "contents": [
+   "oatmeal 136 g",
+   "cantaloupe 98 g",
+   "berries 84 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1556575273",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1556575273.jpg",
+  "truth": {
+   "kcal": 103.3,
+   "protein": 2.9,
+   "carbs": 10.6,
+   "fat": 6.9,
+   "mass": 152.0
+  },
+  "contents": [
+   "brussels sprouts 64 g",
+   "olives 62 g",
+   "celery 28 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1565897569",
+  "group": "2-3 Komponenten",
+  "photo": "dish_1565897569.jpg",
+  "truth": {
+   "kcal": 324.9,
+   "protein": 28.7,
+   "carbs": 5.6,
+   "fat": 21.2,
+   "mass": 150.0
+  },
+  "contents": [
+   "steak 110 g",
+   "wheat berry 22 g",
+   "cauliflower 15 g",
+   "garlic 1 g",
+   "lime 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562702091",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1562702091.jpg",
+  "truth": {
+   "kcal": 86.5,
+   "protein": 2.8,
+   "carbs": 9.1,
+   "fat": 5.1,
+   "mass": 214.0
+  },
+  "contents": [
+   "cauliflower 77 g",
+   "squash 61 g",
+   "cherry tomatoes 43 g",
+   "mixed greens 19 g",
+   "olive oil 4 g",
+   "cucumbers 4 g",
+   "carrot 2 g",
+   "vinegar 2 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562788816",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1562788816.jpg",
+  "truth": {
+   "kcal": 506.6,
+   "protein": 37.7,
+   "carbs": 44.3,
+   "fat": 24.3,
+   "mass": 320.0
+  },
+  "contents": [
+   "white rice 103 g",
+   "pork 97 g",
+   "fish 41 g",
+   "corn on the cob 39 g",
+   "brown rice 13 g",
+   "country rice 8 g",
+   "olive oil 3 g",
+   "cherry tomatoes 3 g",
+   "broccoli 3 g",
+   "onions 3 g",
+   "garlic 2 g",
+   "pepper 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562704640",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1562704640.jpg",
+  "truth": {
+   "kcal": 333.3,
+   "protein": 22.1,
+   "carbs": 26.9,
+   "fat": 14.8,
+   "mass": 275.0
+  },
+  "contents": [
+   "squash 88 g",
+   "cauliflower 62 g",
+   "cheese pizza 56 g",
+   "beef 52 g",
+   "millet 7 g",
+   "shallots 3 g",
+   "spinach (cooked) 2 g",
+   "onions 2 g",
+   "bok choy 2 g",
+   "olive oil 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562614121",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1562614121.jpg",
+  "truth": {
+   "kcal": 123.5,
+   "protein": 3.4,
+   "carbs": 8.7,
+   "fat": 9.4,
+   "mass": 155.0
+  },
+  "contents": [
+   "broccoli 67 g",
+   "spinach (raw) 56 g",
+   "olive oil 9 g",
+   "onions 9 g",
+   "cranberries 4 g",
+   "vinegar 4 g",
+   "apple 4 g",
+   "mustard 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1568401302",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1568401302.jpg",
+  "truth": {
+   "kcal": 716.5,
+   "protein": 44.7,
+   "carbs": 69.9,
+   "fat": 28.9,
+   "mass": 561.0
+  },
+  "contents": [
+   "tuna salad 228 g",
+   "fried rice 118 g",
+   "squash 113 g",
+   "carrot 75 g",
+   "avocado 25 g",
+   "olive oil 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1562949541",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1562949541.jpg",
+  "truth": {
+   "kcal": 494.2,
+   "protein": 31.7,
+   "carbs": 16.5,
+   "fat": 33.7,
+   "mass": 374.0
+  },
+  "contents": [
+   "scrambled eggs 185 g",
+   "berries 77 g",
+   "bok choy 70 g",
+   "turkey bacon 40 g",
+   "olive oil 2 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1560444815",
+  "group": "4-6 Komponenten",
+  "photo": "dish_1560444815.jpg",
+  "truth": {
+   "kcal": 495.1,
+   "protein": 25.7,
+   "carbs": 40.6,
+   "fat": 26.7,
+   "mass": 571.0
+  },
+  "contents": [
+   "honeydew melons 173 g",
+   "watermelon 170 g",
+   "scrambled eggs 123 g",
+   "pineapple 75 g",
+   "bacon 30 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1566333228",
+  "group": "7 und mehr",
+  "photo": "dish_1566333228.jpg",
+  "truth": {
+   "kcal": 498.5,
+   "protein": 37.9,
+   "carbs": 39.7,
+   "fat": 20.4,
+   "mass": 304.0
+  },
+  "contents": [
+   "cheese pizza 90 g",
+   "caesar salad 84 g",
+   "chicken 46 g",
+   "beef 38 g",
+   "millet 16 g",
+   "bell peppers 6 g",
+   "tomatoes 6 g",
+   "onions 4 g",
+   "shallots 3 g",
+   "olive oil 3 g",
+   "jalapenos 2 g",
+   "spinach (raw) 2 g",
+   "bok choy 1 g",
+   "spinach (cooked) 1 g",
+   "salt 1 g",
+   "garlic 1 g"
+  ],
+  "source": "Nutrition5k"
+ },
+ {
+  "id": "teller-1567525744",
+  "group": "7 und mehr",
+  "photo": "dish_1567525744.jpg",
+  "truth": {
+   "kcal": 679.3,
+   "protein": 18.3,
+   "carbs": 34.8,
+   "fat": 53.0,
+   "mass": 298.0
+  },
+  "contents": [
+   "scrambled eggs 114 g",
+   "hash browns 93 g",
+   "cucumbers 20 g",
+   "bell peppers 20 g",
+   "olive oil 16 g",
+   "radishes 16 g",
+   "bacon 10 g",
+   "vinegar 8 g"
+  ],
+  "source": "Nutrition5k"
+ }
+]

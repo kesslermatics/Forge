@@ -1,0 +1,2718 @@
+{
+ "set": "photo",
+ "results": [
+  {
+   "id": "teller-1558640074",
+   "items": [
+    {
+     "seen": "Apfel frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 52.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 116.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F110100",
+      "name": "Apfel roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 58.0,
+      "protein": 0.4,
+      "carbs": 11.7,
+      "fat": 0.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.25,
+   "parsed_after": 3.26,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1561393550",
+   "items": [
+    {
+     "seen": "Körniger Frischkäse",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 98.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 176.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "M711300",
+      "name": "Körniger Frischkäse mind. 20 % Fett i. Tr.",
+      "brand": null,
+      "unit": "g",
+      "kcal": 109.0,
+      "protein": 13.3,
+      "carbs": 3.6,
+      "fat": 4.3
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.26,
+   "parsed_after": 3.38,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1558373352",
+   "items": [
+    {
+     "seen": "Weintrauben",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 70.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F310100",
+      "name": "Weintraube roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 61.0,
+      "protein": 0.8,
+      "carbs": 12.2,
+      "fat": 0.3
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 5.73,
+   "parsed_after": 2.92,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1557853314",
+   "items": [
+    {
+     "seen": "Süßkartoffel gebacken",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 90.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 93.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "susskartoffel-gebacken",
+      "name": "Süßkartoffel gebacken",
+      "brand": null,
+      "unit": "g",
+      "kcal": 90.0,
+      "protein": 2.0,
+      "carbs": 20.7,
+      "fat": 0.15
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 5.89,
+   "parsed_after": 3.06,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1565637123",
+   "items": [
+    {
+     "seen": "Gemischter Salat mit Nudeln",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 85.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 114.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "gemischter-salat-mit-nudeln",
+      "name": "Gemischter Salat mit Nudeln",
+      "brand": null,
+      "unit": "g",
+      "kcal": 85.0,
+      "protein": 2.5,
+      "carbs": 11.0,
+      "fat": 3.2
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.07,
+   "parsed_after": 3.4,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1566328724",
+   "items": [
+    {
+     "seen": "Hähnchenbrust gebraten geschnitten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 165.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 167.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y562032",
+      "name": "Hähnchenbrustfilet gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 145.0,
+      "protein": 30.7,
+      "carbs": 0.0,
+      "fat": 2.4
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.44,
+   "parsed_after": 2.78,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1560442226",
+   "items": [
+    {
+     "seen": "Erdbeeren frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 32.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F301100",
+      "name": "Erdbeere roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 38.0,
+      "protein": 0.8,
+      "carbs": 5.9,
+      "fat": 0.4
+     }
+    },
+    {
+     "seen": "Heidelbeeren frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 57.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 35.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F304100",
+      "name": "Heidelbeere roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 61.0,
+      "protein": 0.5,
+      "carbs": 9.7,
+      "fat": 0.6
+     }
+    },
+    {
+     "seen": "Brombeeren frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 43.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 32.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F303100",
+      "name": "Brombeere roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 49.0,
+      "protein": 1.3,
+      "carbs": 10.2,
+      "fat": 0.2
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.03,
+   "parsed_after": 4.31,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1558632080",
+   "items": [
+    {
+     "seen": "Maiskolben gekocht",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 96.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 68.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "C341032",
+      "name": "Mais gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 88.0,
+      "protein": 2.3,
+      "carbs": 16.6,
+      "fat": 0.9
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.36,
+   "parsed_after": 3.39,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1559240875",
+   "items": [
+    {
+     "seen": "Birne",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 57.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 203.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F130100",
+      "name": "Birne roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 58.0,
+      "protein": 0.3,
+      "carbs": 13.2,
+      "fat": 0.3
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.85,
+   "parsed_after": 2.25,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1562602589",
+   "items": [
+    {
+     "seen": "Bratwurst gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 297.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 106.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y021312",
+      "name": "Bratwurst gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 252.0,
+      "protein": 12.6,
+      "carbs": 0.1,
+      "fat": 22.3
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.85,
+   "parsed_after": 4.19,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1561146758",
+   "items": [
+    {
+     "seen": "Bagel",
+     "brand": null,
+     "kind": "produkt",
+     "estimate": 275.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 85.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4065019012846",
+      "name": "Bagel",
+      "brand": "Gourmet",
+      "unit": "g",
+      "kcal": 272.0,
+      "protein": 9.4,
+      "carbs": 55.0,
+      "fat": 0.9
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 5.64,
+   "parsed_after": 3.03,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1560442374",
+   "items": [
+    {
+     "seen": "Grapefruitsaft",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 39.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 233.0,
+     "unit": "ml",
+     "food": {
+      "source": "bls",
+      "source_id": "F604600",
+      "name": "Grapefruitsaft",
+      "brand": null,
+      "unit": "g",
+      "kcal": 37.0,
+      "protein": 0.5,
+      "carbs": 7.3,
+      "fat": 0.1
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 5.75,
+   "parsed_after": 2.8,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1559841908",
+   "items": [
+    {
+     "seen": "Birne",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 57.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 150.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F130100",
+      "name": "Birne roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 58.0,
+      "protein": 0.3,
+      "carbs": 13.2,
+      "fat": 0.3
+     }
+    },
+    {
+     "seen": "Weintrauben rot",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 69.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 85.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F311100",
+      "name": "Weintraube rot, roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 80.0,
+      "protein": 0.6,
+      "carbs": 17.5,
+      "fat": 0.1
+     }
+    },
+    {
+     "seen": "Brokkoli gekocht",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 35.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 69.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G312132",
+      "name": "Broccoli gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 33.0,
+      "protein": 3.3,
+      "carbs": 2.5,
+      "fat": 0.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.52,
+   "parsed_after": 3.62,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1561049409",
+   "items": [
+    {
+     "seen": "Rührei",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 165.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 115.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y720143",
+      "name": "Rührei gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 203.0,
+      "protein": 12.9,
+      "carbs": 0.4,
+      "fat": 16.6
+     }
+    },
+    {
+     "seen": "Bacon gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 480.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 42.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "bacon-gebraten",
+      "name": "Bacon gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 480.0,
+      "protein": 30.0,
+      "carbs": 0.5,
+      "fat": 40.0
+     }
+    },
+    {
+     "seen": "Himbeeren frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 52.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 40.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F302100",
+      "name": "Himbeere roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 43.0,
+      "protein": 1.0,
+      "carbs": 5.2,
+      "fat": 0.3
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.48,
+   "parsed_after": 3.94,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1566923030",
+   "items": [
+    {
+     "seen": "Rösti gebraten",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 150.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "rosti-gebraten",
+      "name": "Rösti gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 150.0,
+      "protein": 2.0,
+      "carbs": 17.0,
+      "fat": 8.0
+     }
+    },
+    {
+     "seen": "Rührei",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 155.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 86.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y720163",
+      "name": "Rührei gebraten in Butter",
+      "brand": null,
+      "unit": "g",
+      "kcal": 172.0,
+      "protein": 13.3,
+      "carbs": 0.4,
+      "fat": 13.0
+     }
+    },
+    {
+     "seen": "Ananas frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 50.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 60.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F501100",
+      "name": "Ananas roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 46.0,
+      "protein": 0.5,
+      "carbs": 9.4,
+      "fat": 0.1
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.61,
+   "parsed_after": 3.56,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1564427455",
+   "items": [
+    {
+     "seen": "Hähnchenbrust gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 165.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 115.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y562032",
+      "name": "Hähnchenbrustfilet gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 145.0,
+      "protein": 30.7,
+      "carbs": 0.0,
+      "fat": 2.4
+     }
+    },
+    {
+     "seen": "Cherrytomaten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 18.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 55.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "cherrytomaten",
+      "name": "Cherrytomaten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 18.0,
+      "protein": 0.9,
+      "carbs": 2.8,
+      "fat": 0.2
+     }
+    },
+    {
+     "seen": "Kalamata-Oliven",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 235.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 48.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "kalamata-oliven",
+      "name": "Kalamata-Oliven",
+      "brand": null,
+      "unit": "g",
+      "kcal": 235.0,
+      "protein": 1.5,
+      "carbs": 1.0,
+      "fat": 24.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.73,
+   "parsed_after": 4.08,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1561739954",
+   "items": [
+    {
+     "seen": "Rührei",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 160.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 150.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y720163",
+      "name": "Rührei gebraten in Butter",
+      "brand": null,
+      "unit": "g",
+      "kcal": 172.0,
+      "protein": 13.3,
+      "carbs": 0.4,
+      "fat": 13.0
+     }
+    },
+    {
+     "seen": "Süßkartoffelwürfel gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 115.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 75.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "K420182",
+      "name": "Batate/Süßkartoffel, gebraten ohne Fett (Pfanne)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 135.0,
+      "protein": 1.9,
+      "carbs": 28.6,
+      "fat": 0.7
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 5.6,
+   "parsed_after": 2.74,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1566923004",
+   "items": [
+    {
+     "seen": "Rührei",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 154.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 85.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y720163",
+      "name": "Rührei gebraten in Butter",
+      "brand": null,
+      "unit": "g",
+      "kcal": 172.0,
+      "protein": 13.3,
+      "carbs": 0.4,
+      "fat": 13.0
+     }
+    },
+    {
+     "seen": "Ananas frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 50.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 68.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F501100",
+      "name": "Ananas roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 46.0,
+      "protein": 0.5,
+      "carbs": 9.4,
+      "fat": 0.1
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.26,
+   "parsed_after": 3.71,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1566851616",
+   "items": [
+    {
+     "seen": "Pizza Margherita",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 250.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 95.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X912033",
+      "name": "Pizza Margherita (mit Tomatensauce, Mozzarella)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 238.0,
+      "protein": 7.8,
+      "carbs": 20.0,
+      "fat": 13.6
+     }
+    },
+    {
+     "seen": "Caesar Salad mit Dressing und Croutons",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 135.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 115.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "caesar-salad-mit-dressing-und-croutons",
+      "name": "Caesar Salad mit Dressing und Croutons",
+      "brand": null,
+      "unit": "g",
+      "kcal": 135.0,
+      "protein": 3.5,
+      "carbs": 6.5,
+      "fat": 10.5
+     }
+    },
+    {
+     "seen": "Brokkoli gekocht",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 35.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 38.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G312132",
+      "name": "Broccoli gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 33.0,
+      "protein": 3.3,
+      "carbs": 2.5,
+      "fat": 0.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.66,
+   "parsed_after": 3.69,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1562871408",
+   "items": [
+    {
+     "seen": "Pizza Margherita",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 250.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 68.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X912033",
+      "name": "Pizza Margherita (mit Tomatensauce, Mozzarella)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 238.0,
+      "protein": 7.8,
+      "carbs": 20.0,
+      "fat": 13.6
+     }
+    },
+    {
+     "seen": "Weißer Reis gekocht",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 130.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "C352032",
+      "name": "Reis poliert, gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 117.0,
+      "protein": 3.3,
+      "carbs": 24.8,
+      "fat": 0.3
+     }
+    },
+    {
+     "seen": "Zucchini und gelbe Zucchini gebraten",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 55.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 60.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "zucchini-und-gelbe-zucchini-gebraten",
+      "name": "Zucchini und gelbe Zucchini gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 55.0,
+      "protein": 1.5,
+      "carbs": 3.5,
+      "fat": 3.8
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.02,
+   "parsed_after": 4.35,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1565884766",
+   "items": [
+    {
+     "seen": "Eiklar gestockt",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 52.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 320.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "E113132",
+      "name": "Hühnerei Eiklar, gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 42.0,
+      "protein": 9.9,
+      "carbs": 0.4,
+      "fat": 0.0
+     }
+    },
+    {
+     "seen": "Waffel",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 320.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 130.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "waffel",
+      "name": "Waffel",
+      "brand": null,
+      "unit": "g",
+      "kcal": 320.0,
+      "protein": 6.0,
+      "carbs": 43.0,
+      "fat": 14.0
+     }
+    },
+    {
+     "seen": "Wassermelone",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 30.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 96.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F535100",
+      "name": "Wassermelone roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 35.0,
+      "protein": 0.6,
+      "carbs": 7.0,
+      "fat": 0.4
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.29,
+   "parsed_after": 3.59,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1559845399",
+   "items": [
+    {
+     "seen": "Mandarine",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 50.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 65.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F606100",
+      "name": "Mandarine roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 53.0,
+      "protein": 1.0,
+      "carbs": 10.1,
+      "fat": 0.3
+     }
+    },
+    {
+     "seen": "Bratkartoffeln",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 130.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "bratkartoffeln",
+      "name": "Bratkartoffeln",
+      "brand": null,
+      "unit": "g",
+      "kcal": 130.0,
+      "protein": 2.5,
+      "carbs": 18.0,
+      "fat": 4.8
+     }
+    },
+    {
+     "seen": "Erdbeeren",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 32.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 33.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F301100",
+      "name": "Erdbeere roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 38.0,
+      "protein": 0.8,
+      "carbs": 5.9,
+      "fat": 0.4
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 5.74,
+   "parsed_after": 2.81,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1560444616",
+   "items": [
+    {
+     "seen": "Rührei",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 155.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 110.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y720163",
+      "name": "Rührei gebraten in Butter",
+      "brand": null,
+      "unit": "g",
+      "kcal": 172.0,
+      "protein": 13.3,
+      "carbs": 0.4,
+      "fat": 13.0
+     }
+    },
+    {
+     "seen": "Erdbeeren frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 32.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F301100",
+      "name": "Erdbeere roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 38.0,
+      "protein": 0.8,
+      "carbs": 5.9,
+      "fat": 0.4
+     }
+    },
+    {
+     "seen": "Süßkartoffel geröstet",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 115.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 50.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "susskartoffel-gerostet",
+      "name": "Süßkartoffel geröstet",
+      "brand": null,
+      "unit": "g",
+      "kcal": 115.0,
+      "protein": 1.8,
+      "carbs": 22.0,
+      "fat": 2.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.95,
+   "parsed_after": 4.0,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1562009006",
+   "items": [
+    {
+     "seen": "Caesar Salad mit Dressing",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 145.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 130.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "caesar-salad-mit-dressing",
+      "name": "Caesar Salad mit Dressing",
+      "brand": null,
+      "unit": "g",
+      "kcal": 145.0,
+      "protein": 3.5,
+      "carbs": 4.5,
+      "fat": 12.0
+     }
+    },
+    {
+     "seen": "Hähnchenfleisch gebraten mit Krautsalat",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 180.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 140.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "hahnchenfleisch-gebraten-mit-krautsalat",
+      "name": "Hähnchenfleisch gebraten mit Krautsalat",
+      "brand": null,
+      "unit": "g",
+      "kcal": 180.0,
+      "protein": 18.0,
+      "carbs": 6.0,
+      "fat": 9.5
+     }
+    },
+    {
+     "seen": "Pizza Salami",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 270.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 53.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X914133",
+      "name": "Pizza Salame (mit Tomatensauce, Mozzarella, Salami, Oliven, Peperoni)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 251.0,
+      "protein": 9.6,
+      "carbs": 16.0,
+      "fat": 16.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.42,
+   "parsed_after": 4.38,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1561747075",
+   "items": [
+    {
+     "seen": "Hähnchengeschnetzeltes in Tomatensoße",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 115.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 301.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "hahnchengeschnetzeltes-in-tomatensosse",
+      "name": "Hähnchengeschnetzeltes in Tomatensoße",
+      "brand": null,
+      "unit": "g",
+      "kcal": 115.0,
+      "protein": 14.5,
+      "carbs": 4.2,
+      "fat": 4.1
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 5.39,
+   "parsed_after": 2.42,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1561405887",
+   "items": [
+    {
+     "seen": "Pizza Margherita",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 250.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 40.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X912033",
+      "name": "Pizza Margherita (mit Tomatensauce, Mozzarella)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 238.0,
+      "protein": 7.8,
+      "carbs": 20.0,
+      "fat": 13.6
+     }
+    },
+    {
+     "seen": "Hähnchenfleisch gebraten",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 165.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 54.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "V413182",
+      "name": "Hähnchen Fleisch, ohne Haut, gebraten ohne Fett (Pfanne)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 156.0,
+      "protein": 27.5,
+      "carbs": 0.0,
+      "fat": 5.1
+     }
+    },
+    {
+     "seen": "Möhren gebraten",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 60.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 45.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G620182",
+      "name": "Karotte/Möhre, gebraten ohne Fett (Pfanne)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 74.0,
+      "protein": 1.6,
+      "carbs": 12.0,
+      "fat": 0.7
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 8.28,
+   "parsed_after": 4.38,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1561576916",
+   "items": [
+    {
+     "seen": "Rauke-Salat mit Dressing",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 78.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 55.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "rauke-salat-mit-dressing",
+      "name": "Rauke-Salat mit Dressing",
+      "brand": null,
+      "unit": "g",
+      "kcal": 78.0,
+      "protein": 1.8,
+      "carbs": 2.5,
+      "fat": 6.8
+     }
+    },
+    {
+     "seen": "Aubergine gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 95.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 43.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "aubergine-gebraten",
+      "name": "Aubergine gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 95.0,
+      "protein": 1.2,
+      "carbs": 4.0,
+      "fat": 8.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.43,
+   "parsed_after": 3.83,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1562788032",
+   "items": [
+    {
+     "seen": "Schweinebraten Scheibe gegart",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 165.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 60.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "schweinebraten-scheibe-gegart",
+      "name": "Schweinebraten Scheibe gegart",
+      "brand": null,
+      "unit": "g",
+      "kcal": 165.0,
+      "protein": 28.0,
+      "carbs": 0.0,
+      "fat": 5.8
+     }
+    },
+    {
+     "seen": "Cantaloupe-Melone gewürfelt",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 34.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 75.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F532100",
+      "name": "Netzmelone/Cantaloupmelone, roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 25.0,
+      "protein": 0.8,
+      "carbs": 4.5,
+      "fat": 0.2
+     }
+    },
+    {
+     "seen": "Aubergine gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 85.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 45.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "aubergine-gebraten",
+      "name": "Aubergine gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 85.0,
+      "protein": 1.2,
+      "carbs": 4.5,
+      "fat": 6.5
+     }
+    },
+    {
+     "seen": "Römersalat mit Dressing",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 95.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 34.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "romersalat-mit-dressing",
+      "name": "Römersalat mit Dressing",
+      "brand": null,
+      "unit": "g",
+      "kcal": 95.0,
+      "protein": 1.5,
+      "carbs": 3.0,
+      "fat": 8.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.02,
+   "parsed_after": 4.63,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1568048053",
+   "items": [
+    {
+     "seen": "Rührei",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 150.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 160.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y720163",
+      "name": "Rührei gebraten in Butter",
+      "brand": null,
+      "unit": "g",
+      "kcal": 172.0,
+      "protein": 13.3,
+      "carbs": 0.4,
+      "fat": 13.0
+     }
+    },
+    {
+     "seen": "Brokkoli gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 55.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 65.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "brokkoli-gebraten",
+      "name": "Brokkoli gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 55.0,
+      "protein": 3.0,
+      "carbs": 4.0,
+      "fat": 2.8
+     }
+    },
+    {
+     "seen": "Bratwurst gebraten in Stücken",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 290.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 65.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y021312",
+      "name": "Bratwurst gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 252.0,
+      "protein": 12.6,
+      "carbs": 0.1,
+      "fat": 22.3
+     }
+    },
+    {
+     "seen": "Veganer Bacon gebraten",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 210.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 66.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "veganer-bacon-gebraten",
+      "name": "Veganer Bacon gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 210.0,
+      "protein": 18.0,
+      "carbs": 6.0,
+      "fat": 12.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.59,
+   "parsed_after": 4.6,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1565383128",
+   "items": [
+    {
+     "seen": "Babyspinat frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 23.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G211100",
+      "name": "Spinat roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 18.0,
+      "protein": 2.1,
+      "carbs": 0.9,
+      "fat": 0.3
+     }
+    },
+    {
+     "seen": "Gurke",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 15.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 70.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G520100",
+      "name": "Gurke roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 16.0,
+      "protein": 1.1,
+      "carbs": 2.0,
+      "fat": 0.2
+     }
+    },
+    {
+     "seen": "Hähnchenbrust gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 165.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 150.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y562032",
+      "name": "Hähnchenbrustfilet gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 145.0,
+      "protein": 30.7,
+      "carbs": 0.0,
+      "fat": 2.4
+     }
+    },
+    {
+     "seen": "Kalamata Oliven",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 230.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 60.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "kalamata-oliven",
+      "name": "Kalamata Oliven",
+      "brand": null,
+      "unit": "g",
+      "kcal": 230.0,
+      "protein": 1.5,
+      "carbs": 4.0,
+      "fat": 24.0
+     }
+    },
+    {
+     "seen": "Parmesankäse gehobelt",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 431.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 40.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "M306400",
+      "name": "Parmesan mind. 30 % Fett i. Tr.",
+      "brand": null,
+      "unit": "g",
+      "kcal": 391.0,
+      "protein": 35.6,
+      "carbs": 0.1,
+      "fat": 27.4
+     }
+    },
+    {
+     "seen": "Salatdressing Balsamico-Vinaigrette",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 290.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 56.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "salatdressing-balsamico-vinaigrette",
+      "name": "Salatdressing Balsamico-Vinaigrette",
+      "brand": null,
+      "unit": "g",
+      "kcal": 290.0,
+      "protein": 0.5,
+      "carbs": 10.0,
+      "fat": 28.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 9.4,
+   "parsed_after": 5.56,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1567785709",
+   "items": [
+    {
+     "seen": "Blattsalat mit Karottenstreifen",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 45.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 40.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "blattsalat-mit-karottenstreifen",
+      "name": "Blattsalat mit Karottenstreifen",
+      "brand": null,
+      "unit": "g",
+      "kcal": 45.0,
+      "protein": 1.2,
+      "carbs": 3.5,
+      "fat": 2.5
+     }
+    },
+    {
+     "seen": "Erdbeeren",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 32.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 45.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F301100",
+      "name": "Erdbeere roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 38.0,
+      "protein": 0.8,
+      "carbs": 5.9,
+      "fat": 0.4
+     }
+    },
+    {
+     "seen": "Ananas frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 50.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 38.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F501100",
+      "name": "Ananas roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 46.0,
+      "protein": 0.5,
+      "carbs": 9.4,
+      "fat": 0.1
+     }
+    },
+    {
+     "seen": "Heidelbeeren",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 57.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 15.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F304100",
+      "name": "Heidelbeere roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 61.0,
+      "protein": 0.5,
+      "carbs": 9.7,
+      "fat": 0.6
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.22,
+   "parsed_after": 4.47,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1567022296",
+   "items": [
+    {
+     "seen": "Hähnchenbrustfilet gegart gewürfelt",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 130.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 250.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "V416132",
+      "name": "Hähnchen Brustfilet, gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 116.0,
+      "protein": 26.2,
+      "carbs": 0.0,
+      "fat": 1.2
+     }
+    },
+    {
+     "seen": "Rote Zwiebel frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 40.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 114.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G480100",
+      "name": "Speisezwiebel roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 34.0,
+      "protein": 1.2,
+      "carbs": 6.0,
+      "fat": 0.1
+     }
+    },
+    {
+     "seen": "Möhren geraspelt",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 39.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "mohren-geraspelt",
+      "name": "Möhren geraspelt",
+      "brand": null,
+      "unit": "g",
+      "kcal": 39.0,
+      "protein": 0.9,
+      "carbs": 6.8,
+      "fat": 0.2
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.16,
+   "parsed_after": 3.85,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1565033265",
+   "items": [
+    {
+     "seen": "Brokkoli gekocht",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 35.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 180.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G312132",
+      "name": "Broccoli gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 33.0,
+      "protein": 3.3,
+      "carbs": 2.5,
+      "fat": 0.5
+     }
+    },
+    {
+     "seen": "Hähnchenbrustfilet gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 165.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 140.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y562032",
+      "name": "Hähnchenbrustfilet gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 145.0,
+      "protein": 30.7,
+      "carbs": 0.0,
+      "fat": 2.4
+     }
+    },
+    {
+     "seen": "Kidneybohnen gegart",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 115.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "H742132",
+      "name": "Kidneybohne reif, gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 129.0,
+      "protein": 8.6,
+      "carbs": 15.2,
+      "fat": 1.0
+     }
+    },
+    {
+     "seen": "Blattsalat",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 17.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 130.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G108100",
+      "name": "Schnittsalat/Pflücksalat, roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 15.0,
+      "protein": 1.2,
+      "carbs": 1.3,
+      "fat": 0.1
+     }
+    },
+    {
+     "seen": "Erdnuss-Sauce",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 210.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 75.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "erdnuss-sauce",
+      "name": "Erdnuss-Sauce",
+      "brand": null,
+      "unit": "g",
+      "kcal": 210.0,
+      "protein": 5.5,
+      "carbs": 12.0,
+      "fat": 15.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.84,
+   "parsed_after": 4.32,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1558722473",
+   "items": [
+    {
+     "seen": "Apfel frisch",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 52.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 130.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F110100",
+      "name": "Apfel roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 58.0,
+      "protein": 0.4,
+      "carbs": 11.7,
+      "fat": 0.5
+     }
+    },
+    {
+     "seen": "Blumenkohl roh",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 25.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G311100",
+      "name": "Blumenkohl roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 35.0,
+      "protein": 2.4,
+      "carbs": 5.3,
+      "fat": 0.3
+     }
+    },
+    {
+     "seen": "Karotte roh",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 39.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 90.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G620100",
+      "name": "Karotte/Möhre, roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 40.0,
+      "protein": 0.8,
+      "carbs": 6.5,
+      "fat": 0.4
+     }
+    },
+    {
+     "seen": "Cherrytomaten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 18.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 59.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "cherrytomaten",
+      "name": "Cherrytomaten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 18.0,
+      "protein": 0.9,
+      "carbs": 2.8,
+      "fat": 0.2
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.12,
+   "parsed_after": 4.03,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1561666897",
+   "items": [
+    {
+     "seen": "Caesar Salad mit Dressing",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 135.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "caesar-salad-mit-dressing",
+      "name": "Caesar Salad mit Dressing",
+      "brand": null,
+      "unit": "g",
+      "kcal": 135.0,
+      "protein": 2.5,
+      "carbs": 4.0,
+      "fat": 12.0
+     }
+    },
+    {
+     "seen": "Blattsalat mit Spinat und Gurke",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 45.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 60.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "blattsalat-mit-spinat-und-gurke",
+      "name": "Blattsalat mit Spinat und Gurke",
+      "brand": null,
+      "unit": "g",
+      "kcal": 45.0,
+      "protein": 1.8,
+      "carbs": 3.5,
+      "fat": 2.5
+     }
+    },
+    {
+     "seen": "Maiskolben gekocht",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 96.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 70.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "C341032",
+      "name": "Mais gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 88.0,
+      "protein": 2.3,
+      "carbs": 16.6,
+      "fat": 0.9
+     }
+    },
+    {
+     "seen": "Pizza Margherita",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 250.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 62.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X912033",
+      "name": "Pizza Margherita (mit Tomatensauce, Mozzarella)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 238.0,
+      "protein": 7.8,
+      "carbs": 20.0,
+      "fat": 13.6
+     }
+    },
+    {
+     "seen": "Hähnchenunterschenkel gegart",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 180.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 50.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "V4B5162",
+      "name": "Hähnchen Unterschenkel, mit Haut, gebraten ohne Fett (Ofen)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 174.0,
+      "protein": 24.4,
+      "carbs": 0.0,
+      "fat": 8.5
+     }
+    },
+    {
+     "seen": "Schweinefleischstreifen gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 210.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "schweinefleischstreifen-gebraten",
+      "name": "Schweinefleischstreifen gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 210.0,
+      "protein": 26.0,
+      "carbs": 1.0,
+      "fat": 11.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 8.58,
+   "parsed_after": 5.2,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1562784388",
+   "items": [
+    {
+     "seen": "Bulgur zubereitet",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 125.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 110.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "C119132",
+      "name": "Bulgur (Hartweizen) gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 152.0,
+      "protein": 5.5,
+      "carbs": 29.1,
+      "fat": 0.9
+     }
+    },
+    {
+     "seen": "Gemischter Salat mit Dressing",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 65.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 75.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "gemischter-salat-mit-dressing",
+      "name": "Gemischter Salat mit Dressing",
+      "brand": null,
+      "unit": "g",
+      "kcal": 65.0,
+      "protein": 1.5,
+      "carbs": 4.0,
+      "fat": 4.8
+     }
+    },
+    {
+     "seen": "Auberginen gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 85.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 65.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "auberginen-gebraten",
+      "name": "Auberginen gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 85.0,
+      "protein": 1.2,
+      "carbs": 4.5,
+      "fat": 6.5
+     }
+    },
+    {
+     "seen": "Cannelloni mit Tomatensoße",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 145.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 70.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "cannelloni-mit-tomatensosse",
+      "name": "Cannelloni mit Tomatensoße",
+      "brand": null,
+      "unit": "g",
+      "kcal": 145.0,
+      "protein": 5.5,
+      "carbs": 16.0,
+      "fat": 6.5
+     }
+    },
+    {
+     "seen": "Maiskolben gegart",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 96.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 38.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "C341032",
+      "name": "Mais gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 88.0,
+      "protein": 2.3,
+      "carbs": 16.6,
+      "fat": 0.9
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 8.52,
+   "parsed_after": 4.74,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1566502315",
+   "items": [
+    {
+     "seen": "Caesar Salad mit Dressing und Croutons",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 145.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 210.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "caesar-salad-mit-dressing-und-croutons",
+      "name": "Caesar Salad mit Dressing und Croutons",
+      "brand": null,
+      "unit": "g",
+      "kcal": 145.0,
+      "protein": 3.5,
+      "carbs": 7.0,
+      "fat": 11.5
+     }
+    },
+    {
+     "seen": "Hähnchenbrust überbacken",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 175.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 150.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "hahnchenbrust-uberbacken",
+      "name": "Hähnchenbrust überbacken",
+      "brand": null,
+      "unit": "g",
+      "kcal": 175.0,
+      "protein": 24.0,
+      "carbs": 3.5,
+      "fat": 7.0
+     }
+    },
+    {
+     "seen": "Bratkartoffeln mit Zwiebeln und Kräutern",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 140.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 135.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "bratkartoffeln-mit-zwiebeln-und-krautern",
+      "name": "Bratkartoffeln mit Zwiebeln und Kräutern",
+      "brand": null,
+      "unit": "g",
+      "kcal": 140.0,
+      "protein": 2.5,
+      "carbs": 18.0,
+      "fat": 6.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 6.55,
+   "parsed_after": 3.43,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1563565415",
+   "items": [
+    {
+     "seen": "Pak Choi gebraten",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 45.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 90.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "pak-choi-gebraten",
+      "name": "Pak Choi gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 45.0,
+      "protein": 1.5,
+      "carbs": 2.2,
+      "fat": 3.2
+     }
+    },
+    {
+     "seen": "Fischfilet gedämpft",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 105.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 65.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "fischfilet-gedampft",
+      "name": "Fischfilet gedämpft",
+      "brand": null,
+      "unit": "g",
+      "kcal": 105.0,
+      "protein": 18.0,
+      "carbs": 0.0,
+      "fat": 3.5
+     }
+    },
+    {
+     "seen": "Maiskolben gekocht",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 95.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 65.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "C341032",
+      "name": "Mais gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 88.0,
+      "protein": 2.3,
+      "carbs": 16.6,
+      "fat": 0.9
+     }
+    },
+    {
+     "seen": "Hackbraten",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 215.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 64.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "hackbraten",
+      "name": "Hackbraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 215.0,
+      "protein": 14.5,
+      "carbs": 6.0,
+      "fat": 14.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.71,
+   "parsed_after": 4.73,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1565898432",
+   "items": [
+    {
+     "seen": "Rucola Salat mit Dressing",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 65.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "rucola-salat-mit-dressing",
+      "name": "Rucola Salat mit Dressing",
+      "brand": null,
+      "unit": "g",
+      "kcal": 65.0,
+      "protein": 1.8,
+      "carbs": 2.5,
+      "fat": 5.2
+     }
+    },
+    {
+     "seen": "Grüne Bohnen gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 55.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 52.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X571163",
+      "name": "Grüne Bohnen gekocht, in Butter geschwenkt",
+      "brand": null,
+      "unit": "g",
+      "kcal": 63.0,
+      "protein": 2.1,
+      "carbs": 3.2,
+      "fat": 4.3
+     }
+    },
+    {
+     "seen": "Reis mit Blattspinat",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 125.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 75.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "reis-mit-blattspinat",
+      "name": "Reis mit Blattspinat",
+      "brand": null,
+      "unit": "g",
+      "kcal": 125.0,
+      "protein": 2.8,
+      "carbs": 19.0,
+      "fat": 3.5
+     }
+    },
+    {
+     "seen": "Hackfleischauflauf mit Gemüse",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 160.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 75.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "hackfleischauflauf-mit-gemuse",
+      "name": "Hackfleischauflauf mit Gemüse",
+      "brand": null,
+      "unit": "g",
+      "kcal": 160.0,
+      "protein": 11.5,
+      "carbs": 4.5,
+      "fat": 10.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 7.8,
+   "parsed_after": 4.67,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "teller-1567789256",
+   "items": [
+    {
+     "seen": "Rührei",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 150.0,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 130.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y720163",
+      "name": "Rührei gebraten in Butter",
+      "brand": null,
+      "unit": "g",
+      "kcal": 172.0,
+      "protein": 13.3,
+      "carbs": 0.4,
+      "fat": 13.0
+     }
+    },
+    {
+     "seen": "Bratwurst gebraten geschnitten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 290.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Y021312",
+      "name": "Bratwurst gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 252.0,
+      "protein": 12.6,
+      "carbs": 0.1,
+      "fat": 22.3
+     }
+    },
+    {
+     "seen": "Bacon gebraten",
+     "brand": null,
+     "kind": "zutat",
+     "estimate": 480.0,
+     "status": "estimate",
+     "skipped": false,
+     "amount": 35.0,
+     "unit": "g",
+     "food": {
+      "source": "estimate",
+      "source_id": "bacon-gebraten",
+      "name": "Bacon gebraten",
+      "brand": null,
+      "unit": "g",
+      "kcal": 480.0,
+      "protein": 30.0,
+      "carbs": 0.5,
+      "fat": 40.0
+     }
+    },
+    {
+     "seen": "Gemischter Salat",
+     "brand": null,
+     "kind": "gericht",
+     "estimate": 25.0,
+     "status": "found",
+     "skipped": false,
+     "amount": 54.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X201160",
+      "name": "Gemischter Salat ohne Salatmarinade",
+      "brand": null,
+      "unit": "g",
+      "kcal": 22.0,
+      "protein": 1.6,
+      "carbs": 2.4,
+      "fat": 0.2
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 8.52,
+   "parsed_after": 4.36,
+   "attempts": 1,
+   "network_failure": false
+  }
+ ],
+ "calls": 80,
+ "cost": 0.1449,
+ "cut_off": 0
+}

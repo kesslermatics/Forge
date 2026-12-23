@@ -1,0 +1,756 @@
+[
+ {
+  "id": "haehnchen",
+  "group": "Grundzutat mit Gramm",
+  "input": "200 g Hähnchenbrust, roh gewogen",
+  "truth": {
+   "kcal": 218.0,
+   "protein": 46.5,
+   "carbs": 0.0,
+   "fat": 3.6,
+   "mass": 200
+  },
+  "source": [
+   "BLS V416100: Hähnchen Brustfilet, roh 109 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "couscous",
+  "group": "Grundzutat mit Gramm",
+  "input": "200g gekochter Couscous",
+  "truth": {
+   "kcal": 312.0,
+   "protein": 9.8,
+   "carbs": 62.1,
+   "fat": 1.4,
+   "mass": 200
+  },
+  "source": [
+   "BLS C119232: Couscous (Hartweizen) gekocht 156 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "haferflocken",
+  "group": "Grundzutat mit Gramm",
+  "input": "80 g Haferflocken",
+  "truth": {
+   "kcal": 278.4,
+   "protein": 10.6,
+   "carbs": 42.6,
+   "fat": 5.3,
+   "mass": 80
+  },
+  "source": [
+   "BLS C133000: Hafer Flocken 348 kcal/100, 80 g"
+  ]
+ },
+ {
+  "id": "magerquark",
+  "group": "Grundzutat mit Gramm",
+  "input": "250g Magerquark",
+  "truth": {
+   "kcal": 165.0,
+   "protein": 29.6,
+   "carbs": 9.2,
+   "fat": 0.5,
+   "mass": 250
+  },
+  "source": [
+   "BLS M713100: Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr. 66 kcal/100, 250 g"
+  ]
+ },
+ {
+  "id": "kartoffeln",
+  "group": "Grundzutat mit Gramm",
+  "input": "300 g gekochte Kartoffeln",
+  "truth": {
+   "kcal": 228.0,
+   "protein": 6.0,
+   "carbs": 47.5,
+   "fat": 0.3,
+   "mass": 300
+  },
+  "source": [
+   "BLS K110132: Kartoffel geschält, gekocht 76 kcal/100, 300 g"
+  ]
+ },
+ {
+  "id": "linsen",
+  "group": "Grundzutat mit Gramm",
+  "input": "100 g rote Linsen, trocken gewogen",
+  "truth": {
+   "kcal": 334.0,
+   "protein": 25.6,
+   "carbs": 48.8,
+   "fat": 2.2,
+   "mass": 100
+  },
+  "source": [
+   "BLS H730000: Linse rot reif 334 kcal/100, 100 g"
+  ]
+ },
+ {
+  "id": "walnuesse",
+  "group": "Grundzutat mit Gramm",
+  "input": "30g Walnüsse",
+  "truth": {
+   "kcal": 216.3,
+   "protein": 4.8,
+   "carbs": 0.9,
+   "fat": 21.2,
+   "mass": 30
+  },
+  "source": [
+   "BLS H120100: Walnuss 721 kcal/100, 30 g"
+  ]
+ },
+ {
+  "id": "lachs",
+  "group": "Grundzutat mit Gramm",
+  "input": "125 g Lachsfilet gebraten",
+  "truth": {
+   "kcal": 260.0,
+   "protein": 29.5,
+   "carbs": 0.0,
+   "fat": 15.8,
+   "mass": 125
+  },
+  "source": [
+   "BLS T410082: Lachs gebraten ohne Fett (Pfanne) 208 kcal/100, 125 g"
+  ]
+ },
+ {
+  "id": "brokkoli",
+  "group": "Grundzutat mit Gramm",
+  "input": "200 g Brokkoli gekocht",
+  "truth": {
+   "kcal": 66.0,
+   "protein": 6.6,
+   "carbs": 5.0,
+   "fat": 1.0,
+   "mass": 200
+  },
+  "source": [
+   "BLS G312132: Broccoli gekocht 33 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "vollkornbrot",
+  "group": "Grundzutat mit Gramm",
+  "input": "60 g Roggenvollkornbrot",
+  "truth": {
+   "kcal": 115.8,
+   "protein": 3.6,
+   "carbs": 19.5,
+   "fat": 1.1,
+   "mass": 60
+  },
+  "source": [
+   "BLS B121000: Roggenvollkornbrot 193 kcal/100, 60 g"
+  ]
+ },
+ {
+  "id": "rinderhack",
+  "group": "Grundzutat mit Gramm",
+  "input": "100 g Rinderhackfleisch roh",
+  "truth": {
+   "kcal": 224.0,
+   "protein": 19.1,
+   "carbs": 0.0,
+   "fat": 16.4,
+   "mass": 100
+  },
+  "source": [
+   "BLS U010100: Rind Hackfleisch, roh 224 kcal/100, 100 g"
+  ]
+ },
+ {
+  "id": "vollkornnudeln",
+  "group": "Grundzutat mit Gramm",
+  "input": "150 g Vollkornnudeln, gekocht gewogen",
+  "truth": {
+   "kcal": 195.0,
+   "protein": 8.1,
+   "carbs": 33.9,
+   "fat": 1.7,
+   "mass": 150
+  },
+  "source": [
+   "BLS E500032: Vollkornteigwaren eifrei, gekocht 130 kcal/100, 150 g"
+  ]
+ },
+ {
+  "id": "eier",
+  "group": "Haushaltsmenge",
+  "input": "zwei gekochte Eier",
+  "truth": {
+   "kcal": 149.8,
+   "protein": 14.7,
+   "carbs": 0.4,
+   "fat": 10.0,
+   "mass": 104
+  },
+  "source": [
+   "BLS E111132: Hühnerei gekocht 144 kcal/100, 104 g"
+  ]
+ },
+ {
+  "id": "banane",
+  "group": "Haushaltsmenge",
+  "input": "eine Banane",
+  "truth": {
+   "kcal": 94.8,
+   "protein": 1.6,
+   "carbs": 19.1,
+   "fat": 0.5,
+   "mass": 120
+  },
+  "source": [
+   "BLS F503100: Banane roh 79 kcal/100, 120 g"
+  ]
+ },
+ {
+  "id": "apfel",
+  "group": "Haushaltsmenge",
+  "input": "ein Apfel",
+  "truth": {
+   "kcal": 87.0,
+   "protein": 0.6,
+   "carbs": 17.6,
+   "fat": 0.8,
+   "mass": 150
+  },
+  "source": [
+   "BLS F110100: Apfel roh 58 kcal/100, 150 g"
+  ]
+ },
+ {
+  "id": "olivenoel",
+  "group": "Haushaltsmenge",
+  "input": "1 EL Olivenöl",
+  "truth": {
+   "kcal": 107.9,
+   "protein": 0.0,
+   "carbs": 0.0,
+   "fat": 12.0,
+   "mass": 12
+  },
+  "source": [
+   "BLS Q120000: Olivenöl 899 kcal/100, 12 g"
+  ]
+ },
+ {
+  "id": "butterkaese",
+  "group": "Haushaltsmenge",
+  "input": "eine Scheibe Butterkäse",
+  "truth": {
+   "kcal": 104.1,
+   "protein": 6.4,
+   "carbs": 0.0,
+   "fat": 8.6,
+   "mass": 30
+  },
+  "source": [
+   "BLS M501700: Butterkäse mind. 50 % Fett i. Tr. 347 kcal/100, 30 g"
+  ]
+ },
+ {
+  "id": "milch",
+  "group": "Haushaltsmenge",
+  "input": "ein Glas Vollmilch (200 ml)",
+  "truth": {
+   "kcal": 127.7,
+   "protein": 7.3,
+   "carbs": 8.3,
+   "fat": 7.2,
+   "mass": 206
+  },
+  "source": [
+   "BLS M111300: Vollmilch frisch, 3,5 % Fett, pasteurisiert 62 kcal/100, 206 g"
+  ]
+ },
+ {
+  "id": "mandeln",
+  "group": "Haushaltsmenge",
+  "input": "eine Handvoll Mandeln",
+  "truth": {
+   "kcal": 163.2,
+   "protein": 6.7,
+   "carbs": 1.2,
+   "fat": 14.0,
+   "mass": 30
+  },
+  "source": [
+   "BLS H210100: Mandel süß 544 kcal/100, 30 g"
+  ]
+ },
+ {
+  "id": "marmeladenbroetchen",
+  "group": "Haushaltsmenge",
+  "input": "ein Weizenbrötchen mit Butter und Marmelade",
+  "truth": {
+   "kcal": 266.2,
+   "protein": 5.2,
+   "carbs": 39.4,
+   "fat": 9.2,
+   "mass": 82
+  },
+  "source": [
+   "BLS B511000: Weizenbrötchen 280 kcal/100, 50 g",
+   "BLS Q630000: Süßrahmbutter 747 kcal/100, 10 g",
+   "BLS S132000: Konfitüre extra 234 kcal/100, 22 g"
+  ]
+ },
+ {
+  "id": "chili",
+  "group": "Fertiges Gericht",
+  "input": "300 g Chili con Carne mit Rinderhack",
+  "truth": {
+   "kcal": 474.0,
+   "protein": 29.7,
+   "carbs": 27.0,
+   "fat": 23.7,
+   "mass": 300
+  },
+  "source": [
+   "BLS X469753: Chili con carne (mit Rinderhackfleisch) 158 kcal/100, 300 g"
+  ]
+ },
+ {
+  "id": "kaesespaetzle",
+  "group": "Fertiges Gericht",
+  "input": "300 g Käsespätzle",
+  "truth": {
+   "kcal": 465.0,
+   "protein": 24.0,
+   "carbs": 49.8,
+   "fat": 17.5,
+   "mass": 300
+  },
+  "source": [
+   "BLS X711412: Eier-Frischteigwaren Spätzle mit Käse (Käsespätzle) 155 kcal/100, 300 g"
+  ]
+ },
+ {
+  "id": "kaiserschmarrn",
+  "group": "Fertiges Gericht",
+  "input": "250g Kaiserschmarrn",
+  "truth": {
+   "kcal": 625.0,
+   "protein": 20.2,
+   "carbs": 58.5,
+   "fat": 33.0,
+   "mass": 250
+  },
+  "source": [
+   "BLS Y890342: Kaiserschmarren (mit Milch 3,5 % Fett) gebraten 250 kcal/100, 250 g"
+  ]
+ },
+ {
+  "id": "kartoffelgratin",
+  "group": "Fertiges Gericht",
+  "input": "350 g Kartoffelgratin",
+  "truth": {
+   "kcal": 448.0,
+   "protein": 12.0,
+   "carbs": 52.5,
+   "fat": 20.2,
+   "mass": 350
+  },
+  "source": [
+   "BLS X640053: Kartoffelgratin 128 kcal/100, 350 g"
+  ]
+ },
+ {
+  "id": "kartoffelsalat",
+  "group": "Fertiges Gericht",
+  "input": "200 g Kartoffelsalat mit Mayo",
+  "truth": {
+   "kcal": 308.0,
+   "protein": 3.2,
+   "carbs": 20.3,
+   "fat": 22.8,
+   "mass": 200
+  },
+  "source": [
+   "BLS X1A2020: Kartoffelsalat mit Mayonnaise 154 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "milchreis",
+  "group": "Fertiges Gericht",
+  "input": "250 g Milchreis, selbst gekocht",
+  "truth": {
+   "kcal": 350.0,
+   "protein": 12.2,
+   "carbs": 56.0,
+   "fat": 8.1,
+   "mass": 250
+  },
+  "source": [
+   "BLS X810033: Milchreis gesüßt, mit Milch 3,5 % Fett 140 kcal/100, 250 g"
+  ]
+ },
+ {
+  "id": "linsensuppe",
+  "group": "Fertiges Gericht",
+  "input": "400 g Linsensuppe mit Gemüse",
+  "truth": {
+   "kcal": 328.0,
+   "protein": 18.1,
+   "carbs": 40.0,
+   "fat": 7.6,
+   "mass": 400
+  },
+  "source": [
+   "BLS X462513: Linsensuppe mit Gemüse 82 kcal/100, 400 g"
+  ]
+ },
+ {
+  "id": "frikadellen",
+  "group": "Fertiges Gericht",
+  "input": "150 g Frikadellen",
+  "truth": {
+   "kcal": 424.5,
+   "protein": 27.7,
+   "carbs": 9.7,
+   "fat": 30.4,
+   "mass": 150
+  },
+  "source": [
+   "BLS Y396512: Frikadellen aus Schweinefleisch gebraten 297 kcal/100, 50 g",
+   "BLS Y036610: Frikadellen aus Rindfleisch gebraten 299 kcal/100, 50 g",
+   "BLS U025182: Schwein Frikadelle, gebraten ohne Fett (Pfanne) 253 kcal/100, 50 g"
+  ]
+ },
+ {
+  "id": "schnitzel",
+  "group": "Fertiges Gericht",
+  "input": "200 g paniertes Schweineschnitzel",
+  "truth": {
+   "kcal": 440.0,
+   "protein": 45.3,
+   "carbs": 15.2,
+   "fat": 21.2,
+   "mass": 200
+  },
+  "source": [
+   "BLS Y332132: Schweineschnitzel paniert, gebraten 220 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "doener",
+  "group": "Fertiges Gericht",
+  "input": "ein Döner mit Hähnchen, ca. 350 g",
+  "truth": {
+   "kcal": 696.5,
+   "protein": 45.8,
+   "carbs": 63.0,
+   "fat": 27.6,
+   "mass": 350
+  },
+  "source": [
+   "BLS Y921162: Döner Kebab, Fladenbrot gefüllt mit Grillfleisch (Geflügel), Rohkost und Sauce 199 kcal/100, 350 g"
+  ]
+ },
+ {
+  "id": "currywurst",
+  "group": "Fertiges Gericht",
+  "input": "Currywurst mit Pommes, zusammen 400 g",
+  "truth": {
+   "kcal": 868.0,
+   "protein": 26.3,
+   "carbs": 69.8,
+   "fat": 52.2,
+   "mass": 400
+  },
+  "source": [
+   "BLS Y944062: Currywurst mit Pommes frites 217 kcal/100, 400 g"
+  ]
+ },
+ {
+  "id": "bolognese",
+  "group": "Fertiges Gericht",
+  "input": "350g Spaghetti Bolognese",
+  "truth": {
+   "kcal": 574.0,
+   "protein": 29.1,
+   "carbs": 48.6,
+   "fat": 28.0,
+   "mass": 350
+  },
+  "source": [
+   "BLS X740433: Eierteigwaren mit Bologneser Sauce 164 kcal/100, 350 g"
+  ]
+ },
+ {
+  "id": "tiramisu",
+  "group": "Fertiges Gericht",
+  "input": "120 g Tiramisu",
+  "truth": {
+   "kcal": 375.6,
+   "protein": 6.5,
+   "carbs": 36.0,
+   "fat": 21.8,
+   "mass": 120
+  },
+  "source": [
+   "BLS Y8D5010: Tiramisu (ohne Ei) mit Likör 313 kcal/100, 120 g"
+  ]
+ },
+ {
+  "id": "moussaka",
+  "group": "Fertiges Gericht",
+  "input": "300 g Moussaka",
+  "truth": {
+   "kcal": 471.0,
+   "protein": 18.4,
+   "carbs": 22.5,
+   "fat": 33.0,
+   "mass": 300
+  },
+  "source": [
+   "BLS X6A3020: Moussaka (Auflauf mit Kartoffeln, Auberginen, Bechamel- und Hackfleischsauce) 157 kcal/100, 300 g"
+  ]
+ },
+ {
+  "id": "huehnerfrikassee",
+  "group": "Fertiges Gericht",
+  "input": "300 g Hühnerfrikassee, ohne Reis",
+  "truth": {
+   "kcal": 516.0,
+   "protein": 32.7,
+   "carbs": 6.7,
+   "fat": 39.6,
+   "mass": 300
+  },
+  "source": [
+   "BLS Y564113: Hühnerfrikassee mit Champignons 172 kcal/100, 300 g"
+  ]
+ },
+ {
+  "id": "burrito",
+  "group": "Fertiges Gericht",
+  "input": "330 g Burrito mit Hähnchen, Reis, Bohnen und Käse",
+  "truth": {
+   "kcal": 689.7,
+   "protein": 36.6,
+   "carbs": 86.0,
+   "fat": 21.3,
+   "mass": 330
+  },
+  "source": [
+   "USDA FNDDS: Burrito, chicken, with beans and rice, cheese 209 kcal/100, 330 g"
+  ]
+ },
+ {
+  "id": "skyr",
+  "group": "Markenprodukt",
+  "input": "200 g Arla Skyr Natur",
+  "truth": {
+   "kcal": 120.0,
+   "protein": 20.0,
+   "carbs": 8.0,
+   "fat": 0.0,
+   "mass": 200
+  },
+  "source": [
+   "Herstellerangabe 4016241040558: Skyr 0% Fat Naturel (Arla) 60 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "nutella",
+  "group": "Markenprodukt",
+  "input": "20 g Nutella",
+  "truth": {
+   "kcal": 107.8,
+   "protein": 1.3,
+   "carbs": 11.5,
+   "fat": 6.2,
+   "mass": 20
+  },
+  "source": [
+   "Herstellerangabe 80177173: Nutella (Ferrero) 539 kcal/100, 20 g"
+  ]
+ },
+ {
+  "id": "philadelphia",
+  "group": "Markenprodukt",
+  "input": "50g Philadelphia Original",
+  "truth": {
+   "kcal": 113.0,
+   "protein": 2.7,
+   "carbs": 2.1,
+   "fat": 10.5,
+   "mass": 50
+  },
+  "source": [
+   "Herstellerangabe 4000339697908: Philadelphia naturell (Philadelphia) 226 kcal/100, 50 g"
+  ]
+ },
+ {
+  "id": "oatly",
+  "group": "Markenprodukt",
+  "input": "250 ml Oatly Barista",
+  "truth": {
+   "kcal": 152.5,
+   "protein": 2.8,
+   "carbs": 17.8,
+   "fat": 7.5,
+   "mass": 250
+  },
+  "source": [
+   "Herstellerangabe 7394376623042: Oatly! Barista Edition Hafer (Oatly) 61 kcal/100, 250 g"
+  ]
+ },
+ {
+  "id": "milka",
+  "group": "Markenprodukt",
+  "input": "eine Tafel Milka Alpenmilch (100 g)",
+  "truth": {
+   "kcal": 539.0,
+   "protein": 6.5,
+   "carbs": 57.0,
+   "fat": 31.0,
+   "mass": 100
+  },
+  "source": [
+   "Herstellerangabe 3045140105502: Schokolade (Alpenmilch Schokolade) (Milka, MONDELEZ EUROPE SERVICES GMBH) 539 kcal/100, 100 g"
+  ]
+ },
+ {
+  "id": "redbull",
+  "group": "Markenprodukt",
+  "input": "eine Dose Red Bull, 250 ml",
+  "truth": {
+   "kcal": 115.0,
+   "protein": 0.0,
+   "carbs": 27.5,
+   "fat": 0.0,
+   "mass": 250
+  },
+  "source": [
+   "Herstellerangabe 9002490100070: Red Bull (Red Bull) 46 kcal/100, 250 g"
+  ]
+ },
+ {
+  "id": "cola",
+  "group": "Markenprodukt",
+  "input": "0,5 l Coca-Cola",
+  "truth": {
+   "kcal": 210.0,
+   "protein": 0.0,
+   "carbs": 53.0,
+   "fat": 0.0,
+   "mass": 500
+  },
+  "source": [
+   "Herstellerangabe 5000112548068: Coca-Cola Classic (Coca-Cola) 42 kcal/100, 500 g"
+  ]
+ },
+ {
+  "id": "kinderriegel",
+  "group": "Markenprodukt",
+  "input": "ein Kinder Riegel",
+  "truth": {
+   "kcal": 118.9,
+   "protein": 1.8,
+   "carbs": 11.2,
+   "fat": 7.3,
+   "mass": 21
+  },
+  "source": [
+   "Herstellerangabe 40084077: Kinder Riegel Einzelpackung (Kinder) 566 kcal/100, 21 g"
+  ]
+ },
+ {
+  "id": "haribo",
+  "group": "Markenprodukt",
+  "input": "100 g Haribo Goldbären",
+  "truth": {
+   "kcal": 343.0,
+   "protein": 6.9,
+   "carbs": 77.0,
+   "fat": 0.5,
+   "mass": 100
+  },
+  "source": [
+   "Herstellerangabe 9002975301558: Goldbären (Haribo) 343 kcal/100, 100 g"
+  ]
+ },
+ {
+  "id": "ristorante",
+  "group": "Markenprodukt",
+  "input": "eine ganze Ristorante Pizza Salame von Dr. Oetker",
+  "truth": {
+   "kcal": 835.2,
+   "protein": 32.0,
+   "carbs": 80.0,
+   "fat": 41.6,
+   "mass": 320
+  },
+  "source": [
+   "Herstellerangabe 4001724819004: Dr. Oetker Ristorante Pizza Salame (Dr. Oetker) 261 kcal/100, 320 g"
+  ]
+ },
+ {
+  "id": "barilla",
+  "group": "Markenprodukt",
+  "input": "100 g Barilla Spaghetti, trocken gewogen",
+  "truth": {
+   "kcal": 359.0,
+   "protein": 13.0,
+   "carbs": 71.0,
+   "fat": 2.0,
+   "mass": 100
+  },
+  "source": [
+   "Herstellerangabe 8076800195057: Spaghetti N°5 (Barilla, BARILLA NORGE ASbarilla) 359 kcal/100, 100 g"
+  ]
+ },
+ {
+  "id": "ehrmann",
+  "group": "Markenprodukt",
+  "input": "Ehrmann High Protein Pudding Schoko, 200 g Becher",
+  "truth": {
+   "kcal": 152.0,
+   "protein": 20.0,
+   "carbs": 11.0,
+   "fat": 3.0,
+   "mass": 200
+  },
+  "source": [
+   "Herstellerangabe 4002971243703: High-Protein-Pudding - Chocolate Flavour (Ehrmann) 76 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "leibniz",
+  "group": "Markenprodukt",
+  "input": "5 Leibniz Butterkekse",
+  "truth": {
+   "kcal": 108.8,
+   "protein": 2.1,
+   "carbs": 18.0,
+   "fat": 3.0,
+   "mass": 25
+  },
+  "source": [
+   "Herstellerangabe 4017100955914: Butterkeks (Leibniz, Bahlsen) 435 kcal/100, 25 g"
+  ]
+ },
+ {
+  "id": "corny",
+  "group": "Markenprodukt",
+  "input": "ein Corny Schoko Riegel",
+  "truth": {
+   "kcal": 108.0,
+   "protein": 1.6,
+   "carbs": 16.2,
+   "fat": 3.9,
+   "mass": 25
+  },
+  "source": [
+   "Herstellerangabe 4011800521226: Corny Schoko (CORNY) 432 kcal/100, 25 g"
+  ]
+ }
+]

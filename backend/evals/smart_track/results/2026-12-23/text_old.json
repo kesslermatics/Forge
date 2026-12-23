@@ -1,0 +1,1642 @@
+{
+ "set": "text",
+ "results": [
+  {
+   "id": "haehnchen",
+   "items": [
+    {
+     "seen": "Hähnchenbrust roh",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "V416100",
+      "name": "Hähnchen Brustfilet, roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 109.0,
+      "protein": 23.2,
+      "carbs": 0.0,
+      "fat": 1.8
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.41,
+   "parsed_after": 1.7,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "couscous",
+   "items": [
+    {
+     "seen": "Couscous gekocht",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "C119232",
+      "name": "Couscous (Hartweizen) gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 156.0,
+      "protein": 4.9,
+      "carbs": 31.1,
+      "fat": 0.7
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.09,
+   "parsed_after": 1.46,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "haferflocken",
+   "items": [
+    {
+     "seen": "Haferflocken",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 80.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "20003166",
+      "name": "Haferflocken",
+      "brand": "Crownfield",
+      "unit": "g",
+      "kcal": 372.0,
+      "protein": 13.5,
+      "carbs": 58.7,
+      "fat": 7.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.05,
+   "parsed_after": 1.42,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "magerquark",
+   "items": [
+    {
+     "seen": "Magerquark",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 250.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "22131683",
+      "name": "Magerquark",
+      "brand": "Bio",
+      "unit": "g",
+      "kcal": 66.3,
+      "protein": 12.0,
+      "carbs": 3.9,
+      "fat": 0.3
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.14,
+   "parsed_after": 1.59,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "kartoffeln",
+   "items": [
+    {
+     "seen": "Kartoffeln gekocht",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 300.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4056489172185",
+      "name": "Kartoffeln gekocht",
+      "brand": "Freshona",
+      "unit": "g",
+      "kcal": 62.0,
+      "protein": 1.4,
+      "carbs": 13.0,
+      "fat": 0.1
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.1,
+   "parsed_after": 1.34,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "linsen",
+   "items": [
+    {
+     "seen": "rote Linsen roh",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "8693374243139",
+      "name": "Rote linsen",
+      "brand": null,
+      "unit": "g",
+      "kcal": 323.0,
+      "protein": 25.8,
+      "carbs": 41.9,
+      "fat": 1.6
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.4,
+   "parsed_after": 1.52,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "walnuesse",
+   "items": [
+    {
+     "seen": "Walnüsse",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 30.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4337182045557",
+      "name": "Walnüsse",
+      "brand": null,
+      "unit": "g",
+      "kcal": 681.0,
+      "protein": 17.5,
+      "carbs": 6.8,
+      "fat": 63.4
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 3.87,
+   "parsed_after": 1.38,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "lachs",
+   "items": [
+    {
+     "seen": "Lachsfilet gebraten",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 125.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "T410082",
+      "name": "Lachs gebraten ohne Fett (Pfanne)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 208.0,
+      "protein": 23.6,
+      "carbs": 0.0,
+      "fat": 12.6
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.94,
+   "parsed_after": 0.95,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "brokkoli",
+   "items": [
+    {
+     "seen": "Brokkoli gekocht",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "G312132",
+      "name": "Broccoli gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 33.0,
+      "protein": 3.3,
+      "carbs": 2.5,
+      "fat": 0.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.72,
+   "parsed_after": 0.96,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "vollkornbrot",
+   "items": [
+    {
+     "seen": "Roggenvollkornbrot",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 60.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "B121000",
+      "name": "Roggenvollkornbrot",
+      "brand": null,
+      "unit": "g",
+      "kcal": 193.0,
+      "protein": 6.0,
+      "carbs": 32.5,
+      "fat": 1.8
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.92,
+   "parsed_after": 0.95,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "rinderhack",
+   "items": [
+    {
+     "seen": "Rinderhackfleisch roh",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "U010100",
+      "name": "Rind Hackfleisch, roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 224.0,
+      "protein": 19.1,
+      "carbs": 0.0,
+      "fat": 16.4
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.69,
+   "parsed_after": 0.8,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "vollkornnudeln",
+   "items": [
+    {
+     "seen": "Vollkornnudeln gekocht",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 150.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4002966005460",
+      "name": "Vollkornnudeln",
+      "brand": "3 Glocken",
+      "unit": "g",
+      "kcal": 350.0,
+      "protein": 12.5,
+      "carbs": 66.0,
+      "fat": 2.4
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.71,
+   "parsed_after": 0.8,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "eier",
+   "items": [
+    {
+     "seen": "Ei gekocht",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 120.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "E111132",
+      "name": "Hühnerei gekocht",
+      "brand": null,
+      "unit": "g",
+      "kcal": 144.0,
+      "protein": 14.1,
+      "carbs": 0.3,
+      "fat": 9.6
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.61,
+   "parsed_after": 0.77,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "banane",
+   "items": [
+    {
+     "seen": "Banane",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 120.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F503100",
+      "name": "Banane roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 79.0,
+      "protein": 1.3,
+      "carbs": 15.9,
+      "fat": 0.4
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 3.1,
+   "parsed_after": 1.01,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "apfel",
+   "items": [
+    {
+     "seen": "Apfel",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 150.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "F110100",
+      "name": "Apfel roh",
+      "brand": null,
+      "unit": "g",
+      "kcal": 58.0,
+      "protein": 0.4,
+      "carbs": 11.7,
+      "fat": 0.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.97,
+   "parsed_after": 0.82,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "olivenoel",
+   "items": [
+    {
+     "seen": "Olivenöl",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 15.0,
+     "unit": "ml",
+     "food": {
+      "source": "off",
+      "source_id": "4061458029674",
+      "name": "Olivenöl",
+      "brand": null,
+      "unit": "ml",
+      "kcal": 824.0,
+      "protein": 0.5,
+      "carbs": 0.5,
+      "fat": 92.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.69,
+   "parsed_after": 0.88,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "butterkaese",
+   "items": [
+    {
+     "seen": "Butterkäse",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 20.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4025839011061",
+      "name": "Butterkäse",
+      "brand": null,
+      "unit": "g",
+      "kcal": 354.0,
+      "protein": 23.8,
+      "carbs": 0.1,
+      "fat": 28.8
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.74,
+   "parsed_after": 0.76,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "milch",
+   "items": [
+    {
+     "seen": "Vollmilch",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "ml",
+     "food": {
+      "source": "off",
+      "source_id": "4305720058406",
+      "name": "Vollmilch",
+      "brand": null,
+      "unit": "g",
+      "kcal": 66.0,
+      "protein": 3.5,
+      "carbs": 4.9,
+      "fat": 3.7
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.82,
+   "parsed_after": 0.89,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "mandeln",
+   "items": [
+    {
+     "seen": "Mandeln",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 30.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4047247499996",
+      "name": "Mandeln",
+      "brand": null,
+      "unit": "g",
+      "kcal": 482.0,
+      "protein": 9.3,
+      "carbs": 66.0,
+      "fat": 19.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 5.01,
+   "parsed_after": 0.94,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "marmeladenbroetchen",
+   "items": [
+    {
+     "seen": "Weizenbrötchen",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 70.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4032943102103",
+      "name": "Weizenbrötchen",
+      "brand": null,
+      "unit": "g",
+      "kcal": 287.0,
+      "protein": 9.8,
+      "carbs": 32.9,
+      "fat": 12.5
+     }
+    },
+    {
+     "seen": "Butter",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 10.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "Q6A4000",
+      "name": "Butter gesalzen",
+      "brand": null,
+      "unit": "g",
+      "kcal": 732.0,
+      "protein": 1.2,
+      "carbs": 0.6,
+      "fat": 80.6
+     }
+    },
+    {
+     "seen": "Marmelade",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 20.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "42447207",
+      "name": "Marmelade",
+      "brand": "Zentis",
+      "unit": "g",
+      "kcal": 70.0,
+      "protein": 0.5,
+      "carbs": 10.0,
+      "fat": 0.2
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.78,
+   "parsed_after": 1.06,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "chili",
+   "items": [
+    {
+     "seen": "Chili con Carne",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 300.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4335619172531",
+      "name": "Chili con carne",
+      "brand": null,
+      "unit": "g",
+      "kcal": 124.0,
+      "protein": 4.8,
+      "carbs": 8.8,
+      "fat": 7.1
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 4.29,
+   "parsed_after": 0.78,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "kaesespaetzle",
+   "items": [
+    {
+     "seen": "Käsespätzle",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 300.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4056489628293",
+      "name": "Käsespätzle fertig",
+      "brand": "Chef Select",
+      "unit": "g",
+      "kcal": 147.0,
+      "protein": 6.3,
+      "carbs": 16.0,
+      "fat": 6.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.69,
+   "parsed_after": 1.06,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "kaiserschmarrn",
+   "items": [
+    {
+     "seen": "Kaiserschmarrn",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 250.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4305250019335",
+      "name": "Kaiserschmarrn",
+      "brand": null,
+      "unit": "g",
+      "kcal": 145.0,
+      "protein": 3.2,
+      "carbs": 24.0,
+      "fat": 3.6
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.54,
+   "parsed_after": 0.99,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "kartoffelgratin",
+   "items": [
+    {
+     "seen": "Kartoffelgratin",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 350.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X640053",
+      "name": "Kartoffelgratin",
+      "brand": null,
+      "unit": "g",
+      "kcal": 128.0,
+      "protein": 3.4,
+      "carbs": 15.0,
+      "fat": 5.8
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.78,
+   "parsed_after": 1.07,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "kartoffelsalat",
+   "items": [
+    {
+     "seen": "Kartoffelsalat",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "26613543",
+      "name": "Kartoffelsalat (Essig & Öl)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 100.2,
+      "protein": 1.6,
+      "carbs": 14.0,
+      "fat": 4.2
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.64,
+   "parsed_after": 1.04,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "milchreis",
+   "items": [
+    {
+     "seen": "Milchreis gekocht",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 250.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4063367280269",
+      "name": "Milchreis Classic",
+      "brand": null,
+      "unit": "g",
+      "kcal": 117.0,
+      "protein": 3.5,
+      "carbs": 19.0,
+      "fat": 3.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.58,
+   "parsed_after": 1.01,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "linsensuppe",
+   "items": [
+    {
+     "seen": "Linsensuppe mit Gemüse",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 400.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X462513",
+      "name": "Linsensuppe mit Gemüse",
+      "brand": null,
+      "unit": "g",
+      "kcal": 82.0,
+      "protein": 4.5,
+      "carbs": 10.0,
+      "fat": 1.9
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.53,
+   "parsed_after": 1.01,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "frikadellen",
+   "items": [
+    {
+     "seen": "Frikadellen",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 150.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4001929011746",
+      "name": "Frikadellen",
+      "brand": null,
+      "unit": "g",
+      "kcal": 316.0,
+      "protein": 13.0,
+      "carbs": 12.0,
+      "fat": 24.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.22,
+   "parsed_after": 0.78,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "schnitzel",
+   "items": [
+    {
+     "seen": "paniertes Schweineschnitzel",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "2210011001837",
+      "name": "Schweineschnitzel paniert und gebraten",
+      "brand": "Rewe",
+      "unit": "g",
+      "kcal": 192.0,
+      "protein": 26.5,
+      "carbs": 6.4,
+      "fat": 6.4
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 1.95,
+   "parsed_after": 0.81,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "doener",
+   "items": [
+    {
+     "seen": "Döner mit Hähnchen",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 350.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4260061221288",
+      "name": "Hähnchen Döner",
+      "brand": null,
+      "unit": "g",
+      "kcal": 179.0,
+      "protein": 18.0,
+      "carbs": 0.9,
+      "fat": 11.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 1.96,
+   "parsed_after": 0.75,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "currywurst",
+   "items": [
+    {
+     "seen": "Currywurst",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4013832410677",
+      "name": "Currywurst",
+      "brand": null,
+      "unit": "g",
+      "kcal": 321.0,
+      "protein": 13.0,
+      "carbs": 1.0,
+      "fat": 29.2
+     }
+    },
+    {
+     "seen": "Pommes",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4311501657287",
+      "name": "Pommes",
+      "brand": null,
+      "unit": "g",
+      "kcal": 156.0,
+      "protein": 2.5,
+      "carbs": 25.0,
+      "fat": 4.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.4,
+   "parsed_after": 0.94,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "bolognese",
+   "items": [
+    {
+     "seen": "Spaghetti gekocht",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "8076809529419",
+      "name": "Spaghetti",
+      "brand": "Barilla, Barilla G. e R. Fratelli SpA",
+      "unit": "g",
+      "kcal": 347.0,
+      "protein": 13.0,
+      "carbs": 64.0,
+      "fat": 2.5
+     }
+    },
+    {
+     "seen": "Bolognesesoße",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 150.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "8715700128733",
+      "name": "Bolognese",
+      "brand": "Heinz",
+      "unit": "g",
+      "kcal": 63.0,
+      "protein": 4.5,
+      "carbs": 5.3,
+      "fat": 2.3
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.44,
+   "parsed_after": 1.14,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "tiramisu",
+   "items": [
+    {
+     "seen": "Tiramisu",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 120.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "20020620",
+      "name": "Tiramisu",
+      "brand": null,
+      "unit": "g",
+      "kcal": 305.0,
+      "protein": 3.2,
+      "carbs": 33.0,
+      "fat": 16.1
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.16,
+   "parsed_after": 0.81,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "moussaka",
+   "items": [
+    {
+     "seen": "Moussaka",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 300.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X6A3020",
+      "name": "Moussaka (Auflauf mit Kartoffeln, Auberginen, Bechamel- und Hackfleischsauce)",
+      "brand": null,
+      "unit": "g",
+      "kcal": 157.0,
+      "protein": 6.1,
+      "carbs": 7.5,
+      "fat": 11.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.17,
+   "parsed_after": 0.77,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "huehnerfrikassee",
+   "items": [
+    {
+     "seen": "Hühnerfrikassee",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 300.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4306188390787",
+      "name": "Hühnerfrikassee",
+      "brand": null,
+      "unit": "g",
+      "kcal": 107.0,
+      "protein": 9.0,
+      "carbs": 5.0,
+      "fat": 5.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.07,
+   "parsed_after": 0.77,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "burrito",
+   "items": [
+    {
+     "seen": "Burrito",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "unsure",
+     "skipped": false,
+     "amount": 330.0,
+     "unit": "g",
+     "food": {
+      "source": "bls",
+      "source_id": "X9A4000",
+      "name": "Burrito gefüllt mit Gemüse, Rinderhackfleisch und Käse",
+      "brand": null,
+      "unit": "g",
+      "kcal": 289.0,
+      "protein": 11.5,
+      "carbs": 35.0,
+      "fat": 11.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.18,
+   "parsed_after": 0.81,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "skyr",
+   "items": [
+    {
+     "seen": "Skyr Natur",
+     "brand": "Arla",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4016241040374",
+      "name": "Skyr - Natur",
+      "brand": "Arla",
+      "unit": "g",
+      "kcal": 63.0,
+      "protein": 10.6,
+      "carbs": 4.0,
+      "fat": 0.2
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.43,
+   "parsed_after": 0.69,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "nutella",
+   "items": [
+    {
+     "seen": "Nutella",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 20.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "80177173",
+      "name": "Nutella",
+      "brand": "Ferrero",
+      "unit": "g",
+      "kcal": 539.0,
+      "protein": 6.3,
+      "carbs": 57.5,
+      "fat": 30.9
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.25,
+   "parsed_after": 0.96,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "philadelphia",
+   "items": [
+    {
+     "seen": "Philadelphia Original",
+     "brand": "Philadelphia",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 50.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "7622202356797",
+      "name": "Philadelphia Original",
+      "brand": "Philadelphia",
+      "unit": "g",
+      "kcal": 226.0,
+      "protein": 5.4,
+      "carbs": 4.3,
+      "fat": 21.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.69,
+   "parsed_after": 0.93,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "oatly",
+   "items": [
+    {
+     "seen": "Haferdrink",
+     "brand": "Oatly",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 250.0,
+     "unit": "ml",
+     "food": {
+      "source": "off",
+      "source_id": "7394376615917",
+      "name": "Oatly Haferdrink Vanille Bio",
+      "brand": "Oatly!",
+      "unit": "ml",
+      "kcal": 44.0,
+      "protein": 1.0,
+      "carbs": 8.2,
+      "fat": 0.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.87,
+   "parsed_after": 0.98,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "milka",
+   "items": [
+    {
+     "seen": "Milka Alpenmilch",
+     "brand": "Milka",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 110.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "7622201775421",
+      "name": "Milka Alpenmilch",
+      "brand": "Milka",
+      "unit": "g",
+      "kcal": 532.0,
+      "protein": 6.1,
+      "carbs": 59.0,
+      "fat": 29.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.68,
+   "parsed_after": 0.88,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "redbull",
+   "items": [
+    {
+     "seen": "Red Bull",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 250.0,
+     "unit": "ml",
+     "food": {
+      "source": "off",
+      "source_id": "90457494",
+      "name": "Red Bull",
+      "brand": "Red Bull",
+      "unit": "ml",
+      "kcal": 46.0,
+      "protein": 0.0,
+      "carbs": 11.0,
+      "fat": 0.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.36,
+   "parsed_after": 0.83,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "cola",
+   "items": [
+    {
+     "seen": "Coca-Cola",
+     "brand": null,
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 500.0,
+     "unit": "ml",
+     "food": {
+      "source": "off",
+      "source_id": "5000112547689",
+      "name": "Coca-Cola",
+      "brand": "Coca-Cola",
+      "unit": "ml",
+      "kcal": 42.0,
+      "protein": 0.0,
+      "carbs": 10.6,
+      "fat": 0.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 1.84,
+   "parsed_after": 0.71,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "kinderriegel",
+   "items": [
+    {
+     "seen": "Kinder Riegel",
+     "brand": "Kinder",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 21.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4008400224121",
+      "name": "Kinder Riegel",
+      "brand": "Kinder",
+      "unit": "g",
+      "kcal": 566.0,
+      "protein": 8.7,
+      "carbs": 53.5,
+      "fat": 35.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.55,
+   "parsed_after": 0.8,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "haribo",
+   "items": [
+    {
+     "seen": "Gummibärchen",
+     "brand": "Haribo",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4001686001271",
+      "name": "Haribo Goldbärchen",
+      "brand": "Haribo",
+      "unit": "g",
+      "kcal": 343.0,
+      "protein": 6.9,
+      "carbs": 77.0,
+      "fat": 0.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.69,
+   "parsed_after": 0.73,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "ristorante",
+   "items": [
+    {
+     "seen": "Pizza Salame",
+     "brand": "Dr. Oetker",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 320.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4001724819004",
+      "name": "Dr. Oetker Ristorante Pizza Salame",
+      "brand": "Dr. Oetker",
+      "unit": "g",
+      "kcal": 261.0,
+      "protein": 10.0,
+      "carbs": 25.0,
+      "fat": 13.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.48,
+   "parsed_after": 0.82,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "barilla",
+   "items": [
+    {
+     "seen": "Spaghetti roh",
+     "brand": "Barilla",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "8076800195033",
+      "name": "Barilla Spaghettini",
+      "brand": "Barilla",
+      "unit": "g",
+      "kcal": 359.0,
+      "protein": 13.0,
+      "carbs": 71.0,
+      "fat": 2.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.62,
+   "parsed_after": 0.81,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "ehrmann",
+   "items": [
+    {
+     "seen": "High Protein Pudding Schoko",
+     "brand": "Ehrmann",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 200.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4002971243802",
+      "name": "High Protein – Vanilla Pudding",
+      "brand": "Ehrmann",
+      "unit": "g",
+      "kcal": 76.0,
+      "protein": 10.0,
+      "carbs": 5.5,
+      "fat": 1.5
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.27,
+   "parsed_after": 0.66,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "leibniz",
+   "items": [
+    {
+     "seen": "Butterkekse",
+     "brand": "Leibniz",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 100.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4017100372315",
+      "name": "Leibniz Butterkeks",
+      "brand": "Bahlsen, Leibniz",
+      "unit": "g",
+      "kcal": 435.0,
+      "protein": 8.4,
+      "carbs": 72.0,
+      "fat": 12.0
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.57,
+   "parsed_after": 0.73,
+   "attempts": 1,
+   "network_failure": false
+  },
+  {
+   "id": "corny",
+   "items": [
+    {
+     "seen": "Schokoriegel",
+     "brand": "Corny",
+     "kind": null,
+     "estimate": null,
+     "status": "found",
+     "skipped": false,
+     "amount": 40.0,
+     "unit": "g",
+     "food": {
+      "source": "off",
+      "source_id": "4011800540029",
+      "name": "Hafer Und Schoko Riegel",
+      "brand": "Corny",
+      "unit": "g",
+      "kcal": 466.0,
+      "protein": 8.2,
+      "carbs": 63.2,
+      "fat": 18.6
+     }
+    }
+   ],
+   "error": null,
+   "seconds": 2.65,
+   "parsed_after": 0.86,
+   "attempts": 1,
+   "network_failure": false
+  }
+ ],
+ "calls": 104,
+ "cost": 0.01068,
+ "cut_off": 0
+}

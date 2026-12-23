@@ -13,3 +13,4 @@ test_*.json
 test_prompt.txt
 Dockerfile
 .dockerignore
+evals/

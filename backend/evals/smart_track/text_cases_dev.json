@@ -1,0 +1,302 @@
+[
+ {
+  "id": "lasagne",
+  "group": "Fertiges Gericht",
+  "input": "350 g Lasagne",
+  "truth": {
+   "kcal": 689.5,
+   "protein": 33.9,
+   "carbs": 31.1,
+   "fat": 46.5,
+   "mass": 350
+  },
+  "source": [
+   "BLS X730033: Lasagne al forno, Teigwaren geschichtet mit Bechamel- und Bologneser Sauce, mit Käse überbacken 197 kcal/100, 350 g"
+  ]
+ },
+ {
+  "id": "ramen",
+  "group": "Fertiges Gericht",
+  "input": "500 g Ramen mit Fleisch und Ei",
+  "truth": {
+   "kcal": 635.0,
+   "protein": 35.6,
+   "carbs": 69.8,
+   "fat": 22.9,
+   "mass": 500
+  },
+  "source": [
+   "USDA FNDDS: Ramen bowl with meat and egg 127 kcal/100, 500 g"
+  ]
+ },
+ {
+  "id": "padthai",
+  "group": "Fertiges Gericht",
+  "input": "400 g Pad Thai mit Garnelen",
+  "truth": {
+   "kcal": 588.0,
+   "protein": 27.4,
+   "carbs": 60.2,
+   "fat": 27.3,
+   "mass": 400
+  },
+  "source": [
+   "USDA FNDDS: Pad Thai with seafood 147 kcal/100, 400 g"
+  ]
+ },
+ {
+  "id": "porridge",
+  "group": "Fertiges Gericht",
+  "input": "300 g Porridge mit Milch",
+  "truth": {
+   "kcal": 402.0,
+   "protein": 18.9,
+   "carbs": 45.0,
+   "fat": 14.7,
+   "mass": 300
+  },
+  "source": [
+   "BLS X9A2100: Porridge ungesüßt, mit Milch 3,5 % Fett 134 kcal/100, 300 g"
+  ]
+ },
+ {
+  "id": "ruehrei",
+  "group": "Fertiges Gericht",
+  "input": "200 g Rührei",
+  "truth": {
+   "kcal": 406.0,
+   "protein": 25.8,
+   "carbs": 0.8,
+   "fat": 33.2,
+   "mass": 200
+  },
+  "source": [
+   "BLS Y720143: Rührei gebraten 203 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "pizza",
+  "group": "Fertiges Gericht",
+  "input": "250 g Pizza Margherita",
+  "truth": {
+   "kcal": 595.0,
+   "protein": 19.4,
+   "carbs": 50.0,
+   "fat": 33.9,
+   "mass": 250
+  },
+  "source": [
+   "BLS X912033: Pizza Margherita (mit Tomatensauce, Mozzarella) 238 kcal/100, 250 g"
+  ]
+ },
+ {
+  "id": "flammkuchen",
+  "group": "Fertiges Gericht",
+  "input": "200 g Flammkuchen mit Speck und Zwiebeln",
+  "truth": {
+   "kcal": 466.0,
+   "protein": 17.5,
+   "carbs": 46.0,
+   "fat": 22.6,
+   "mass": 200
+  },
+  "source": [
+   "BLS X934412: Flammkuchen Elsässer Art 233 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "ratatouille",
+  "group": "Fertiges Gericht",
+  "input": "300 g Ratatouille",
+  "truth": {
+   "kcal": 174.0,
+   "protein": 3.6,
+   "carbs": 13.8,
+   "fat": 10.1,
+   "mass": 300
+  },
+  "source": [
+   "BLS X518543: Ratatouille 58 kcal/100, 300 g"
+  ]
+ },
+ {
+  "id": "reis",
+  "group": "Grundzutat mit Gramm",
+  "input": "180 g Reis gekocht",
+  "truth": {
+   "kcal": 210.6,
+   "protein": 5.9,
+   "carbs": 44.6,
+   "fat": 0.6,
+   "mass": 180
+  },
+  "source": [
+   "BLS C352032: Reis poliert, gekocht 117 kcal/100, 180 g"
+  ]
+ },
+ {
+  "id": "quinoa",
+  "group": "Grundzutat mit Gramm",
+  "input": "100 g Quinoa roh",
+  "truth": {
+   "kcal": 361.0,
+   "protein": 12.6,
+   "carbs": 59.6,
+   "fat": 6.3,
+   "mass": 100
+  },
+  "source": [
+   "BLS C118000: Quinoa weiß, roh 361 kcal/100, 100 g"
+  ]
+ },
+ {
+  "id": "thunfisch",
+  "group": "Grundzutat mit Gramm",
+  "input": "150 g Thunfisch im eigenen Saft, abgetropft",
+  "truth": {
+   "kcal": 142.5,
+   "protein": 34.3,
+   "carbs": 0.0,
+   "fat": 0.6,
+   "mass": 150
+  },
+  "source": [
+   "BLS T121902: Thunfisch im eigenen Saft, Konserve, abgetropft 95 kcal/100, 150 g"
+  ]
+ },
+ {
+  "id": "orange",
+  "group": "Haushaltsmenge",
+  "input": "eine Orange",
+  "truth": {
+   "kcal": 78.4,
+   "protein": 1.6,
+   "carbs": 14.2,
+   "fat": 0.3,
+   "mass": 160
+  },
+  "source": [
+   "BLS F603100: Orange roh 49 kcal/100, 160 g"
+  ]
+ },
+ {
+  "id": "erdnussbutter",
+  "group": "Haushaltsmenge",
+  "input": "1 EL Erdnussbutter",
+  "truth": {
+   "kcal": 103.0,
+   "protein": 4.1,
+   "carbs": 2.7,
+   "fat": 8.1,
+   "mass": 17
+  },
+  "source": [
+   "BLS H880200: Erdnussbutter/Erdnusscreme 606 kcal/100, 17 g"
+  ]
+ },
+ {
+  "id": "croissant",
+  "group": "Haushaltsmenge",
+  "input": "ein Croissant",
+  "truth": {
+   "kcal": 234.3,
+   "protein": 4.4,
+   "carbs": 24.2,
+   "fat": 13.0,
+   "mass": 55
+  },
+  "source": [
+   "BLS D771600: Croissant (Hefeblätterteig/Plunderteig) 426 kcal/100, 55 g"
+  ]
+ },
+ {
+  "id": "snickers",
+  "group": "Markenprodukt",
+  "input": "ein Snickers",
+  "truth": {
+   "kcal": 244.5,
+   "protein": 4.3,
+   "carbs": 30.0,
+   "fat": 11.5,
+   "mass": 50
+  },
+  "source": [
+   "Herstellerangabe 5900951311505: Snickers (MARS POLSKA SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ) 489 kcal/100, 50 g"
+  ]
+ },
+ {
+  "id": "milbona",
+  "group": "Markenprodukt",
+  "input": "200 g High Protein Pudding Schoko von Milbona",
+  "truth": {
+   "kcal": 152.0,
+   "protein": 20.0,
+   "carbs": 10.4,
+   "fat": 3.0,
+   "mass": 200
+  },
+  "source": [
+   "Herstellerangabe 4056489216162: High Protein Schoko Pudding Lidl (Milbona) 76 kcal/100, 200 g"
+  ]
+ },
+ {
+  "id": "hanuta",
+  "group": "Markenprodukt",
+  "input": "eine Hanuta",
+  "truth": {
+   "kcal": 119.2,
+   "protein": 1.7,
+   "carbs": 11.9,
+   "fat": 7.0,
+   "mass": 22
+  },
+  "source": [
+   "Herstellerangabe 8000500272442: Hanuta (Ferrero, Hanuta) 542 kcal/100, 22 g"
+  ]
+ },
+ {
+  "id": "alpro",
+  "group": "Markenprodukt",
+  "input": "250 ml Alpro Hafer Original",
+  "truth": {
+   "kcal": 105.0,
+   "protein": 2.0,
+   "carbs": 15.0,
+   "fat": 3.8,
+   "mass": 250
+  },
+  "source": [
+   "Herstellerangabe 5411188115366: Hafer Original (alpro) 42 kcal/100, 250 g"
+  ]
+ },
+ {
+  "id": "pringles",
+  "group": "Markenprodukt",
+  "input": "50 g Pringles Sour Cream & Onion",
+  "truth": {
+   "kcal": 262.5,
+   "protein": 3.0,
+   "carbs": 28.0,
+   "fat": 15.0,
+   "mass": 50
+  },
+  "source": [
+   "Herstellerangabe 5053990155354: Sour Cream & Onion (Pringles) 525 kcal/100, 50 g"
+  ]
+ },
+ {
+  "id": "weetabix",
+  "group": "Markenprodukt",
+  "input": "2 Weetabix",
+  "truth": {
+   "kcal": 135.8,
+   "protein": 4.5,
+   "carbs": 25.9,
+   "fat": 0.8,
+   "mass": 37.5
+  },
+  "source": [
+   "Herstellerangabe 5010029000023: Weetabix Original (Weetabix) 362 kcal/100, 37.5 g"
+  ]
+ }
+]
