@@ -1,4 +1,5 @@
-"""Text/photo tracking hands foods to the meal's list instead of tracking them, and leaves out foods below the kcal floor.
+"""Text/photo tracking hands foods to the meal's list instead of tracking them, falls back to the model's own estimate
+when no catalog food fits, and leaves out foods below the kcal floor.
 
     cd backend && venv/bin/python tests/test_smart_track.py
 """
@@ -56,19 +57,111 @@ def run_events(min_kcal: float) -> list[dict]:
     async def parse_text(text, weigh_state="raw"):
         return [dict(item) for item in ITEMS]
 
-    async def pick(item, candidates, ctx):
-        return PICKS[item["name"]]
+    async def match(items, ctx, said, photo=False):
+        return [{"candidates": CANDIDATES[item["name"]], "choice": PICKS.get(item["name"], (None, True))[0],
+                 "sure": PICKS.get(item["name"], (None, True))[1]} for item in items]
 
-    originals = smart.parse_text, smart._collect_candidates, smart._pick
-    smart.parse_text = parse_text
-    smart._collect_candidates = lambda item, ctx: CANDIDATES[item["name"]]
-    smart._pick = pick
+    originals = smart.parse_text, smart.match
+    smart.parse_text, smart.match = parse_text, match
     try:
         async def collect():
             return [event async for event in smart.smart_track_events("egal", None, smart.UserContext(min_kcal=min_kcal))]
         return asyncio.run(collect())
     finally:
-        smart.parse_text, smart._collect_candidates, smart._pick = originals
+        smart.parse_text, smart.match = originals
+
+
+LASAGNE = {"name": "Lasagne", "brand": None, "amount": 350.0, "unit": "g", "estimated": False, "portion": None, "count": None, "kind": "gericht",
+           "per_100": {"kcal": 160.0, "protein": 8.0, "carbs": 13.0, "fat": 8.0, "sugar": 3.0, "fiber": 1.2, "saturated": 3.9, "salt": 0.8}}
+LASAGNE_SHEETS = row("dry", "Lasagneblätter", 355.0)
+LASAGNE_COOKED = row("done", "Lasagne al forno", 197.0)
+
+
+def run_match(items, find, pick=None) -> list[dict]:
+    """The events for ``items`` with a fake catalog and pick; the matching in between is the real one."""
+    async def parse_text(text, weigh_state="raw"):
+        return [dict(item) for item in items]
+
+    async def complete(system, user, max_tokens, model=None, effort=None):
+        return pick(user)
+
+    originals = smart.parse_text, smart.food_catalog.search, smart.food_catalog.search_generic, smart._complete
+    smart.parse_text, smart._complete = parse_text, complete
+    smart.food_catalog.search_generic = lambda query, limit=12: find(query)
+    smart.food_catalog.search = lambda query, limit=20, history=None: find(query)
+    try:
+        async def collect():
+            return [event async for event in smart.smart_track_events("350 g Lasagne", None, smart.UserContext())]
+        return [event for event in asyncio.run(collect()) if event["type"] == "item"]
+    finally:
+        smart.parse_text, smart.food_catalog.search, smart.food_catalog.search_generic, smart._complete = originals
+
+
+def test_estimate_counts_when_no_food_fits():
+    def no_pick(user):
+        raise AssertionError("nothing plausible is left, so there is nothing to ask")
+    item = run_match([LASAGNE], lambda query: [LASAGNE_SHEETS], no_pick)[0]
+    check(item["status"] == "estimate" and item["kcal"] == 560.0 and item["amount"] == 350.0, item)
+    option = item["alternatives"][0]
+    check((option["source"], option["source_id"], option["fiber"]) == ("estimate", "lasagne", 1.2), option)
+    check(len(item["alternatives"]) == 1, "dry pasta sheets are not even offered")
+
+    # The model looks at a plausible food and says it is something else.
+    item = run_match([LASAGNE], lambda query: [LASAGNE_COOKED], lambda user: {"picks": [[0, None, True]]})[0]
+    check(item["status"] == "estimate" and [o["source"] for o in item["alternatives"]] == ["estimate", "bls"], item)
+
+
+def test_fitting_food_wins_and_estimate_stays_available():
+    item = run_match([LASAGNE], lambda query: [LASAGNE_SHEETS, LASAGNE_COOKED], lambda user: {"picks": [[0, 0, True]]})[0]
+    check(item["status"] == "found" and item["alternatives"][0]["source_id"] == "done", item)
+    check(item["alternatives"][1]["source"] == "estimate", "one tap back to the estimate")
+    check(run_match([LASAGNE], lambda query: [LASAGNE_COOKED], lambda user: {"picks": [[0, 0, False]]})[0]["status"] == "unsure", "flagged")
+
+
+def test_photo_trusts_what_it_sees():
+    potatoes = {**LASAGNE, "name": "Bratkartoffeln", "per_100": {"kcal": 130.0, "protein": 2.5, "carbs": 18.0, "fat": 5.0}}
+    fat, lean = row("fat", "Bratkartoffeln", 200.0), row("lean", "Kartoffeln gebraten", 115.0)
+    check(smart._fits(fat, potatoes, branded=False) and not smart._fits(fat, potatoes, branded=False, photo=True), "a table value has to agree")
+    check(smart._fits(lean, potatoes, branded=False, photo=True), "and may then be used")
+    check(smart._fits(fat, potatoes, branded=True, photo=True), "a label or a habit of the user keeps its room")
+
+
+def test_catalog_or_pick_down_still_gives_a_list():
+    def broken(*args):
+        raise RuntimeError("down")
+    check(run_match([LASAGNE], broken, broken)[0]["status"] == "estimate", "no catalog")
+    check(run_match([LASAGNE], lambda query: [LASAGNE_COOKED], broken)[0]["status"] == "estimate", "no pick")
+    check(run_match([LASAGNE], lambda query: [LASAGNE_COOKED], lambda user: {"picks": [[0, 7, True], "x", [True, 0]]})[0]["status"] == "estimate", "nonsense")
+
+
+def test_unreadable_answer_is_asked_again():
+    from types import SimpleNamespace as Fake
+
+    def run(answers):
+        async def create(**kwargs):
+            return Fake(choices=[Fake(message=Fake(content=answers.pop(0)))])
+        original = smart._client
+        smart._client = lambda: Fake(chat=Fake(completions=Fake(create=create)))
+        try:
+            return asyncio.run(smart._complete("s", "u", 10))
+        finally:
+            smart._client = original
+    check(run(['{"items":[{"name":"Croissant"}', '{"items":[]}']) == {"items": []}, "the second answer counts")
+    check(run(['{"items":[]}', "never asked"]) == {"items": []}, "a good answer needs no second call")
+    try:
+        run(["nope", "nope"])
+    except ValueError:
+        return
+    raise AssertionError("two broken answers are an error")
+
+
+def test_impossible_estimates_are_dropped():
+    check(smart._clean_estimate([160, 8, 13, 8, 3, 1.2, 3.9, 0.8])["salt"] == 0.8, "all eight values")
+    check(smart._clean_estimate([160, 8, 13, 8, "?", None])  == {"kcal": 160.0, "protein": 8.0, "carbs": 13.0, "fat": 8.0}, "extras are optional")
+    for wrong in (None, [160, 8, 13], [1200, 8, 13, 8], [160, 60, 60, 8], [160, None, 13, 8], [True, 8, 13, 8]):
+        check(smart._clean_estimate(wrong) is None, wrong)
+    check(smart.estimate_id("Käsespätzle, süß!") == "kasespatzle-suss", smart.estimate_id("Käsespätzle, süß!"))
+    check(len(smart.estimate_id("x" * 200)) == 64 and smart.estimate_id("寿司") == "eintrag", "fits the column")
 
 
 def test_statuses_and_kcal_floor():
@@ -162,6 +255,24 @@ def test_settings_and_stream_through_the_api():
     check([event["type"] for event in events] == ["parsed", "done"], events)
     check(seen["min_kcal"] == 15.0, seen)
     check(Session().query(NutritionEntry).count() == 0, "the stream stores nothing")
+
+    # An estimate brings its values along, as no catalog knows it ...
+    url, today = "/api/nutrition/entries", "2026-12-23"
+    values = {"name": "Lasagne", "brand": None, "unit": "g", "kcal": 160, "protein": 8, "carbs": 13, "fat": 8, "fiber": 1.2}
+    entry = {"date": today, "source": "estimate", "source_id": "lasagne", "amount": 350}
+    check(client.post(url, json=entry).status_code == 404, "unknown without values")
+    created = client.post(url, json={**entry, "food": values})
+    check(created.status_code == 201 and created.json()["kcal"] == 560.0 and created.json()["fiber"] == 4.2, created.text)
+    check(client.post(url, json={**entry, "food": {**values, "kcal": 5000}}).status_code == 422, "impossible values")
+    oil = {**entry, "source_id": "oel", "amount": 10, "food": {**values, "name": "Öl", "kcal": 920, "protein": 0, "carbs": 0, "fat": 100}}
+    check(client.post(url, json=oil).status_code == 201, "whatever the pipeline accepts can be tracked")
+    # ... and afterwards is a food like any other: open it, rename it, track it again from the recent list.
+    detail = client.get("/api/nutrition/foods/estimate/lasagne").json()
+    check((detail["kcal"], detail["default_amount"], detail["trackable"]) == (160.0, 350.0, True), detail)
+    check(client.put("/api/nutrition/foods/estimate/lasagne", json={"name": "Omas Lasagne", "brand": None}).json()["name"] == "Omas Lasagne", "renamed")
+    again = client.post(url, json={**entry, "amount": 100}).json()
+    check((again["name"], again["kcal"]) == ("Omas Lasagne", 160.0), again)
+    check(client.post(url, json={**entry, "food": values}).json()["name"] == "Omas Lasagne", "the user's name wins over a new estimate")
     db.close()
 
 

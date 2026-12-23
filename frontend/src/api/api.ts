@@ -548,7 +548,8 @@ export const getForgeHome = () => apiRequest<ForgeHome>('/api/forge/home', { cac
 
 /* ── Native food tracking ───────────────────────────── */
 
-export type FoodSource = 'bls' | 'off';
+/** `estimate`: no catalog food, the values were estimated from a text or photo and live in the diary only. */
+export type FoodSource = 'bls' | 'off' | 'estimate';
 export type FoodUnit = 'g' | 'ml';
 
 export interface TrackMacros {
@@ -661,7 +662,15 @@ export const getTrackEntries = (date: string, slotId: string | null) =>
 /** Every entry of the day, across all meals. */
 export const getTrackDayEntries = (date: string) =>
   apiRequest<{ items: TrackEntry[]; totals: TrackMacros }>(`/api/nutrition/entries?date=${encodeURIComponent(date)}`);
-export const createTrackEntry = (data: { date: string; slot_id: string | null; source: FoodSource; source_id: string; amount: number }) =>
+/** An estimated food per 100 g/ml. Sent along when it is tracked, because no catalog knows it. */
+export interface EstimatedFood {
+  name: string; brand: string | null; unit: FoodUnit;
+  kcal: number; protein: number; carbs: number; fat: number;
+  sugar: number | null; fiber: number | null; saturated: number | null; salt: number | null;
+}
+/** `food` only for the source `estimate`. */
+export interface TrackFood { source: FoodSource; source_id: string; amount: number; food?: EstimatedFood }
+export const createTrackEntry = (data: { date: string; slot_id: string | null } & TrackFood) =>
   apiRequest<TrackEntry>('/api/nutrition/entries', { method: 'POST', body: JSON.stringify(data) });
 export const updateTrackEntry = (id: string, amount: number) =>
   apiRequest<TrackEntry>(`/api/nutrition/entries/${id}`, { method: 'PATCH', body: JSON.stringify({ amount }) });
@@ -705,16 +714,18 @@ export interface SmartTrackAmount {
   amount_note: string | null;
 }
 
-/** A catalog product offered as choice, with the amount it would be tracked with. */
+/** A food offered as choice (a catalog product or the estimate), with the amount it would be tracked with. */
 export interface SmartTrackOption extends SmartTrackAmount, Pick<FoodSummary, 'source' | 'source_id' | 'name' | 'brand' | 'unit' | 'kcal' | 'protein' | 'carbs' | 'fat'> {
   servings: FoodServing[];
+  /** Only for an estimate. */
+  sugar?: number | null; fiber?: number | null; saturated?: number | null; salt?: number | null;
 }
 
 /**
- * How sure the match is: `found` (confident pick), `unsure` (a pick to check), `open` (candidates, no pick),
- * `not_found`, `error`. The first alternative is the pick.
+ * How sure the match is: `found` (confident pick), `estimate` (no fitting product, the estimated values count),
+ * `unsure` (a pick to check), `open` (candidates, no pick), `not_found`, `error`. The first alternative is the pick.
  */
-export type SmartTrackStatus = 'found' | 'unsure' | 'open' | 'not_found' | 'error';
+export type SmartTrackStatus = 'found' | 'estimate' | 'unsure' | 'open' | 'not_found' | 'error';
 
 export type SmartTrackEvent =
   /** `min_kcal`: the kcal floor this run uses. */

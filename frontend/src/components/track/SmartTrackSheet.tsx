@@ -30,7 +30,7 @@ const SAVE_DELAY_MS = 600;
 const MAX_TEXT = 4000;
 const DEFAULT_SETTINGS: SmartTrackSettings = { weigh_state: 'raw', min_kcal: 0 };
 const PLACEHOLDER = 'z. B. eine Mozzarella, 200 g Tomaten, halbe Dose Mais und eine Butterbrezel. Oder füg die Zutaten eines Rezepts ein.';
-const PHOTO_PLACEHOLDER = 'Optional: was das Foto nicht zeigt, z. B. „mit 1 EL Öl gebraten, Reis waren 250 g, Cola Zero“';
+const PHOTO_PLACEHOLDER = 'Am genauesten mit Gewicht: „zusammen 420 g“. Und was man nicht sieht: „mit 1 EL Öl gebraten“';
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 const errorText = (caught: unknown, fallback: string) => caught instanceof Error ? caught.message : fallback;
 
@@ -51,6 +51,8 @@ function pendingAmount(item: SmartTrackItem): string {
 export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }: Props) {
     const photoMode = Boolean(photo);
     const [image, setImage] = useState<string | null>(photo ?? null);
+    const imageRef = useRef(image);
+    useEffect(() => { imageRef.current = image; }, [image]);
     const [phase, setPhase] = useState<Phase>('input');
     const [text, setText] = useState(recipe?.text ?? '');
     const autoStarted = useRef(false);
@@ -141,7 +143,7 @@ export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }
         const items = parsedRef.current;
         if (!items || finishedRef.current || closedRef.current) return;
         finishedRef.current = true;
-        recognitionRef.current = recognitionFrom(items, resultsRef.current, minKcalRef.current);
+        recognitionRef.current = { ...recognitionFrom(items, resultsRef.current, minKcalRef.current), photo: imageRef.current };
         setPhase('done');
         haptic('success');
         handoverTimer.current = window.setTimeout(handOver, HANDOVER_MS);
@@ -279,7 +281,7 @@ export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }
         const base = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold';
         if (!result) return <span className={base} style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><Loader2 size={13} className="animate-spin" /></span>;
         if (result.skipped) return <span className={base} style={{ color: FAINT, background: 'rgba(255,247,235,0.05)' }}><Minus size={13} /></span>;
-        if (result.status === 'found') return <span className={`${base} track-add-pop`} style={{ color: ON_GOLD, background: GOLD_METAL }}><Check size={14} strokeWidth={2.6} /></span>;
+        if (result.status === 'found' || result.status === 'estimate') return <span className={`${base} track-add-pop`} style={{ color: ON_GOLD, background: GOLD_METAL }}><Check size={14} strokeWidth={2.6} /></span>;
         if (result.status === 'unsure' || result.status === 'open') return <span className={base} style={{ color: SAND, background: 'rgba(239,192,98,0.14)' }}>?</span>;
         return <span className={base} style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.12)' }}>!</span>;
     };
@@ -287,7 +289,7 @@ export default function SmartTrackSheet({ photo, recipe, onRecognized, onClose }
     const status = (item: SmartTrackItem, result: ItemResult | undefined) => {
         if (!result) return <span style={{ color: FAINT }}>{pendingAmount(item)}</span>;
         if (result.skipped) return <span style={{ color: FAINT }}>{fmt(result.kcal, 1)} kcal · weg</span>;
-        if (result.status === 'found') {
+        if (result.status === 'found' || result.status === 'estimate') {
             const option = result.alternatives[0];
             return <span className="tabular-nums" style={{ color: DIM }}>{fmtAmount(result.amount)} {option?.unit ?? item.unit} · {fmt(result.kcal)} kcal</span>;
         }

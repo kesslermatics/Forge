@@ -51,12 +51,29 @@ class SlotOrder(BaseModel):
     slot_ids: list[UUID] = Field(min_length=1, max_length=MAX_SLOTS)
 
 
+class EstimatedFood(BaseModel):
+    """A food without a catalog row: the values text or photo tracking estimated, per 100 g/ml."""
+    name: str = Field(min_length=1, max_length=300)
+    brand: str | None = Field(default=None, max_length=120)
+    unit: Literal["g", "ml"] = "g"
+    kcal: float = Field(ge=0, le=950)  # as in food_smart_track._clean_estimate
+    protein: float = Field(ge=0, le=100)
+    carbs: float = Field(ge=0, le=100)
+    fat: float = Field(ge=0, le=100)
+    sugar: float | None = Field(default=None, ge=0, le=100)
+    fiber: float | None = Field(default=None, ge=0, le=100)
+    saturated: float | None = Field(default=None, ge=0, le=100)
+    salt: float | None = Field(default=None, ge=0, le=100)
+
+
 class EntryCreate(BaseModel):
     date: date_type
     slot_id: UUID | None = None
-    source: Literal["bls", "off"]
+    source: Literal["bls", "off", "estimate"]
     source_id: str = Field(min_length=1, max_length=64)
     amount: float = Field(gt=0, le=10000)
+    # Only for source "estimate"; left out when a food from the diary is tracked again.
+    food: EstimatedFood | None = None
 
 
 class SmartTrackRequest(BaseModel):
@@ -243,6 +260,32 @@ def _is_complete(food: dict) -> bool:
     return None not in (food.get("kcal"), food.get("protein"), food.get("carbs"), food.get("fat"))
 
 
+def _estimated_food(db: Session, user_id: UUID, source_id: str) -> dict | None:
+    """An estimated food in the shape of a catalog row. Its values only exist in the diary: the latest entry counts."""
+    entry = db.query(NutritionEntry).filter(
+        NutritionEntry.user_id == user_id, NutritionEntry.source == "estimate", NutritionEntry.source_id == source_id,
+    ).order_by(NutritionEntry.logged_at.desc()).first()
+    if entry is None:
+        return None
+    per_100 = entry.per_100 or {}
+    return {"source": "estimate", "source_id": source_id, "name": entry.name, "brand": entry.brand, "unit": entry.unit,
+            **{field: per_100.get(field) for field in CORE_FIELDS}}
+
+
+def _load_food(db: Session, user_id: UUID, source: str, source_id: str) -> dict:
+    """The food from the catalog, or from the diary for an estimate. 404 when there is none."""
+    if source == "estimate":
+        food = _estimated_food(db, user_id, source_id)
+    else:
+        try:
+            food = food_catalog.get_food(source, source_id)
+        except CatalogUnavailable as exc:
+            raise _catalog_error(exc) from exc
+    if food is None:
+        raise HTTPException(status_code=404, detail="Lebensmittel nicht gefunden.")
+    return food
+
+
 def _track_food(db: Session, user_id: UUID, food: dict, day: date_type, slot_id: UUID | None, amount: float) -> NutritionEntry:
     """Store a diary entry with a nutrient snapshot of the catalog food (caller checks completeness)."""
     per_100 = {field: (None if food.get(field) is None else round(float(food[field]), 4)) for field in CORE_FIELDS}
@@ -374,12 +417,10 @@ def list_entries(
 def create_entry(data: EntryCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if data.slot_id is not None:
         _owned_slot(db, current_user, data.slot_id)
-    try:
-        food = food_catalog.get_food(data.source, data.source_id)
-    except CatalogUnavailable as exc:
-        raise _catalog_error(exc) from exc
-    if food is None:
-        raise HTTPException(status_code=404, detail="Lebensmittel nicht gefunden.")
+    if data.source == "estimate" and data.food is not None:
+        food = {"source": "estimate", "source_id": data.source_id, **data.food.model_dump()}
+    else:
+        food = _load_food(db, current_user.id, data.source, data.source_id)
     if not _is_complete(food):
         raise HTTPException(status_code=422, detail="Für dieses Produkt fehlen Nährwerte.")
     food = _with_override(food, _overrides(db, current_user.id))
@@ -541,27 +582,17 @@ def lookup_barcode(code: str, slot_id: UUID | None = Query(None), current_user: 
 
 
 @router.get("/foods/{source}/{source_id}")
-def get_food(source: Literal["bls", "off"], source_id: str, slot_id: UUID | None = Query(None),
+def get_food(source: Literal["bls", "off", "estimate"], source_id: str, slot_id: UUID | None = Query(None),
              current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    try:
-        food = food_catalog.get_food(source, source_id)
-    except CatalogUnavailable as exc:
-        raise _catalog_error(exc) from exc
-    if food is None:
-        raise HTTPException(status_code=404, detail="Lebensmittel nicht gefunden.")
+    food = _load_food(db, current_user.id, source, source_id)
     return _detail_response(db, current_user, food, slot_id)
 
 
 @router.put("/foods/{source}/{source_id}")
-def update_food(source: Literal["bls", "off"], source_id: str, data: FoodOverrideUpdate,
+def update_food(source: Literal["bls", "off", "estimate"], source_id: str, data: FoodOverrideUpdate,
                 current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Store the user's own name/brand for a food (kept in the Forge DB, so catalog syncs never touch it)."""
-    try:
-        food = food_catalog.get_food(source, source_id)
-    except CatalogUnavailable as exc:
-        raise _catalog_error(exc) from exc
-    if food is None:
-        raise HTTPException(status_code=404, detail="Lebensmittel nicht gefunden.")
+    food = _load_food(db, current_user.id, source, source_id)
     override = db.query(NutritionFoodOverride).filter(
         NutritionFoodOverride.user_id == current_user.id, NutritionFoodOverride.source == source,
         NutritionFoodOverride.source_id == source_id,

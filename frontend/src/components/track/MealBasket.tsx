@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeftRight, Check, ChevronDown, ChevronUp, ListPlus, Loader2, Minus, Plus, Search, Trash2, X } from 'lucide-react';
-import type { SmartTrackOption } from '../../api/api';
+import { searchFoods, type FoodSummary, type SmartTrackOption } from '../../api/api';
 import ForgeSheet from '../ForgeSheet';
 import { haptic } from '../navigation';
 import { MacroPills } from './shared';
@@ -67,12 +67,55 @@ function OptionRow({ option, amount, onPick }: { option: SmartTrackOption; amoun
   </li>;
 }
 
+const SEARCH_DELAY_MS = 250;
+
+/**
+ * Everything a recognised food could be instead: the other candidates and a search. A food picked from the search
+ * takes over the amount, because the text or photo already told how much was eaten.
+ */
+function SwapPanel({ item, options, onPick }: { item: BasketItem; options: SmartTrackOption[]; onPick: (option: SmartTrackOption, keepAmount: boolean) => void }) {
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<{ query: string; items: FoodSummary[]; failed?: boolean } | null>(null);
+  const wanted = query.trim();
+  useEffect(() => {
+    if (wanted.length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      searchFoods(wanted, undefined, controller.signal)
+        .then((result) => setFound({ query: wanted, items: result.items.filter((food) => food.kcal != null).slice(0, 6) }))
+        .catch(() => { if (!controller.signal.aborted) setFound({ query: wanted, items: [], failed: true }); });
+    }, SEARCH_DELAY_MS);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [wanted]);
+  const searching = wanted.length >= 2;
+  const ready = searching && found?.query === wanted;
+  return <div className="forge-expand mt-2 space-y-1.5">
+    <label className="flex h-11 items-center gap-2 rounded-xl px-3" style={{ background: 'rgba(0,0,0,0.2)', border: `1px solid ${BORDER}` }}>
+      <Search size={14} className="shrink-0" style={{ color: SAND }} />
+      <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+        aria-label={`Anderes Lebensmittel statt ${item.name} suchen`} placeholder="Etwas anderes suchen"
+        className="h-full w-full min-w-0 bg-transparent text-[13.5px] outline-none pointer-coarse:text-[16px]" style={{ color: TEXT }} />
+      {searching && !ready && <Loader2 size={14} className="shrink-0 animate-spin" style={{ color: DIM }} />}
+    </label>
+    {ready && !found.items.length && <p className="px-1 text-[12px]" style={{ color: DIM }}>{found.failed ? 'Die Suche hat nicht geklappt.' : 'Nichts gefunden.'}</p>}
+    <ul className="space-y-1">
+      {ready ? found.items.map((food) => {
+        const option: SmartTrackOption = { ...food, amount: item.amount, estimated: item.smart?.estimated ?? false, amount_note: null, servings: [] };
+        return <OptionRow key={foodKey(food)} option={option} amount={item.amount} onPick={() => onPick(option, true)} />;
+      }) : !searching && options.map((option) => <OptionRow key={foodKey(option)} option={option} amount={item.smart?.amountEdited ? item.amount : option.amount}
+        onPick={() => onPick(option, false)} />)}
+    </ul>
+  </div>;
+}
+
 /** The list itself: a stepper per product, live totals and what is left of the day afterwards. */
 export function MealBasketSheet({
-  items, leftovers, minKcal, slotName, remainingKcal, busy, error,
+  items, photo, leftovers, minKcal, slotName, remainingKcal, busy, error,
   onAmount, onRemove, onSwap, onConfirm, onAddLeftover, onSearchLeftover, onDismissLeftover, onClear, onTrack, onClose,
 }: {
   items: BasketItem[];
+  /** The photo the foods were recognised on. */
+  photo: string | null;
   /** Foods of a text or photo that did not go into the list. */
   leftovers: SmartLeftover[];
   /** The kcal floor below which foods were left out. */
@@ -84,7 +127,7 @@ export function MealBasketSheet({
   error: string | null;
   onAmount: (key: string, amount: number) => void;
   onRemove: (key: string) => void;
-  onSwap: (key: string, option: SmartTrackOption) => void;
+  onSwap: (key: string, option: SmartTrackOption, keepAmount: boolean) => void;
   onConfirm: (key: string) => void;
   onAddLeftover: (leftover: SmartLeftover, option: SmartTrackOption) => void;
   onSearchLeftover: (leftover: SmartLeftover) => void;
@@ -98,6 +141,7 @@ export function MealBasketSheet({
   // The product whose alternatives are open.
   const [swapping, setSwapping] = useState<string | null>(null);
   const [skippedOpen, setSkippedOpen] = useState(false);
+  const [photoLarge, setPhotoLarge] = useState(false);
   // Rows fill in one after another when the sheet opens; later rows come at once.
   const [stagger, setStagger] = useState(true);
   useEffect(() => { const timer = window.setTimeout(() => setStagger(false), 900); return () => window.clearTimeout(timer); }, []);
@@ -127,16 +171,20 @@ export function MealBasketSheet({
     const smart = item.smart;
     const others = smart?.options.filter((option) => foodKey(option) !== item.key) ?? [];
     const amountHint = smart?.note ?? (smart?.estimated ? 'Menge geschätzt' : null);
+    // What was recognised, whenever the product is called something else: a wrong match is visible at a glance.
+    const recognisedAs = smart && !smart.unsure && smart.query.toLowerCase() !== item.name.toLowerCase() ? smart.query : null;
+    const facts = [item.brand, item.source === 'estimate' ? 'Werte geschätzt' : null].filter(Boolean).join(' · ');
     return <li key={item.key} className="forge-msg-in rounded-2xl p-3"
       style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${smart?.unsure ? `${SAND}55` : BORDER}`, animationDelay: stagger ? `${Math.min(index, 14) * 40}ms` : undefined }}>
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 text-[14px] font-medium leading-snug" style={{ color: TEXT }}>
           <span className="block truncate">{item.name}</span>
-          {(item.brand || amountHint) && <span className="block truncate text-[12px] font-normal" style={{ color: FAINT }}>
-            {item.brand}{item.brand && amountHint ? ' · ' : ''}{amountHint && <span style={{ color: smart?.estimated ? SAND : FAINT }}>{amountHint}</span>}
+          {(facts || amountHint) && <span className="block truncate text-[12px] font-normal" style={{ color: FAINT }}>
+            {facts}{facts && amountHint ? ' · ' : ''}{amountHint && <span style={{ color: smart?.estimated ? SAND : FAINT }}>{amountHint}</span>}
           </span>}
+          {recognisedAs && <span className="block truncate text-[12px] font-normal" style={{ color: DIM }}>Erkannt: {recognisedAs}</span>}
         </p>
-        {smart && !smart.unsure && others.length > 0 && <button type="button" onClick={() => toggleSwap(item.key)} aria-expanded={swapping === item.key} aria-label={`Anderes Produkt für ${item.name}`}
+        {smart && !smart.unsure && <button type="button" onClick={() => toggleSwap(item.key)} aria-expanded={swapping === item.key} aria-label={`Anderes Produkt für ${item.name}`}
           className="tap -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: swapping === item.key ? SAND : FAINT }}><ArrowLeftRight size={15} /></button>}
         <button type="button" onClick={() => { haptic('tap'); onRemove(item.key); }} aria-label={`${item.name} aus der Liste nehmen`} className="tap -mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: FAINT }}><X size={16} /></button>
       </div>
@@ -171,19 +219,17 @@ export function MealBasketSheet({
       </div>
       {smart?.unsure && <div className="mt-2.5 flex items-center gap-1.5 pt-2.5" style={{ borderTop: `1px solid ${SAND}22` }}>
         <p className="min-w-0 flex-1 text-[12px] leading-snug" style={{ color: SAND }}>Passt das zu „{smart.query}“?</p>
-        {others.length > 0 && <button type="button" onClick={() => toggleSwap(item.key)} aria-expanded={swapping === item.key}
+        <button type="button" onClick={() => toggleSwap(item.key)} aria-expanded={swapping === item.key}
           className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[12.5px] font-semibold relative hit" style={{ color: swapping === item.key ? SAND : DIM }}>
           <ArrowLeftRight size={13} />Andere
-        </button>}
+        </button>
         <button type="button" onClick={() => { haptic('success'); onConfirm(item.key); if (swapping === item.key) setSwapping(null); }}
           className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold relative hit" style={{ color: ON_GOLD, background: GOLD_METAL }}>
           <Check size={14} strokeWidth={2.6} />Passt
         </button>
       </div>}
-      {smart && swapping === item.key && <ul className="forge-expand mt-2 space-y-1">
-        {others.map((option) => <OptionRow key={foodKey(option)} option={option} amount={smart.amountEdited ? item.amount : option.amount}
-          onPick={() => { onSwap(item.key, option); dropDraft(item.key); setSwapping(null); }} />)}
-      </ul>}
+      {smart && swapping === item.key && <SwapPanel item={item} options={others}
+        onPick={(option, keepAmount) => { onSwap(item.key, option, keepAmount); dropDraft(item.key); setSwapping(null); }} />}
     </li>;
   };
 
@@ -200,6 +246,11 @@ export function MealBasketSheet({
         </div>
         <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><X size={17} /></button>
       </div>
+
+      {photo && <button type="button" onClick={() => { haptic('tap'); setPhotoLarge((large) => !large); }} aria-expanded={photoLarge}
+        aria-label={photoLarge ? 'Foto verkleinern' : 'Foto ganz zeigen'} className="tap block w-full overflow-hidden rounded-2xl" style={{ border: `1px solid ${BORDER}` }}>
+        <img src={photo} alt="Dein Foto" className={`w-full ${photoLarge ? 'max-h-[60dvh] object-contain' : 'h-32 object-cover'}`} />
+      </button>}
 
       {items.length > 0
         ? <ul className="space-y-2">{items.map(itemRow)}</ul>

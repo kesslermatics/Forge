@@ -206,8 +206,8 @@ class NutritionEntry(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     slot_id = Column(UUID(as_uuid=True), ForeignKey("nutrition_meal_slots.id", ondelete="SET NULL"), nullable=True, index=True)
     date = Column(Date, nullable=False)
-    source = Column(String(16), nullable=False)          # bls | off
-    source_id = Column(String(64), nullable=False)       # BLS code or barcode
+    source = Column(String(16), nullable=False)          # bls | off | estimate
+    source_id = Column(String(64), nullable=False)       # BLS code, barcode or a hash of the estimated name
     name = Column(String(300), nullable=False)
     brand = Column(String(120), nullable=True)
     unit = Column(String(2), nullable=False, server_default="g")

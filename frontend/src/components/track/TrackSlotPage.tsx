@@ -4,7 +4,7 @@ import { ArrowLeft, Camera, Check, ChevronRight, MessageSquareText, ScanBarcode,
 import ForgeToast, { ToastArea } from '../ForgeToast';
 import {
   createTrackEntry, deleteTrackEntry, getMealSlots, getTrackDay, getTrackEntries, removeNutritionInbox, updateTrackEntry,
-  type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type SmartTrackOption, type TrackEntry, type TrackMacros,
+  type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type SmartTrackOption, type TrackEntry, type TrackFood, type TrackMacros,
 } from '../../api/api';
 import { haptic, useGoBack } from '../navigation';
 import FoodSearchPanel from './FoodSearchPanel';
@@ -12,7 +12,7 @@ import BarcodeScannerSheet from './BarcodeScannerSheet';
 import SmartTrackSheet from './SmartTrackSheet';
 import EntryEditSheet from './EntryEditSheet';
 import { MealBasketBar, MealBasketSheet } from './MealBasket';
-import { basketItemFrom, flyToBasket, useMealBasket, type Recognition, type SmartLeftover } from './basketStore';
+import { basketItemFrom, flyToBasket, trackAgain, trackFood, useMealBasket, type Recognition, type SmartLeftover } from './basketStore';
 import type { CraveHandover } from './craveRecipe';
 import { MealBudgetStrip } from './Budget';
 import { SlotIcon } from './shared';
@@ -88,6 +88,8 @@ export default function TrackSlotPage() {
   // Foods of a text or photo that did not go into the list (below the kcal floor, unclear, not found).
   const [leftovers, setLeftovers] = useState<SmartLeftover[]>([]);
   const [minKcal, setMinKcal] = useState(0);
+  // The photo the list was made from, shown above it.
+  const [listPhoto, setListPhoto] = useState<string | null>(null);
   const recognitions = useRef(0);
   // An entry added on the product page arrives via the flash store for instant feedback.
   const [addedOnProduct] = useState(peekTrackFlash);
@@ -155,8 +157,8 @@ export default function TrackSlotPage() {
     return next;
   }, { replace: true });
 
-  const addEntry = async (source: TrackEntry['source'], sourceId: string, amount: number) => {
-    const entry = await createTrackEntry({ date, slot_id: realSlotId, source, source_id: sourceId, amount });
+  const addEntry = async (food: TrackFood) => {
+    const entry = await createTrackEntry({ date, slot_id: realSlotId, ...food });
     holdPanel();
     setEntries((current) => [...(current ?? []), entry]);
     markFresh(entry.id);
@@ -164,7 +166,7 @@ export default function TrackSlotPage() {
   };
 
   const quickAdd = async (item: FoodSummary) => {
-    const entry = await addEntry(item.source, item.source_id, item.default_amount);
+    const entry = await addEntry({ source: item.source, source_id: item.source_id, amount: item.default_amount });
     showUndo('added', [entry], addedText(entry));
   };
 
@@ -189,7 +191,7 @@ export default function TrackSlotPage() {
     setUndo(null);
     haptic('tap');
     if (kind === 'added') { for (const entry of affected) await removeEntry(entry, false); return; }
-    try { for (const entry of affected) await addEntry(entry.source, entry.source_id, entry.amount); }
+    try { for (const entry of affected) await addEntry(trackAgain(entry)); }
     catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Wiederherstellen fehlgeschlagen.'); }
   };
 
@@ -208,7 +210,7 @@ export default function TrackSlotPage() {
     const tracked: TrackEntry[] = [];
     try {
       for (const item of basket.items) {
-        const entry = await createTrackEntry({ date, slot_id: realSlotId, source: item.source, source_id: item.source_id, amount: item.amount });
+        const entry = await createTrackEntry({ date, slot_id: realSlotId, ...trackFood(item) });
         tracked.push(entry);
         basket.remove(item.key);
         holdPanel();
@@ -216,8 +218,11 @@ export default function TrackSlotPage() {
         markFresh(entry.id);
       }
       haptic('add');
-      setBasketOpen(false);
-      setLeftovers([]);
+      // Foods nothing was found for stay on screen: tracking the rest must not lose them silently.
+      const unresolved = leftovers.filter((leftover) => leftover.kind !== 'skipped');
+      setLeftovers(unresolved);
+      setBasketOpen(unresolved.length > 0);
+      if (!unresolved.length) setListPhoto(null);
     } catch (caught: unknown) {
       haptic('warning');
       const message = caught instanceof Error ? caught.message : 'Tracken fehlgeschlagen.';
@@ -241,6 +246,7 @@ export default function TrackSlotPage() {
     const run = recognitions.current;
     setLeftovers((current) => [...current, ...result.leftovers.map((leftover) => ({ ...leftover, id: `${run}-${leftover.id}` }))]);
     setMinKcal(result.minKcal);
+    setListPhoto(result.photo ?? null);
     setBasketError(null);
     setBasketOpen(true);
     if (result.items.length) setBasketBump((count) => count + 1);
@@ -394,6 +400,7 @@ export default function TrackSlotPage() {
     />}
     {basketOpen && (basketShown || leftovers.length > 0) && <MealBasketSheet
       items={basket.items}
+      photo={listPhoto}
       leftovers={leftovers}
       minKcal={minKcal}
       slotName={slot?.name ?? 'Diese Mahlzeit'}
@@ -407,10 +414,10 @@ export default function TrackSlotPage() {
       onAddLeftover={addLeftover}
       onSearchLeftover={searchLeftover}
       onDismissLeftover={dropLeftover}
-      onClear={() => { basket.clear(); setLeftovers([]); setBasketOpen(false); }}
+      onClear={() => { basket.clear(); setLeftovers([]); setListPhoto(null); setBasketOpen(false); }}
       onTrack={() => void trackBasket()}
       // Without a list there is no bar to come back to: what was left over goes with the sheet.
-      onClose={() => { setBasketOpen(false); if (!basket.items.length) setLeftovers([]); }}
+      onClose={() => { setBasketOpen(false); if (!basket.items.length) { setLeftovers([]); setListPhoto(null); } }}
     />}
     {editing && <EntryEditSheet
       entry={editing}

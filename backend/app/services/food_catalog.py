@@ -266,6 +266,51 @@ def matches_terms(terms: list[list[str]], text: str) -> bool:
     return any(variant and all(fuzzy_contains(word, folded) for word in variant) for variant in terms)
 
 
+def search_generic(query: str, *, limit: int = 12) -> list[dict[str, Any]]:
+    """Generic foods and dishes (BLS) only, best first, with ``similarity`` (cosine, None without an embedding).
+
+    For a food without a brand the BLS is the reference. In the shared ranking of ``search`` its long names
+    ("Lasagne al forno, Teigwaren geschichtet mit ...") lose against dozens of products simply called "Lasagne",
+    most of which are dry pasta sheets.
+    """
+    query = _normalise_query(query)[:120]
+    if len(query) < 2:
+        return []
+    embedding = _pool.submit(_query_embedding, query)
+    terms = query_terms(query)
+    found: dict[int, dict[str, Any]] = {}
+    for variant in [query, *(" ".join(words) for words in terms[1:])]:
+        for row in _lexical(variant, "bls", 30):
+            known = found.get(row["id"])
+            if known is None or float(row["sim"]) > float(known["sim"]):
+                found[row["id"]] = {**row, "cos": None}
+    vector = embedding.result()
+    if vector is not None:
+        # 7,000 rows: an exact scan is fast and complete, the HNSW index would mostly return products ("+ 0" keeps it out).
+        for row in _rows(f"""
+            SELECT {SUMMARY_COLUMNS}, 1 - (embedding <=> CAST(:v AS halfvec)) AS cos
+            FROM foods
+            WHERE source = 'bls' AND embedding IS NOT NULL AND quality = 'ok'
+            ORDER BY (embedding <=> CAST(:v AS halfvec)) + 0
+            LIMIT 40
+        """, {"v": _vector_literal(vector)}):
+            if row["id"] in found:
+                found[row["id"]]["cos"] = row["cos"]
+            else:
+                found[row["id"]] = {**row, "sim": None}
+    phrases = [" ".join(variant) for variant in terms]
+
+    def rank(row: dict[str, Any]) -> float:
+        name = _fold(row["name"])
+        complete = any(variant and all(fuzzy_contains(word, name) for word in variant) for variant in terms)
+        return (0.8 * float(row["sim"] or 0) + 1.8 * max(0.0, float(row["cos"] or 0) - 0.5) + (0.35 if complete else 0.0)
+                + 0.5 * max(_name_bonus(name, _RAW_SUFFIX.sub("", name), phrase) for phrase in phrases)
+                - min(0.12, 0.002 * len(name)))
+
+    ranked = sorted(found.values(), key=rank, reverse=True)[:limit]
+    return [{**summary(row), "similarity": _round(row["cos"], 3)} for row in ranked]
+
+
 def search(query: str, *, limit: int = 30, history: dict[tuple[str, str], int] | None = None) -> list[dict[str, Any]]:
     """Hybrid search. ``history`` maps (source, source_id) to how often the user tracked it."""
     query = _normalise_query(query)[:120]
@@ -531,6 +576,12 @@ def servings(food: dict[str, Any]) -> list[dict[str, Any]]:
     return options
 
 
+ATTRIBUTIONS = {
+    "bls": "Max Rubner-Institut, Bundeslebensmittelschlüssel 4.0 (CC BY 4.0)",
+    "estimate": "Geschätzt aus deinem Text oder Foto",
+}
+
+
 def detail(food: dict[str, Any], history: dict[tuple[str, str], int] | None = None) -> dict[str, Any]:
     nutrients = food.get("nutrients") or []
     return {
@@ -547,6 +598,5 @@ def detail(food: dict[str, Any], history: dict[tuple[str, str], int] | None = No
         "allergens": [tag.split(":", 1)[-1].replace("-", " ") for tag in (food.get("allergens") or "").split(",") if tag],
         "quality": food.get("quality"),
         "servings": servings(food),
-        "attribution": "Max Rubner-Institut, Bundeslebensmittelschlüssel 4.0 (CC BY 4.0)" if food["source"] == "bls"
-                       else "Open Food Facts (ODbL)",
+        "attribution": ATTRIBUTIONS.get(food["source"], "Open Food Facts (ODbL)"),
     }

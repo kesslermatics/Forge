@@ -196,6 +196,7 @@ export default function FoodDetailPage() {
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]" style={{ color: DIM }}>
           {food.quantity_label && <span>{food.quantity_label}</span>}
           {food.source === 'bls' && <span className="flex items-center gap-1" style={{ color: '#83d6ad' }}><Leaf size={11} />Grundnahrungsmittel</span>}
+          {food.source === 'estimate' && <span style={{ color: SAND }}>Geschätzte Werte</span>}
         </p>
       </div>
     </header>

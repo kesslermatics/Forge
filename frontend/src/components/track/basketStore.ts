@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FoodSummary, FoodUnit, SmartTrackEvent, SmartTrackItem, SmartTrackOption } from '../../api/api';
+import type { EstimatedFood, FoodSummary, FoodUnit, SmartTrackEvent, SmartTrackItem, SmartTrackOption, TrackEntry, TrackFood } from '../../api/api';
 import { GOLD_METAL, ON_GOLD, foodKey, scaled } from './trackUtils';
 
 /** How an item recognised in a text or on a photo got into the list. */
@@ -28,6 +28,8 @@ export interface BasketItem {
   unit: FoodUnit;
   per_100: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
   amount: number;
+  /** The other values of an estimated food; catalog foods have theirs on the server. */
+  extras?: Pick<EstimatedFood, 'sugar' | 'fiber' | 'saturated' | 'salt'>;
   smart?: BasketSmart;
 }
 
@@ -46,6 +48,8 @@ export interface SmartLeftover {
 
 /** One text or photo, recognised: what goes into the list and what does not. */
 export interface Recognition {
+  /** The analysed photo, to compare with the list. */
+  photo?: string | null;
   items: BasketItem[];
   leftovers: SmartLeftover[];
   /** The kcal floor the server used. */
@@ -67,17 +71,30 @@ export function basketTotals(items: BasketItem[]): Macros {
   }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 }
 
+/** What the server needs to track a food: the values too when no catalog has them. */
+export function trackFood(item: BasketItem): TrackFood {
+  const { source, source_id, amount, per_100: { kcal, protein, carbs, fat } } = item;
+  if (source !== 'estimate') return { source, source_id, amount };
+  const extras = item.extras ?? { sugar: null, fiber: null, saturated: null, salt: null };
+  return { source, source_id, amount, food: { name: item.name, brand: item.brand, unit: item.unit,
+    kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0, ...extras } };
+}
+
+/** The same for an entry that was deleted and comes back. */
+export const trackAgain = (entry: TrackEntry): TrackFood => trackFood({ ...entry, key: foodKey(entry), extras: entry.per_100 });
+
 /** A recognised food as list item, with the option's own amount. */
 export function basketItemFrom(option: SmartTrackOption, smart: { query: string; unsure: boolean; options: SmartTrackOption[] }): BasketItem {
   return {
     key: foodKey(option), source: option.source, source_id: option.source_id, name: option.name, brand: option.brand, unit: option.unit,
     per_100: { kcal: option.kcal, protein: option.protein, carbs: option.carbs, fat: option.fat }, amount: option.amount,
+    ...(option.source === 'estimate' ? { extras: { sugar: option.sugar ?? null, fiber: option.fiber ?? null, saturated: option.saturated ?? null, salt: option.salt ?? null } } : {}),
     smart: { ...smart, estimated: option.estimated, note: option.amount_note, amountEdited: false },
   };
 }
 
 /**
- * Sorts the results of one recognition: a pick (sure or not) goes into the list, the rest is left over.
+ * Sorts the results of one recognition: a pick (sure or not) or the estimate goes into the list, the rest is left over.
  * Items without a result (the stream broke off) count as missing, so they can still be searched by hand.
  */
 export function recognitionFrom(parsed: SmartTrackItem[], results: Map<number, ItemResult>, minKcal: number): Recognition {
@@ -88,7 +105,7 @@ export function recognitionFrom(parsed: SmartTrackItem[], results: Map<number, I
     const options = result?.alternatives ?? [];
     const leftover = { id: String(item.index), query: item.name, options, kcal: result?.kcal ?? null };
     if (result?.skipped) leftovers.push({ ...leftover, kind: 'skipped' });
-    else if ((result?.status === 'found' || result?.status === 'unsure') && options.length) {
+    else if (result && ['found', 'estimate', 'unsure'].includes(result.status) && options.length) {
       items.push(basketItemFrom(options[0], { query: item.name, unsure: result.status === 'unsure', options }));
     } else leftovers.push({ ...leftover, kind: result?.status === 'open' && options.length ? 'open' : 'missing' });
   }
@@ -148,14 +165,14 @@ export function useMealBasket(scope: string) {
   const setAmount = useCallback((key: string, amount: number) => update((current) => current.map((item) => item.key !== key ? item : {
     ...item, amount, ...(item.smart ? { smart: { ...item.smart, amountEdited: true, estimated: false, note: null } } : {}),
   })), [update]);
-  /** Another candidate for a recognised food; it keeps an amount the user set, otherwise takes its own. */
-  const swap = useCallback((key: string, option: SmartTrackOption) => update((current) => {
+  /** Another food for a recognised one; it keeps an amount the user set (or with `keepAmount`), otherwise takes its own. */
+  const swap = useCallback((key: string, option: SmartTrackOption, keepAmount = false) => update((current) => {
     const item = current.find((entry) => entry.key === key);
     if (!item?.smart) return current;
     const edited = item.smart.amountEdited;
     const next: BasketItem = {
       ...basketItemFrom(option, { query: item.smart.query, unsure: false, options: item.smart.options }),
-      ...(edited ? { amount: item.amount } : {}),
+      ...(edited || keepAmount ? { amount: item.amount } : {}),
     };
     if (edited && next.smart) next.smart = { ...next.smart, amountEdited: true, estimated: false, note: null };
     if (current.some((entry) => entry.key === next.key && entry.key !== key)) return withItem(current.filter((entry) => entry.key !== key), next);
