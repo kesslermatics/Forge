@@ -6,12 +6,13 @@ Diary data lives in the Forge database. Product data comes from the separate foo
 from __future__ import annotations
 
 import json
+import logging
 from datetime import date as date_type
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func
@@ -20,13 +21,15 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import NutritionEntry, NutritionFoodOverride, NutritionMealSlot, NutritionTrackSettings, User
-from app.services import food_catalog, food_smart_track, food_suggestions, nutrition_native, nutrition_overview
+from app.services import food_catalog, food_smart_track, food_suggestions, nutrition_native, nutrition_overview, transcription
 from app.services.food_catalog import CatalogUnavailable
 
 router = APIRouter(prefix="/api/nutrition", tags=["Nutrition tracking"])
+logger = logging.getLogger(__name__)
 
 CORE_FIELDS = ("kcal", "protein", "carbs", "fat", "sugar", "fiber", "saturated", "salt")
 MAX_SLOTS = 12
+MAX_HABITS = 400  # tracked foods that text and photo tracking look through
 
 
 # ── schemas ──────────────────────────────────────────────────────────────────────
@@ -203,15 +206,16 @@ def _smart_context(db: Session, user_id: UUID) -> food_smart_track.UserContext:
     history = _history(db, user_id)
     overrides = _overrides(db, user_id)
     own = {key: (row.name, row.brand) for key, row in overrides.items()}
+    tracked = sorted(history, key=lambda key: history[key], reverse=True)[:MAX_HABITS]
     try:
-        own_foods = [{**row, "name": own[(row["source"], row["source_id"])][0], "brand": own[(row["source"], row["source_id"])][1]}
-                     for row in food_catalog.get_summaries(list(own), history)]
+        rows = {(row["source"], row["source_id"]): row for row in food_catalog.get_summaries(list({*own, *tracked}), history)}
     except CatalogUnavailable:
-        own_foods = []
+        rows = {}
+    own_foods = [{**rows[key], "name": name, "brand": brand} for key, (name, brand) in own.items() if key in rows]
     preferences = _track_settings(db, user_id)
     return food_smart_track.UserContext(
         history=history, recency=_recency(db, user_id), last_amounts=_last_amounts(db, user_id),
-        overrides=own, own_foods=own_foods, weigh_state=preferences.weigh_state, min_kcal=float(preferences.min_kcal),
+        overrides=own, own_foods=own_foods, habits=[rows[key] for key in tracked if key in rows], weigh_state=preferences.weigh_state, min_kcal=float(preferences.min_kcal),
     )
 
 
@@ -444,6 +448,23 @@ async def smart_track(data: SmartTrackRequest, current_user: User = Depends(get_
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
     )
+
+
+@router.post("/transcribe")
+async def transcribe_meal(audio: UploadFile = File(...), current_user: User = Depends(get_current_user)):
+    """A dictated meal -> its text, which the app puts into the text field. The recording is not kept."""
+    data = await audio.read(transcription.MAX_AUDIO_BYTES + 1)
+    if len(data) > transcription.MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="Die Aufnahme ist zu lang.")
+    if len(data) < transcription.MIN_AUDIO_BYTES:
+        raise HTTPException(status_code=422, detail="Ich habe nichts gehört. Halte den Knopf, solange du sprichst.")
+    if transcription.audio_format(data) is None:
+        raise HTTPException(status_code=415, detail="Dieses Aufnahmeformat verstehe ich nicht.")
+    try:
+        return {"text": await transcription.transcribe(data)}
+    except transcription.TranscriptionError as exc:
+        logger.warning("Transcription failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Das konnte ich gerade nicht umwandeln. Versuch es noch einmal.") from exc
 
 
 @router.get("/smart-track/settings")

@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     food_parse_model: str = os.getenv("FOOD_PARSE_MODEL", "google/gemini-2.5-flash-lite")
     # Reads a meal photo (one call per photo); portion estimates benefit from a stronger model than text parsing.
     food_vision_model: str = os.getenv("FOOD_VISION_MODEL", "google/gemini-3.8-flash")
+    # Turns dictated meals into text (by list price less than 0.1 US cents per sentence).
+    transcribe_model: str = os.getenv("TRANSCRIBE_MODEL", "google/gemini-3.5-transcribe")
     # Weighs the ingredients of a Crave recipe (one call per recipe); nobody checks these numbers afterwards.
     recipe_nutrition_model: str = os.getenv("RECIPE_NUTRITION_MODEL", "google/gemini-3.8-flash")
 

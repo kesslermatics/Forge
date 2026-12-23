@@ -77,24 +77,31 @@ LASAGNE_SHEETS = row("dry", "Lasagneblätter", 355.0)
 LASAGNE_COOKED = row("done", "Lasagne al forno", 197.0)
 
 
-def run_match(items, find, pick=None) -> list[dict]:
+def run_match(items, find, pick=None, ctx=None, meanings=None, text="350 g Lasagne", image=None) -> list[dict]:
     """The events for ``items`` with a fake catalog and pick; the matching in between is the real one."""
     async def parse_text(text, weigh_state="raw"):
+        return [dict(item) for item in items]
+
+    async def parse_image(image, context=None, weigh_state="raw"):
         return [dict(item) for item in items]
 
     async def complete(system, user, max_tokens, model=None, effort=None):
         return pick(user)
 
-    originals = smart.parse_text, smart.food_catalog.search, smart.food_catalog.search_generic, smart._complete
-    smart.parse_text, smart._complete = parse_text, complete
+    originals = (smart.parse_text, smart.parse_image, smart.food_catalog.search, smart.food_catalog.search_generic,
+                 smart.food_catalog.similarities, smart.food_catalog._vocabulary, smart._complete)
+    smart.parse_text, smart.parse_image, smart._complete = parse_text, parse_image, complete
+    smart.food_catalog.similarities = lambda query, keys: {key: cos for key, cos in (meanings or {}).items() if key in keys}
+    smart.food_catalog._vocabulary = lambda: frozenset()
     smart.food_catalog.search_generic = lambda query, limit=12: find(query)
     smart.food_catalog.search = lambda query, limit=20, history=None: find(query)
     try:
         async def collect():
-            return [event async for event in smart.smart_track_events("350 g Lasagne", None, smart.UserContext())]
+            return [event async for event in smart.smart_track_events(text, image, ctx or smart.UserContext())]
         return [event for event in asyncio.run(collect()) if event["type"] == "item"]
     finally:
-        smart.parse_text, smart.food_catalog.search, smart.food_catalog.search_generic, smart._complete = originals
+        (smart.parse_text, smart.parse_image, smart.food_catalog.search, smart.food_catalog.search_generic,
+         smart.food_catalog.similarities, smart.food_catalog._vocabulary, smart._complete) = originals
 
 
 def test_estimate_counts_when_no_food_fits():
@@ -116,6 +123,70 @@ def test_fitting_food_wins_and_estimate_stays_available():
     check(item["status"] == "found" and item["alternatives"][0]["source_id"] == "done", item)
     check(item["alternatives"][1]["source"] == "estimate", "one tap back to the estimate")
     check(run_match([LASAGNE], lambda query: [LASAGNE_COOKED], lambda user: {"picks": [[0, 0, False]]})[0]["status"] == "unsure", "flagged")
+
+
+def tracked(source_id: str, name: str, brand: str, macros: tuple[float, float, float, float], count: int) -> dict:
+    return {"source": "off", "source_id": source_id, "name": name, "brand": brand, "unit": "g", **dict(zip(smart.MACROS, macros)),
+            "serving_g": 30.0, "package_g": None, "tracked_count": count}
+
+
+POWDER = {"name": "Proteinpulver", "brand": None, "amount": 30.0, "unit": "g", "estimated": False, "portion": None, "count": None, "kind": "produkt",
+          "per_100": {"kcal": 380.0, "protein": 75.0, "carbs": 8.0, "fat": 6.0}}
+APPLE = {"name": "Apfel", "brand": None, "amount": 150.0, "unit": "g", "estimated": True, "portion": None, "count": None, "kind": "zutat",
+         "per_100": {"kcal": 54.0, "protein": 0.3, "carbs": 12.0, "fat": 0.2}}
+WHEY = tracked("whey", "Designer Whey Choco", "ESN", (386.0, 76.0, 5.9, 5.8), 34)
+HABITS = [WHEY, tracked("skyr", "Skyr", "Arla", (60.0, 10.0, 4.0, 0.0), 20), tracked("bread", "Eiweißbrot", "Alnatura", (248.0, 20.0, 14.0, 10.0), 11),
+          tracked("pear", "Birne", "Rewe", (55.0, 0.4, 12.4, 0.3), 5)]
+
+
+def habits() -> smart.UserContext:
+    keys = {(row["source"], row["source_id"]): row["tracked_count"] for row in HABITS}
+    return smart.UserContext(history=keys, recency={key: 1 for key in keys}, habits=HABITS)
+
+
+def test_general_word_finds_the_usual_product():
+    """"Proteinpulver" is the user's whey, though no word of its name says so."""
+    asked = []
+
+    def pick(user):
+        asked.append(user)
+        return {"picks": [[0, 0, True]]}
+    # By meaning protein bread is closer to the word than the whey; the values tell them apart.
+    meanings = {("off", "bread"): 0.61, ("off", "skyr"): 0.53, ("off", "whey"): 0.51}
+    item = run_match([POWDER], lambda query: [], pick, habits(), meanings)[0]
+    check("Designer Whey Choco" in asked[0] and "schon_getrackt" in asked[0], asked[0])
+    check("Eiweißbrot" not in asked[0] and "Skyr" not in asked[0], "only what has the values of a protein powder")
+    check((item["status"], item["alternatives"][0]["source_id"], item["kcal"]) == ("found", "whey", 115.8), item)
+    check([option["source"] for option in item["alternatives"]] == ["off", "estimate"], "the estimate stays one tap away")
+
+
+def test_kin_is_no_choice_for_the_user():
+    """A pear has the values of an apple. The model may look at it, the list must not offer it."""
+    asked = []
+
+    def pick(user):
+        asked.append(user)
+        return {"picks": [[0, None, True]]}
+    item = run_match([APPLE], lambda query: [], pick, habits())[0]
+    check("Birne" in asked[0], "asked about it")
+    check(item["status"] == "estimate" and [option["name"] for option in item["alternatives"]] == ["Apfel"], item)
+
+
+def test_another_brand_is_not_the_usual_product():
+    def no_pick(user):
+        raise AssertionError("the ESN whey is no candidate for MyProtein")
+    item = run_match([{**POWDER, "brand": "MyProtein"}], lambda query: [], no_pick, habits())[0]
+    check(item["status"] == "estimate", item)
+    item = run_match([{**POWDER, "brand": "ESN"}], lambda query: [], lambda user: {"picks": [[0, 0, True]]}, habits())[0]
+    check(item["alternatives"][0]["source_id"] == "whey", item)
+
+
+def test_usual_product_on_a_photo_only_when_the_user_names_it():
+    def no_pick(user):
+        raise AssertionError("the name comes from the model, not from the user")
+    check(run_match([POWDER], lambda query: [], no_pick, habits(), text=None, image="data:")[0]["status"] == "estimate", "seen")
+    item = run_match([POWDER], lambda query: [], lambda user: {"picks": [[0, 0, True]]}, habits(), text="mit 30 g Proteinpulver", image="data:")[0]
+    check(item["alternatives"][0]["source_id"] == "whey", item)
 
 
 def test_photo_trusts_what_it_sees():

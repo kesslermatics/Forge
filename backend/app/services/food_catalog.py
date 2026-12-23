@@ -495,6 +495,19 @@ def get_summaries(keys: list[tuple[str, str]], history: dict[tuple[str, str], in
     return [summary(row, history) for row in rows]
 
 
+def similarities(query: str, keys: list[tuple[str, str]]) -> dict[tuple[str, str], float]:
+    """How close these foods are to ``query`` by meaning (cosine); foods without an embedding are left out."""
+    vector = _query_embedding(_normalise_query(query)[:120]) if keys else None
+    if vector is None:
+        return {}
+    rows = _rows("""
+        SELECT source, source_id, 1 - (embedding <=> CAST(:v AS halfvec)) AS cos FROM foods
+        WHERE embedding IS NOT NULL
+          AND (source, source_id) IN (SELECT * FROM unnest(CAST(:sources AS text[]), CAST(:ids AS text[])))
+    """, {"v": _vector_literal(vector), "sources": [source for source, _ in keys], "ids": [source_id for _, source_id in keys]})
+    return {(row["source"], row["source_id"]): float(row["cos"]) for row in rows}
+
+
 def barcode_candidates(code: str) -> list[str]:
     digits = re.sub(r"\D", "", code or "")
     if not 6 <= len(digits) <= 14:

@@ -5,8 +5,9 @@ The model's own estimate is the backbone, the catalog refines it:
      (stated or estimated, for packages and pieces how many), what it is - ``zutat`` (basic food), ``gericht``
      (prepared dish) or ``produkt`` (brand or packaged product) - and an estimate of its values per 100 g.
   2. Per item the catalog is searched where the answer can be: basic foods and dishes in the generic foods (BLS),
-     products in Open Food Facts, plus what the user already tracked or renamed. Candidates whose energy
-     contradicts the estimate are another kind of product (dry pasta sheets for a lasagne) and are dropped.
+     products in Open Food Facts, plus what the user already tracked or renamed - also under another name: the
+     user's own whey is what "Proteinpulver" means. Candidates whose energy contradicts the estimate are another kind of
+     product (dry pasta sheets for a lasagne) and are dropped.
   3. One call picks for all items at once, seeing the user's words, the amounts and the estimates. "None of them" is a
      normal answer: then the estimate itself is the entry (``source: "estimate"``). So nothing is forced onto a wrong
      product and nothing gets lost.
@@ -46,6 +47,12 @@ MAX_PORTION = 3000.0  # larger "packages" are bulk packs, not something eaten at
 # (a 6-pack instead of one bar, a serving of two pieces); the estimate is the better answer then.
 PORTION_RATIO = 1.7
 OWN_CANDIDATES = 3
+HABIT_CANDIDATES = 4
+# Tracked foods that could be what a general word stands for: "Proteinpulver" shares no word with "Designer Whey Choco",
+# and by meaning protein bread is closer. Their values give them away: protein, carbs and fat together may differ by this
+# share of the estimate, or by this many grams per 100 g.
+KIN_CANDIDATES = 3
+KIN_SHARE, KIN_GRAMS = 0.4, 12.0
 PICK_CHUNK = 12  # items per pick call: a long recipe is split into parallel calls
 
 # How long the model may think: a text needs next to nothing, judging portions on a photo gains from it.
@@ -73,6 +80,7 @@ class UserContext:
     last_amounts: dict[tuple[str, str], float] = field(default_factory=dict)
     overrides: dict[tuple[str, str], tuple[str, str | None]] = field(default_factory=dict)  # own name, brand
     own_foods: list[dict[str, Any]] = field(default_factory=list)          # renamed foods as search rows
+    habits: list[dict[str, Any]] = field(default_factory=list)             # tracked foods as search rows, most tracked first
     weigh_state: WeighState = "raw"
     min_kcal: float = 0.0  # items below this many kcal are skipped (0 = keep everything)
 
@@ -168,6 +176,7 @@ Jeder Eintrag hat eine Schätzung seiner Nährwerte pro 100 g. Sie gilt, wenn du
 - Kein Ersatz: nicht die Soße statt des Gerichts, nicht ein ähnliches Gericht mit anderer Hauptzutat, nicht das Trockenprodukt oder den Kochset statt der fertigen Speise, nicht ein Lebensmittel, in dem das gesuchte nur vorkommt.
 - Mit Marke: nur ein Kandidat dieser Marke in derselben Sorte. Trägt keiner die Marke, null.
 - Passen mehrere, nimm den mit dem schlichtesten Namen, dessen Nährwerte der Schätzung am nächsten sind. "schon_getrackt" (wie oft) und "zuletzt_vor_tagen" zeigen Gewohnheiten des Nutzers: Bei gleich guten Kandidaten gewinnt das gewohnte Produkt.
+- Nennt der Eintrag nur eine Art von Produkt ("Proteinpulver", "Proteinriegel", "Energydrink") und ein schon getrackter Kandidat ist genau so eines, meint der Nutzer sein gewohntes Produkt. Nimm es dann statt eines allgemeinen Kandidaten oder null, auch wenn es anders heißt (ein Whey ist ein Proteinpulver). Von mehreren das am häufigsten getrackte; sicher=true, wenn es klar vorne liegt. Ähnliche Nährwerte allein genügen nicht: Eine Birne ist kein Apfel, Skyr kein Joghurt.
 - sicher=true, wenn der Kandidat eindeutig dasselbe ist, sonst false. Bei null ist sicher immer true."""
 
 
@@ -311,6 +320,36 @@ def _own_matches(item: dict[str, Any], ctx: UserContext) -> list[dict[str, Any]]
             if food_catalog.matches_terms(terms, f"{row['name']} {row['brand'] or ''}")][:OWN_CANDIDATES]
 
 
+def _named_habits(item: dict[str, Any], habits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Tracked foods that carry the words of the item."""
+    if not habits:
+        return []
+    terms = food_catalog.query_terms(item["name"])
+    return [row for row in habits if food_catalog.matches_terms(terms, f"{row['name']} {row['brand'] or ''}")][:HABIT_CANDIDATES]
+
+
+def _kin_habits(item: dict[str, Any], habits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Tracked foods with nearly the values of the item, whatever they are called. Whether one of them is what the user
+    means is for the pick to say; they are marked ``kin`` because as an alternative to choose from they make no sense
+    (a pear for an apple)."""
+    estimate = item.get("per_100")
+    if not estimate:
+        return []
+    room = max(KIN_GRAMS, KIN_SHARE * sum(estimate[key] for key in MACROS[1:]))
+    distances = {(row["source"], row["source_id"]): sum(abs(float(row[key]) - estimate[key]) for key in MACROS[1:])
+                 for row in habits if _trackable(row)}
+    close = [row for row in habits if distances.get((row["source"], row["source_id"]), room + 1) <= room]
+    if not close:
+        return []
+    meanings = food_catalog.similarities(item["name"], [(row["source"], row["source_id"]) for row in close])
+
+    def rank(row: dict[str, Any]) -> float:
+        key = (row["source"], row["source_id"])
+        return meanings.get(key, 0.5) - 0.01 * distances[key]
+
+    return [{**row, "kin": True} for row in sorted(close, key=rank, reverse=True)[:KIN_CANDIDATES]]
+
+
 def _fits(row: dict[str, Any], item: dict[str, Any], branded: bool, photo: bool = False) -> bool:
     """Could ``row`` be the food the model means, judged by its energy? Without an estimate everything could."""
     estimate = item.get("per_100")
@@ -336,15 +375,17 @@ def _has_brand(row: dict[str, Any], brand: str) -> bool:
     return _simple(brand) in _simple(f"{row.get('brand') or ''} {row['name']}")
 
 
-def find_candidates(item: dict[str, Any], ctx: UserContext, photo: bool = False) -> list[dict[str, Any]]:
+def find_candidates(item: dict[str, Any], ctx: UserContext, photo: bool = False, own_words: bool = True) -> list[dict[str, Any]]:
     """What ``item`` could be in the catalog, best first; often nothing, then the estimate has to do.
 
     Foods the user renamed or already tracked come first. A brand searches the products and keeps those of the brand, a
     packaged product without a brand searches both, everything else only the generic foods: which of a dozen products called
     "Käsekuchen" was eaten is not in the text, so the estimate for a cheesecake is the better answer than any of them.
+    ``own_words``: the user named the item, so a general word may stand for the usual product.
     """
     brand, name = item.get("brand"), item["name"]
-    found: list[tuple[dict[str, Any], bool]] = [(row, True) for row in _own_matches(item, ctx)]
+    habits = [row for row in ctx.habits if not brand or _has_brand(row, brand)]
+    found: list[tuple[dict[str, Any], bool]] = [(row, True) for row in _own_matches(item, ctx) + _named_habits(item, habits)]
     if brand or item.get("kind") == "produkt":
         for query in ([f"{brand} {name}", f"{name} {brand}"] if brand else [name]):
             for row in food_catalog.search(query, limit=25, history=ctx.history):
@@ -352,20 +393,20 @@ def find_candidates(item: dict[str, Any], ctx: UserContext, photo: bool = False)
                     found.append((row, bool(brand)))
     if not brand:
         found += [(row, False) for row in food_catalog.search_generic(name)]
-        if ctx.history:
-            terms = food_catalog.query_terms(name)
-            habits = [row for row in food_catalog.search(name, limit=15, history=ctx.history)
-                      if row["tracked_count"] and food_catalog.matches_terms(terms, f"{row['name']} {row['brand'] or ''}")]
-            found = [(row, True) for row in habits] + found
     candidates: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
-    for row, trusted in found:
-        key = (row["source"], row["source_id"])
-        if key in seen or not _trackable(row) or not _fits(row, item, trusted, photo):
-            continue
-        seen.add(key)
-        candidates.append(ctx.rename(row))
-    return candidates[:MAX_CANDIDATES]
+
+    def take(rows: list[tuple[dict[str, Any], bool]], limit: int) -> None:
+        for row, trusted in rows:
+            key = (row["source"], row["source_id"])
+            if len(candidates) < limit and key not in seen and _trackable(row) and _fits(row, item, trusted, photo):
+                seen.add(key)
+                candidates.append(ctx.rename(row))
+
+    take(found, MAX_CANDIDATES)
+    if own_words:
+        take([(row, True) for row in _kin_habits(item, habits)], MAX_CANDIDATES + KIN_CANDIDATES)
+    return candidates
 
 
 # ── step 3: pick ─────────────────────────────────────────────────────────────────
@@ -406,9 +447,13 @@ async def _pick_chunk(chunk: list[tuple[int, dict[str, Any], list[dict[str, Any]
 async def match(items: list[dict[str, Any]], ctx: UserContext, said: str | None, photo: bool = False) -> list[dict[str, Any]]:
     """Per item its candidates and the pick (``choice`` None: the estimate counts). Never raises: without the
     catalog or the pick the estimates still make a usable list."""
+    def own_words(item: dict[str, Any]) -> bool:
+        # On a photo the names are the model's; only what the user's note says is the user's word.
+        return not photo or bool(said) and food_catalog.matches_terms(food_catalog.query_terms(item["name"]), said)
+
     async def candidates_for(item: dict[str, Any]) -> list[dict[str, Any]]:
         try:
-            return await asyncio.to_thread(find_candidates, item, ctx, photo)
+            return await asyncio.to_thread(find_candidates, item, ctx, photo, own_words(item))
         except Exception:
             logger.warning("Candidate search failed for %r", item["name"], exc_info=True)
             return []
@@ -576,7 +621,7 @@ async def smart_track_events(text: str | None, image: str | None, ctx: UserConte
         candidates, choice = matched["candidates"], matched["choice"]
         estimate = estimate_row(item)
         ordered = ([candidates[choice]] if choice is not None else []) + ([estimate] if estimate else []) + [
-            row for i, row in enumerate(candidates) if i != choice]
+            row for i, row in enumerate(candidates) if i != choice and not row.get("kin")]
         options = [_option(row, amount_for(item, row, ctx)) for row in ordered[:MAX_ALTERNATIVES]]
         if choice is not None:
             status = "found" if matched["sure"] else "unsure"
