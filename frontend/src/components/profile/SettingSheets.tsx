@@ -68,7 +68,7 @@ export function GameSheet({ preferences, onChange, ...sheet }: PreferenceProps) 
   return <FormSheet title="Ragnarök und Ränge" {...sheet}>
     <div className="form-card">
       <SwitchLine label="Ragnarök spielen" on={preferences.ragnarok_enabled} onChange={(on) => onChange({ ragnarok_enabled: on })}
-        hint="Aus: kein Ragnarök-Tab, keine Karte auf Home und keine Seite in der Story nach dem Training. Deine Stadt bleibt erhalten." />
+        hint="Aus: kein Ragnarök-Tab und keine Seite in der Story nach dem Training. Deine Stadt bleibt erhalten." />
       <SwitchLine label="Ränge zeigen" on={preferences.ranks_enabled !== false} onChange={(on) => onChange({ ranks_enabled: on })}
         hint="Pro Übung ein Rang von Eisen bis Legende, verglichen mit anderen Trainierenden deines Geschlechts und Körpergewichts. Im Training und in der Story." />
     </div>

@@ -1574,19 +1574,6 @@ export const buyRagnarokItem = (gymId: number, item: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/equipment`, { method: 'POST', body: JSON.stringify({ item }) });
 export const removeRagnarokItem = (gymId: number, item: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/equipment/${item}`, { method: 'DELETE' });
-export interface RagnarokSummary {
-  access: boolean;
-  beast?: {
-    id: number; name: string | null; epithet: string | null; image: string | null; image_pending: boolean; hp: number; damage: number;
-    days_left: number; district_acc: string; outcome: 'offen' | 'gewonnen' | 'verloren' | 'verschont'; loot_gold: number; loot_iron: number;
-    previous: { name: string | null; outcome: string; district_acc: string; loot_gold: number; loot_iron: number } | null;
-  } | null;
-  gold_ready?: number;
-  ruined?: string[];
-  new_reviews?: number;
-  trial_waiting?: boolean;
-  pause?: { since: string } | null;
-}
 export interface RagnarokStrike {
   beast: { name: string | null; epithet: string | null; mythology: string | null; image: string | null; district_acc: string; days_left: number; loot_gold: number; loot_iron: number };
   hp: number; before: number; after: number; damage: number;
@@ -1594,7 +1581,6 @@ export interface RagnarokStrike {
   fell: boolean; outcome: 'offen' | 'gewonnen' | 'verloren';
   hearts: { name: string; level: number }[];
 }
-export const getRagnarokSummary = () => apiRequest<RagnarokSummary>('/api/ragnarok/summary', { cache: 'no-store' });
 export const getRagnarokStrike = (sessionId: string) => apiRequest<{ strike: RagnarokStrike | null }>(`/api/ragnarok/strike/${sessionId}`, { cache: 'no-store' });
 export const buildRagnarokWalhall = () => apiRequest<{ walhall: number }>('/api/ragnarok/walhall', { method: 'POST' });
 export const setRagnarokPause = (on: boolean) => apiRequest<{ ok: boolean }>('/api/ragnarok/pause', { method: 'POST', body: JSON.stringify({ on }) });
@@ -1640,22 +1626,19 @@ export interface HomeAnswer {
   ranks: RankOverview | null;
   note: { date: string; text: string | null } | null;
   latest_photo: string | null;
-  /** The creature of the week has a card. */
-  ragnarok: boolean;
   failed: string[];
 }
 
-interface EarlyAnswers { token: string; home: Promise<Response>; ragnarok?: Promise<Response> }
+interface EarlyAnswers { token: string; home?: Promise<Response> }
 declare global { interface Window { __forgeEarly?: EarlyAnswers } }
 
-/** index.html asks for Home before the app itself has loaded; its answers are used once. */
-async function early<T>(which: 'home' | 'ragnarok'): Promise<T | null> {
+/** index.html asks for Home before the app itself has loaded; the answer is used once. */
+async function earlyHome(): Promise<HomeAnswer | null> {
   const answers = window.__forgeEarly;
-  const answer = answers?.token === getToken() ? answers?.[which] : undefined;
-  if (answers) delete answers[which as 'ragnarok'];
+  const answer = answers?.token === getToken() ? answers?.home : undefined;
+  if (answers) delete answers.home;
   const response = await answer?.catch(() => null);
-  return response?.ok ? response.json() as Promise<T> : null;
+  return response?.ok ? response.json() as Promise<HomeAnswer> : null;
 }
 
-export const getHome = async (): Promise<HomeAnswer> => await early<HomeAnswer>('home') ?? apiRequest<HomeAnswer>('/api/home', { cache: 'no-store' });
-export const getHomeRagnarok = async (): Promise<RagnarokSummary> => await early<RagnarokSummary>('ragnarok') ?? getRagnarokSummary();
+export const getHome = async (): Promise<HomeAnswer> => await earlyHome() ?? apiRequest<HomeAnswer>('/api/home', { cache: 'no-store' });

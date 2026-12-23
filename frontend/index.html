@@ -33,13 +33,9 @@
         try {
           var token = localStorage.getItem('token'), path = location.pathname;
           if (!token || (path !== '/' && path !== '/dashboard')) return;
-          var ask = function (what) {
-            var answer = fetch('__FORGE_API__' + what, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
-            answer.catch(function () {});
-            return answer;
-          };
-          window.__forgeEarly = { token: token, home: ask('/api/home') };
-          if (localStorage.getItem('forge.ragnarok') === '1') window.__forgeEarly.ragnarok = ask('/api/ragnarok/summary');
+          var home = fetch('__FORGE_API__/api/home', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+          home.catch(function () {});
+          window.__forgeEarly = { token: token, home: home };
         } catch (error) { /* the app asks by itself */ }
       })();
     </script>

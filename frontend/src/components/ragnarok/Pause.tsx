@@ -25,7 +25,7 @@ export function PauseSheet({ since, busy, error, onPause, onClose }: {
       <li>Die Prüfung ruht und beginnt danach mit allen acht Tagen von vorn.</li>
     </ul>
     <p className="mt-3 text-[12.5px] leading-relaxed" style={{ color: NIGHT.faint }}>
-      Training zählt weiter. Die Seite in der Story und die Karte auf Home schweigen. Nur Ragnarök im November wartet nicht:
+      Training zählt weiter. Die Seite in der Story schweigt. Nur Ragnarök im November wartet nicht:
       Pausierte Tage einer Welle nehmen ihr Leben, gewinnen kannst du sie in der Pause aber nicht.
     </p>
     {error && <p className="mt-3 text-[13px]" style={{ color: NIGHT.danger }}>{error}</p>}

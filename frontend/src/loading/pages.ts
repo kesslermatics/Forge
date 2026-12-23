@@ -1,12 +1,12 @@
 /** What each page loads, in one place: the page itself and the press that leads to it ask for the same thing. */
 import {
   getForgeExerciseHistory, getForgeExercises, getForgeHistoryOverview, getForgeMachineProfiles, getForgePlanOverview, getForgePlans, getForgePrograms, getForgeSession, getForgeToday,
-  getFoodDetail, getGoals, getGoogleHealthStatus, getHome, getHomeRagnarok, getMealSlots, getMe, getNutritionInbox, getNutritionOverview, getPendingUsers, getRagnarok, getRanks, getRecentFoods, getSmartTrackSettings,
+  getFoodDetail, getGoals, getGoogleHealthStatus, getHome, getMealSlots, getMe, getNutritionInbox, getNutritionOverview, getPendingUsers, getRagnarok, getRanks, getRecentFoods, getSmartTrackSettings,
   getTrackDay, getTrackDayEntries, getUiPreferences, listForgeProgressPhotos, listPersonalApiKeys,
 } from '../api/api';
 import type {
   FoodSource, ForgeExercise, ForgeMachineProfile, ForgePlan, ForgePlanOverview, ForgeProgram, ForgeSession, GoalsData, GoogleHealthStatus, HomeAnswer, InboxRecipe, MealSlot, PendingUser,
-  PersonalApiKey, RagnarokSummary, RankOverview, SmartTrackSettings, TrackDay, TrackEntry, UiPreferences,
+  PersonalApiKey, RankOverview, SmartTrackSettings, TrackDay, TrackEntry, UiPreferences,
 } from '../api/api';
 import { loadPage } from './usePageData';
 import type { PageSource } from './usePageData';
@@ -26,29 +26,10 @@ const extra = <T,>(request: Promise<T>): Promise<T | null> => request.catch(() =
 
 /* ── Home ── */
 
-export interface HomeData extends HomeAnswer {
-  /** The creature of the week; undefined while its own answer is still on its way (its place is kept). */
-  beast?: RagnarokSummary | null;
-}
-
-const RAGNAROK_KEY = 'forge.ragnarok';
-/** Home is not held up by the creature for longer than this. */
-const BEAST_PATIENCE_MS = 350;
-
-async function loadHome(): Promise<HomeData> {
-  // Known from the last visit: both answers are asked for side by side.
-  const expected = localStorage.getItem(RAGNAROK_KEY) === '1' ? getHomeRagnarok().catch(() => null) : null;
-  const home = await getHome();
-  try { if (home.ragnarok) localStorage.setItem(RAGNAROK_KEY, '1'); else localStorage.removeItem(RAGNAROK_KEY); } catch { /* storage unavailable */ }
-  if (!home.ragnarok) return { ...home, beast: null };
-  const late = new Promise<undefined>((resolve) => { window.setTimeout(() => resolve(undefined), BEAST_PATIENCE_MS); });
-  return { ...home, beast: await Promise.race([expected ?? getHomeRagnarok().catch(() => null), late]) };
-}
-
-export const homePage = page<HomeData>('home', loadHome);
+export const homePage = page('home', getHome);
 
 /** On Home the shared answer already holds it; elsewhere it is asked for by itself. */
-export async function fromHome<T>(pick: (home: HomeData) => T | null, request: () => Promise<T>): Promise<T> {
+export async function fromHome<T>(pick: (home: HomeAnswer) => T | null, request: () => Promise<T>): Promise<T> {
   const { pathname } = window.location;
   if (pathname !== '/' && pathname !== '/dashboard') return request();
   return pick(await loadPage(homePage)) ?? request();

@@ -23,7 +23,7 @@ from app.database import Base, get_db  # noqa: E402
 from app.dependencies import get_current_user  # noqa: E402
 
 PARTS = {"me", "preferences", "training", "active", "facts", "weights", "clothing", "day", "inbox", "consistency", "recap", "ranks",
-         "note", "latest_photo", "ragnarok"}
+         "note", "latest_photo"}
 
 
 def check(condition, message):
@@ -77,7 +77,6 @@ def test_new_account():
     check(data["me"]["first_name"] == "Ada" and "hashed_password" not in data["me"], "das eigene Konto ohne Geheimes")
     check(data["training"] == {"mode": None, "program_id": None, "routine_id": None, "plans": []}, "ohne Programm steht kein Training an")
     check(data["active"] is None and data["recap"] is None and data["latest_photo"] is None, "nichts läuft, nichts wartet")
-    check(data["ragnarok"] is False, "ohne Zugang kein Platz für das Wesen")
     check(data["clothing"] is not None and data["weights"] is not None, "Waage und Kleidung kommen mit")
 
 

@@ -4,7 +4,7 @@ import {
     getWeightHistory, getForgeSessionStory, getForgeSessionStoryTexts, getTrackDay,
     startForgeSession, completeForgeCourse, deleteForgeSession,
 } from '../api/api';
-import type { HomePlan, UserInfo, WeightMeasurement } from '../api/api';
+import type { HomeAnswer, HomePlan, UserInfo, WeightMeasurement } from '../api/api';
 import { UserRound } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 import ForgeAlternativeStartSheet from './ForgeAlternativeStartSheet';
@@ -19,7 +19,6 @@ import SessionStoryPlayer from './sessionStory/SessionStoryPlayer';
 import type { StoryCover } from './sessionStory/SessionStorySlides';
 import { refreshNavStatus } from './nav/useNavStatus';
 import PhotoCard from './home/PhotoCard';
-import RagnarokCard from './home/RagnarokCard';
 import HomeRank from './home/HomeRank';
 import CraveInboxBanner from './track/CraveInboxBanner';
 import Collapse from './track/Collapse';
@@ -27,7 +26,6 @@ import { useRowGlide } from './track/glide';
 import { berlinToday } from './track/trackUtils';
 import PageLoad from '../loading/PageLoad';
 import { homePage } from '../loading/pages';
-import type { HomeData } from '../loading/pages';
 import { usePageData } from '../loading/usePageData';
 
 const ACCENT = '#ff9a3c';
@@ -42,7 +40,7 @@ const FIRST_CARDS = [220, 262, 160, 150, 230];
 const berlinHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
 
 type LayoutContext = { user: UserInfo | null; refreshUser: () => Promise<UserInfo>; name: string };
-type Change = (next: (current: HomeData) => HomeData) => void;
+type Change = (next: (current: HomeAnswer) => HomeAnswer) => void;
 
 export default function Dashboard() {
     const { name } = useOutletContext<LayoutContext>();
@@ -106,7 +104,7 @@ export default function Dashboard() {
 }
 
 /** The cards of the day. Which one comes first is decided once, from the complete answer; saving something never reorders them. */
-function HomeBody({ home, change, reload, recapCard }: { home: HomeData; change: Change; reload: () => Promise<void>; recapCard: React.ReactNode }) {
+function HomeBody({ home, change, reload, recapCard }: { home: HomeAnswer; change: Change; reload: () => Promise<void>; recapCard: React.ReactNode }) {
     const navigate = useNavigate();
     const today = home.date;
     const { active, facts, weights, training } = home;
@@ -210,7 +208,6 @@ function HomeBody({ home, change, reload, recapCard }: { home: HomeData; change:
         ['training', !active && !trainedToday && trainingCard],
         ['nutrition', home.day && <NutritionToday day={home.day} onGoals={() => navigate('/settings#tagesziele')} onTrack={() => navigate('/nutrition/track')} />],
         ['training', trainedToday && trainingCard],
-        ['ragnarok', home.ragnarok && home.preferences?.ragnarok_enabled !== false && home.beast !== null && <RagnarokCard summary={home.beast} />],
         ['weigh-in', !first.weighIn && weighIn],
         ['weight-goal', weights && weights.entries.length > 0 && <WeightGoalCard entries={weights.entries} goal={weights.goal} today={today} onEditGoal={() => navigate('/settings#gewichtsziel')} />],
         ['photo', !first.photo && photos],

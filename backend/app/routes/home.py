@@ -19,14 +19,12 @@ from sqlalchemy.orm import Session, selectinload
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import (
-    ForgePlanExercise, ForgeProgramRoutine, ForgeProgressPhoto, ForgeTrainingPlan, ForgeTrainingProgram, RagnarokFight, User,
+    ForgePlanExercise, ForgeProgramRoutine, ForgeProgressPhoto, ForgeTrainingPlan, ForgeTrainingProgram, User,
 )
 from app.routes import briefing, crave_inbox, forge, goals, nutrition_tracking, preferences, ranks, recaps, user
 from app.schemas import ForgeSessionResponse
 from app.services import forge_home
 from app.services.nutrition_native import berlin_today
-from app.services.ragnarok import pause as ragnarok_pause
-from app.services.ragnarok import service as ragnarok_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/home", tags=["Home"])
@@ -71,13 +69,6 @@ def _latest_photo(db: Session, current_user: User) -> str | None:
     return latest.isoformat() if latest else None
 
 
-def _ragnarok_card(db: Session, current_user: User) -> bool:
-    """Whether the creature of the week gets a place on Home. Its own answer takes longer and fills the place later."""
-    if not ragnarok_service.allowed(current_user) or ragnarok_pause.current(ragnarok_pause.of(db, current_user.id)):
-        return False
-    return db.query(RagnarokFight.id).filter(RagnarokFight.user_id == current_user.id).first() is not None
-
-
 @router.get("")
 def get_home(background: BackgroundTasks, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """One part failing leaves only its own card out: it is `null` then."""
@@ -98,7 +89,6 @@ def get_home(background: BackgroundTasks, current_user: User = Depends(get_curre
         "ranks": lambda: ranks.get_ranks(background, **who),
         "note": lambda: goals.read_day_note(date=today, **who),
         "latest_photo": lambda: _latest_photo(db, current_user),
-        "ragnarok": lambda: _ragnarok_card(db, current_user),
     }
     answer: dict[str, Any] = {"date": today.isoformat()}
     failed: list[str] = []
