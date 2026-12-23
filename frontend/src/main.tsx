@@ -8,8 +8,10 @@ import '@fontsource-variable/big-shoulders-display'
 import './index.css'
 import App from './App.tsx'
 import { cleanupLegacyBrowserState } from './legacyAppCleanup.ts'
+import { reloadOnMissingPage } from './lazyPage.ts'
 
 void cleanupLegacyBrowserState()
+reloadOnMissingPage()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

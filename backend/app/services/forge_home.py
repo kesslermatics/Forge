@@ -27,6 +27,8 @@ FATIGUE_TAU_HOURS = 30.0
 FULL_CHARGE = 0.90
 RECOVERY_LOOKBACK_DAYS = 7
 RECENT_HOURS = 48
+# Recovery counts from the end of a session, the query goes by its start: a little room for that.
+HISTORY_DAYS = RECOVERY_LOOKBACK_DAYS + 2
 
 
 def _records_in(workout: dict, prior_best: dict) -> int:
@@ -84,7 +86,11 @@ def _recovery(history: list[dict], now: datetime) -> list[dict]:
 def home(db: Session, user: User) -> dict:
     today = berlin_today()
     now = datetime.now(timezone.utc)
-    history = completed_forge_workouts(db, user.id)  # newest first, every completed session
+    history = completed_forge_workouts(db, user.id, since=today - timedelta(days=HISTORY_DAYS))  # newest first
+    # Records need every earlier session, but only once something was trained today.
+    trained_today = any(item["local_date"] == today.isoformat() for item in history)
+    if trained_today:
+        history = completed_forge_workouts(db, user.id)
 
     done_today = []
     for workout in [item for item in history if item["local_date"] == today.isoformat()]:

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.orm.attributes import flag_modified
 from starlette.concurrency import run_in_threadpool
 
@@ -208,12 +208,17 @@ def _available_machine_profiles(
     """Return current global profiles usable by machine and cable exercises."""
     if equipment not in {"machine", "cable"}:
         return []
-    return db.query(ForgeMachineProfile).filter(
+    return db.query(ForgeMachineProfile).options(selectinload(ForgeMachineProfile.exercises)).filter(
         ForgeMachineProfile.is_archived.is_(False),
     ).order_by(
         ForgeMachineProfile.name,
         ForgeMachineProfile.created_at,
     ).all()
+
+
+def _profile_options(db: Session, user_id: UUID) -> list[dict]:
+    """The machine profiles offered for machine and cable exercises, serialized: read once for many exercises."""
+    return [_serialize_profile(profile, user_id) for profile in _available_machine_profiles(db, user_id, "machine")]
 
 
 def _last_exercise_performances(
@@ -224,7 +229,19 @@ def _last_exercise_performances(
     """Return each exercise's newest real working-set performance in one query."""
     if not exercise_ids:
         return {}
-    rows = db.query(ForgeWorkoutSession, ForgeSessionExercise, ForgeSessionSet).join(
+    # Single columns only: whole sessions would repeat the coach's long texts on every set row.
+    rows = db.query(
+        ForgeSessionExercise.id.label("snapshot_id"),
+        ForgeSessionExercise.source_exercise_id,
+        ForgeSessionExercise.source_machine_profile_id,
+        ForgeSessionExercise.machine_profile_name,
+        ForgeWorkoutSession.completed_at,
+        ForgeWorkoutSession.started_at,
+        ForgeSessionSet.position,
+        ForgeSessionSet.set_type,
+        ForgeSessionSet.actual_weight_kg,
+        ForgeSessionSet.actual_reps,
+    ).select_from(ForgeWorkoutSession).join(
         ForgeSessionExercise, ForgeSessionExercise.session_id == ForgeWorkoutSession.id,
     ).join(
         ForgeSessionSet, ForgeSessionSet.session_exercise_id == ForgeSessionExercise.id,
@@ -244,26 +261,26 @@ def _last_exercise_performances(
 
     selected_snapshot_ids: dict[UUID, UUID] = {}
     performances: dict[UUID, dict] = {}
-    for session, session_exercise, set_data in rows:
-        exercise_id = session_exercise.source_exercise_id
+    for row in rows:
+        exercise_id = row.source_exercise_id
         if exercise_id is None:
             continue
         selected_id = selected_snapshot_ids.get(exercise_id)
         if selected_id is None:
-            selected_snapshot_ids[exercise_id] = session_exercise.id
+            selected_snapshot_ids[exercise_id] = row.snapshot_id
             performances[exercise_id] = {
-                "machine_profile_id": session_exercise.source_machine_profile_id,
-                "machine_profile_name": session_exercise.machine_profile_name,
-                "completed_at": session.completed_at or session.started_at,
+                "machine_profile_id": row.source_machine_profile_id,
+                "machine_profile_name": row.machine_profile_name,
+                "completed_at": row.completed_at or row.started_at,
                 "sets": [],
             }
-        elif selected_id != session_exercise.id:
+        elif selected_id != row.snapshot_id:
             continue
         performances[exercise_id]["sets"].append({
-            "position": set_data.position,
-            "set_type": set_data.set_type,
-            "actual_weight_kg": set_data.actual_weight_kg,
-            "actual_reps": set_data.actual_reps,
+            "position": row.position,
+            "set_type": row.set_type,
+            "actual_weight_kg": row.actual_weight_kg,
+            "actual_reps": row.actual_reps,
         })
     return performances
 
@@ -276,7 +293,7 @@ def _last_used_machine_profiles(
     """Return the newest active machine profile used for each library exercise."""
     if not exercise_ids:
         return {}
-    rows = db.query(ForgeWorkoutSession, ForgeSessionExercise).filter(
+    rows = db.query(ForgeSessionExercise.source_exercise_id, ForgeSessionExercise.source_machine_profile_id).filter(
         ForgeWorkoutSession.user_id == user_id,
         ForgeWorkoutSession.status == "completed",
         ForgeSessionExercise.session_id == ForgeWorkoutSession.id,
@@ -287,9 +304,8 @@ def _last_used_machine_profiles(
         ForgeWorkoutSession.started_at.desc(),
     ).all()
     latest_profile_ids: dict[UUID, UUID] = {}
-    for _, session_exercise in rows:
-        if session_exercise.source_exercise_id not in latest_profile_ids and session_exercise.source_machine_profile_id is not None:
-            latest_profile_ids[session_exercise.source_exercise_id] = session_exercise.source_machine_profile_id
+    for exercise_id, profile_id in rows:
+        latest_profile_ids.setdefault(exercise_id, profile_id)
     if not latest_profile_ids:
         return {}
     profiles = db.query(ForgeMachineProfile).filter(
@@ -385,9 +401,14 @@ def _serialize_exercise(
     db: Session,
     user_id: UUID,
     last_performances: dict[UUID, dict] | None = None,
+    profile_options: list[dict] | None = None,
 ) -> dict:
     if last_performances is None:
         last_performances = _last_exercise_performances(db, user_id, [exercise.id])
+    if exercise.equipment not in {"machine", "cable"}:
+        profile_options = []
+    elif profile_options is None:
+        profile_options = _profile_options(db, user_id)
     return {
         "id": exercise.id,
         "name": exercise.name,
@@ -399,10 +420,7 @@ def _serialize_exercise(
             _serialize_profile(profile, user_id)
             for profile in exercise.machine_profiles
         ],
-        "available_machine_profiles": [
-            _serialize_profile(profile, user_id)
-            for profile in _available_machine_profiles(db, user_id, exercise.equipment)
-        ],
+        "available_machine_profiles": profile_options,
         "last_performance": last_performances.get(exercise.id),
         "load_reading": exercise.load_reading,
     }
@@ -412,6 +430,7 @@ def _serialize_plan(
     plan: ForgeTrainingPlan,
     db: Session,
     last_performances: dict[UUID, dict] | None = None,
+    profile_options: list[dict] | None = None,
 ) -> dict:
     if last_performances is None:
         last_performances = _last_exercise_performances(
@@ -419,6 +438,8 @@ def _serialize_plan(
             plan.user_id,
             [item.exercise_id for item in plan.exercises],
         )
+    if profile_options is None:
+        profile_options = _profile_options(db, plan.user_id)
     return {
         "id": plan.id,
         "name": plan.name,
@@ -437,6 +458,7 @@ def _serialize_plan(
                     db,
                     plan.user_id,
                     last_performances,
+                    profile_options,
                 ),
                 "machine_profile": _serialize_profile(plan_exercise.machine_profile, plan.user_id),
                 "sets": [
@@ -1133,11 +1155,20 @@ async def create_plan_draft(
 
 # ── Programs, today's routine, and native sessions ──────────────────────────
 
+def _serialize_plans(program: ForgeTrainingProgram, db: Session, last_performances: dict[UUID, dict]) -> dict[UUID, dict]:
+    """Every distinct plan of a program once; a rotation may use the same plan in several slots."""
+    profile_options = _profile_options(db, program.user_id)
+    distinct = {routine.plan_id: routine.plan for routine in program.routines}
+    return {plan_id: _serialize_plan(plan, db, last_performances, profile_options) for plan_id, plan in distinct.items()}
+
+
 def _serialize_program(
     program: ForgeTrainingProgram,
     db: Session,
     last_performances: dict[UUID, dict] | None = None,
+    plans: dict[UUID, dict] | None = None,
 ) -> dict:
+    """``plans``: already serialized plans by ID, when the caller needs them elsewhere too."""
     if last_performances is None:
         exercise_ids = [
             item.exercise_id
@@ -1145,6 +1176,8 @@ def _serialize_program(
             for item in routine.plan.exercises
         ]
         last_performances = _last_exercise_performances(db, program.user_id, exercise_ids)
+    if plans is None:
+        plans = _serialize_plans(program, db, last_performances)
     return {
         "id": program.id,
         "name": program.name,
@@ -1156,7 +1189,7 @@ def _serialize_program(
                 "id": routine.id,
                 "position": routine.position,
                 "weekdays": routine.weekdays or [],
-                "plan": _serialize_plan(routine.plan, db, last_performances),
+                "plan": plans[routine.plan_id],
             }
             for routine in program.routines
         ],
@@ -2098,8 +2131,12 @@ async def delete_program(program_id: UUID, current_user: User = Depends(get_curr
 
 
 @router.get("/today", response_model=ForgeTodayResponse)
-async def get_today_routine(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    program = db.query(ForgeTrainingProgram).filter(
+def get_today_routine(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    plan_exercises = selectinload(ForgeTrainingProgram.routines).selectinload(ForgeProgramRoutine.plan).selectinload(ForgeTrainingPlan.exercises)
+    program = db.query(ForgeTrainingProgram).options(
+        plan_exercises.selectinload(ForgePlanExercise.sets),
+        plan_exercises.selectinload(ForgePlanExercise.exercise).selectinload(ForgeExercise.machine_profiles),
+    ).filter(
         ForgeTrainingProgram.user_id == current_user.id,
         ForgeTrainingProgram.is_active.is_(True),
     ).order_by(ForgeTrainingProgram.created_at).first()
@@ -2112,16 +2149,18 @@ async def get_today_routine(current_user: User = Depends(get_current_user), db: 
         [item.exercise_id for link in program.routines for item in link.plan.exercises],
     )
     routines = list(program.routines)
+    plans = _serialize_plans(program, db, last_performances)
+    serialized_program = _serialize_program(program, db, last_performances, plans)
     if program.mode == "weekly":
         weekday = datetime.now(ZoneInfo("Europe/Berlin")).weekday()
         options = [routine.plan for routine in routines if weekday in (routine.weekdays or [])]
         if not options:
-            return {"mode": "weekly", "program": _serialize_program(program, db, last_performances), "message": "Heute ist kein Training geplant."}
+            return {"mode": "weekly", "program": serialized_program, "message": "Heute ist kein Training geplant."}
         return {
             "mode": "weekly",
-            "program": _serialize_program(program, db, last_performances),
-            "routine": _serialize_plan(options[0], db, last_performances),
-            "options": [_serialize_plan(option, db, last_performances) for option in options],
+            "program": serialized_program,
+            "routine": plans[options[0].id],
+            "options": [plans[option.id] for option in options],
             "message": "Heutige geplante Routine.",
         }
 
@@ -2130,9 +2169,9 @@ async def get_today_routine(current_user: User = Depends(get_current_user), db: 
     distinct_plans = list({item.plan.id: item.plan for item in routines}.values())
     return {
         "mode": "rotation",
-        "program": _serialize_program(program, db, last_performances),
-        "routine": _serialize_plan(routine, db, last_performances),
-        "options": [_serialize_plan(plan, db, last_performances) for plan in distinct_plans],
+        "program": serialized_program,
+        "routine": plans[routine.id],
+        "options": [plans[plan.id] for plan in distinct_plans],
         "message": "Nächste Routine in deiner Rotation.",
     }
 
@@ -2572,7 +2611,7 @@ async def stream_session_start_coaching(
 
 
 @router.get("/sessions/active", response_model=ForgeSessionResponse | None)
-async def get_active_session(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_active_session(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Return the caller's resumable native Forge session, if one exists."""
     session = db.query(ForgeWorkoutSession).filter(
         ForgeWorkoutSession.user_id == current_user.id,

@@ -28,7 +28,9 @@ def _normalise_db_url(url: str) -> str:
 
 
 # Create SQLAlchemy engine
-engine = create_engine(_normalise_db_url(settings.database_url))
+# After a quiet hour the network may have dropped idle connections without telling either side: check one
+# before using it and replace it after ten minutes, so the first request of the day never meets a dead one.
+engine = create_engine(_normalise_db_url(settings.database_url), pool_pre_ping=True, pool_recycle=600)
 
 # Create SessionLocal class for database sessions
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

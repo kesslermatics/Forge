@@ -1,38 +1,42 @@
+import { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import LoginForm from './components/LoginForm';
-import RegisterForm from './components/RegisterForm';
 import AppLayout from './components/AppLayout';
 import Dashboard from './components/Dashboard';
-import ChatPage from './components/ChatPage';
-import NutritionPage from './components/NutritionPage';
-import SettingsPage from './components/SettingsPage';
-import ForgePlanPage from './components/ForgePlanPage';
-import ForgeTrainingDayPage from './components/ForgeTrainingDayPage';
-import ForgeExerciseLibraryPage from './components/ForgeExerciseLibraryPage';
-import ForgeExerciseEditorPage from './components/ForgeExerciseEditorPage';
-import ForgeMachineProfilesPage from './components/ForgeMachineProfilesPage';
-import ForgeHistoryPage from './components/ForgeHistoryPage';
-import ForgeSessionPage from './components/ForgeSessionPage';
-import ForgeExerciseHistoryPage from './components/ForgeExerciseHistoryPage';
-import ForgeProgressPhotosPage from './components/ForgeProgressPhotosPage';
-import PreviewShowcase from './preview/PreviewShowcase';
-import RecapPreview from './preview/RecapPreview';
-import SessionPreview from './preview/SessionPreview';
-import HomePreview from './preview/HomePreview';
-import PlanPreview from './preview/PlanPreview';
-import RagnarokPreview from './preview/RagnarokPreview';
-import RanksPreview from './preview/RanksPreview';
-import RagnarokPage from './components/ragnarok/RagnarokPage';
-import TrackDayPage from './components/track/TrackDayPage';
-import TrackSlotPage from './components/track/TrackSlotPage';
-import FoodDetailPage from './components/track/FoodDetailPage';
 import { isAuthenticated } from './api/api';
+import { lazyPage } from './lazyPage';
+
+// Home comes with the app itself; every other page brings its own code when it is needed.
+const LoginForm = lazyPage(() => import('./components/LoginForm'));
+const RegisterForm = lazyPage(() => import('./components/RegisterForm'));
+const ChatPage = lazyPage(() => import('./components/ChatPage'), true);
+const NutritionPage = lazyPage(() => import('./components/NutritionPage'), true);
+const SettingsPage = lazyPage(() => import('./components/SettingsPage'), true);
+const ForgePlanPage = lazyPage(() => import('./components/ForgePlanPage'), true);
+const ForgeTrainingDayPage = lazyPage(() => import('./components/ForgeTrainingDayPage'));
+const ForgeExerciseLibraryPage = lazyPage(() => import('./components/ForgeExerciseLibraryPage'));
+const ForgeExerciseEditorPage = lazyPage(() => import('./components/ForgeExerciseEditorPage'));
+const ForgeMachineProfilesPage = lazyPage(() => import('./components/ForgeMachineProfilesPage'));
+const ForgeHistoryPage = lazyPage(() => import('./components/ForgeHistoryPage'));
+const ForgeSessionPage = lazyPage(() => import('./components/ForgeSessionPage'), true);
+const ForgeExerciseHistoryPage = lazyPage(() => import('./components/ForgeExerciseHistoryPage'));
+const ForgeProgressPhotosPage = lazyPage(() => import('./components/ForgeProgressPhotosPage'));
+const PreviewShowcase = lazyPage(() => import('./preview/PreviewShowcase'));
+const RecapPreview = lazyPage(() => import('./preview/RecapPreview'));
+const SessionPreview = lazyPage(() => import('./preview/SessionPreview'));
+const HomePreview = lazyPage(() => import('./preview/HomePreview'));
+const PlanPreview = lazyPage(() => import('./preview/PlanPreview'));
+const RagnarokPreview = lazyPage(() => import('./preview/RagnarokPreview'));
+const RanksPreview = lazyPage(() => import('./preview/RanksPreview'));
+const RagnarokPage = lazyPage(() => import('./components/ragnarok/RagnarokPage'), true);
+const TrackDayPage = lazyPage(() => import('./components/track/TrackDayPage'), true);
+const TrackSlotPage = lazyPage(() => import('./components/track/TrackSlotPage'), true);
+const FoodDetailPage = lazyPage(() => import('./components/track/FoodDetailPage'));
 
 // The installed app opens at "/": with a stored token that goes straight to the app, not to the login.
 const GuestOnly = ({ children }: { children: React.ReactElement }) => isAuthenticated() ? <Navigate to="/dashboard" replace /> : children;
 
 function App() {
-  return <BrowserRouter><Routes>
+  return <BrowserRouter><Suspense fallback={<div className="min-h-dvh" style={{ background: '#16130f' }} />}><Routes>
     <Route path="/login" element={<GuestOnly><LoginForm /></GuestOnly>} />
     <Route path="/register" element={<GuestOnly><RegisterForm /></GuestOnly>} />
     <Route path="/preview" element={<PreviewShowcase />} />
@@ -65,7 +69,7 @@ function App() {
       <Route path="/settings" element={<SettingsPage />} />
     </Route>
     <Route path="*" element={<Navigate to="/dashboard" replace />} />
-  </Routes></BrowserRouter>;
+  </Routes></Suspense></BrowserRouter>;
 }
 
 export default App;

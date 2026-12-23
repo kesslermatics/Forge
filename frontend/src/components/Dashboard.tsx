@@ -67,10 +67,8 @@ export default function Dashboard() {
     const [weightGoal, setWeightGoal] = useState<WeightHistoryData['goal'] | null>(null);
 
     const refreshForgeDashboard = useCallback(() => {
-        getForgeToday().then((today) => {
-            setForgeToday(today);
-            getForgeHome().then(setForgeHome).catch(() => { });
-        }).catch(() => { });
+        getForgeToday().then(setForgeToday).catch(() => { });
+        getForgeHome().then(setForgeHome).catch(() => { });
         getActiveForgeSession().then(setActiveForgeSession).catch(() => { });
     }, []);
 
@@ -118,8 +116,14 @@ export default function Dashboard() {
             timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
         }).format(new Date());
         let observedDay = berlinDay();
-        const refreshOnReturn = () => refreshForgeDashboard();
-        const refreshOnVisible = () => { if (document.visibilityState === 'visible') refreshForgeDashboard(); };
+        // Coming back fires both events; one reload is enough.
+        let refreshedAt = Date.now();
+        const refreshOnReturn = () => {
+            if (Date.now() - refreshedAt < 1000) return;
+            refreshedAt = Date.now();
+            refreshForgeDashboard();
+        };
+        const refreshOnVisible = () => { if (document.visibilityState === 'visible') refreshOnReturn(); };
         const dayCheck = window.setInterval(() => {
             const currentDay = berlinDay();
             if (currentDay !== observedDay) {
@@ -215,7 +219,7 @@ export default function Dashboard() {
                 <div className="min-w-0 flex-1">
                     <p className="text-[13px]" style={{ color: TEXT_DIM }}>{greeting},</p>
                     <h1 className="forge-display mt-1 truncate text-[38px]" style={{ color: '#f2ece0' }}>
-                        {user?.first_name || user?.username}
+                        {user?.first_name || user?.username || '\u00a0'}
                     </h1>
                 </div>
                 {preferences.ranks_enabled !== false && <HomeRank />}

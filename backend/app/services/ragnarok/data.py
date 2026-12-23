@@ -5,12 +5,13 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.models import (
     ForgeMachineProfile, ForgeSessionExercise, ForgeWorkoutSession, NutritionEntry, NutritionGoal, ProfileGoal, WeightEntry,
 )
 from app.services import muscles, records
+from app.services.forge_session_adapter import history_options
 from app.services.ragnarok.engine import (
     ExerciseRow, GoalRow, NutritionDayRow, SessionRow, SetRow, Snapshot, WeightGoalRow,
 )
@@ -47,7 +48,7 @@ def exercise_identity(exercise: ForgeSessionExercise) -> tuple[str, str]:
 def load_sessions(db: Session, user_id) -> list[SessionRow]:
     sessions = (
         db.query(ForgeWorkoutSession)
-        .options(joinedload(ForgeWorkoutSession.exercises).joinedload(ForgeSessionExercise.sets))
+        .options(*history_options())
         .filter(ForgeWorkoutSession.user_id == user_id, ForgeWorkoutSession.status == "completed")
         .order_by(ForgeWorkoutSession.started_at.asc())
         .all()

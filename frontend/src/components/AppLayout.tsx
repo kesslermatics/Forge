@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { Navigate, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { getMe, logoutUser, isAuthenticated, ApiError } from '../api/api';
 import type { UserInfo } from '../api/api';
 import { Loader2 } from 'lucide-react';
@@ -7,6 +7,7 @@ import { LanguageContext } from '../i18n';
 import type { Lang } from '../i18n';
 import BottomNav from './nav/BottomNav';
 import { isTabSwitch } from './nav/tabs';
+import { fetchPagesAhead } from '../lazyPage';
 
 const EMBER = '#ff9a3c';
 
@@ -112,6 +113,13 @@ export default function AppLayout() {
     const [attempt, setAttempt] = useState(0);
     const [lang, setLang] = useState<Lang>('de');
     const keyboardOpen = useKeyboardInset();
+    const { pathname } = useLocation();
+
+    // The other tabs' code follows once the first screen had the line to itself.
+    useEffect(() => {
+        const timer = window.setTimeout(() => void fetchPagesAhead(), 2500);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const refreshUser = async () => {
         const u = await getMe();
@@ -137,13 +145,16 @@ export default function AppLayout() {
         <button className="tap px-5 py-2.5 rounded-xl text-sm font-semibold" style={{ background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)', color: '#1d0f03' }} onClick={() => { setLoadFailed(false); setLoading(true); setAttempt(a => a + 1); }}>Erneut versuchen</button>
     </div>;
 
-    if (loading) return <div className="min-h-dvh flex items-center justify-center" style={{ background: '#16130f' }}><Loader2 className="w-7 h-7 animate-spin" style={{ color: EMBER }} /></div>;
+    if (!isAuthenticated()) return <Navigate to="/login" replace />;
+
+    // Pages load their own data at once, side by side with the account. Only the settings show the account itself.
+    if (loading && pathname.startsWith('/settings')) return <div className="min-h-dvh flex items-center justify-center" style={{ background: '#16130f' }}><Loader2 className="w-7 h-7 animate-spin" style={{ color: EMBER }} /></div>;
 
     return <LanguageContext.Provider value={lang}>
         <ScrollManager />
         <TabSwitchMarker />
         <div className="min-h-dvh flex flex-col" style={{ background: '#16130f' }}>
-            <main className="flex-1 w-full max-w-2xl mx-auto px-4" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(7rem + env(safe-area-inset-bottom, 0px))' }}><Outlet context={{ user, refreshUser }} /></main>
+            <main className="flex-1 w-full max-w-2xl mx-auto px-4" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(7rem + env(safe-area-inset-bottom, 0px))' }}><Suspense fallback={null}><Outlet context={{ user, refreshUser }} /></Suspense></main>
             <BottomNav hidden={keyboardOpen} />
         </div>
     </LanguageContext.Provider>;

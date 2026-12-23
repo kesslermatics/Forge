@@ -6,7 +6,7 @@ from typing import Optional
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, defer, selectinload
 
 from app.models import ForgeSessionExercise, ForgeTrainingPlan, ForgeWorkoutSession
 
@@ -19,6 +19,24 @@ def local_day_bounds(start: date, end: date) -> tuple[datetime, datetime]:
     return (
         datetime.combine(start, time.min, tzinfo=LOCAL_TZ),
         datetime.combine(end + timedelta(days=1), time.min, tzinfo=LOCAL_TZ),
+    )
+
+
+def history_options() -> tuple:
+    """Loader options for reading many sessions with their exercises and sets.
+
+    Exercises and sets come in their own queries: in one joined query every set row would repeat the whole
+    session. The coach's texts and the machine snapshots are large and no history reader uses them; they
+    stay in the database (and are fetched on access, should someone need one).
+    """
+    return (
+        defer(ForgeWorkoutSession.start_coaching),
+        selectinload(ForgeWorkoutSession.exercises).options(
+            defer(ForgeSessionExercise.machine_profile_snapshot),
+            defer(ForgeSessionExercise.coach_guidance),
+            defer(ForgeSessionExercise.addition_coaching),
+            selectinload(ForgeSessionExercise.sets),
+        ),
     )
 
 
@@ -42,7 +60,7 @@ def completed_forge_workouts(
     """
     query = (
         db.query(ForgeWorkoutSession)
-        .options(joinedload(ForgeWorkoutSession.exercises).joinedload(ForgeSessionExercise.sets))
+        .options(*history_options())
         .filter(
             ForgeWorkoutSession.user_id == user_id,
             ForgeWorkoutSession.status == "completed",
