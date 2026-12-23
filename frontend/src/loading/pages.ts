@@ -2,7 +2,7 @@
 import {
   getForgeExerciseHistory, getForgeExercises, getForgeHistoryOverview, getForgeMachineProfiles, getForgePlanOverview, getForgePlans, getForgePrograms, getForgeSession, getForgeToday,
   getFoodDetail, getGoals, getGoogleHealthStatus, getHome, getMealSlots, getMe, getNutritionInbox, getNutritionOverview, getPendingUsers, getRagnarok, getRanks, getRecentFoods, getSmartTrackSettings,
-  getTrackDay, getTrackDayEntries, getUiPreferences, listForgeProgressPhotos, listPersonalApiKeys,
+  getTrackDay, getTrackDayEntries, getUiPreferences, listForgeProgressPhotos, listPersonalApiKeys, startForgeSession,
 } from '../api/api';
 import type {
   FoodSource, ForgeExercise, ForgeMachineProfile, ForgePlan, ForgePlanOverview, ForgeProgram, ForgeSession, GoalsData, GoogleHealthStatus, HomeAnswer, InboxRecipe, MealSlot, PendingUser,
@@ -99,12 +99,23 @@ export interface SessionData { session: ForgeSession; exercises: ForgeExercise[]
 /** The ranks stand above the sets; they are waited for this long, so they do not push the sets down later. */
 const RANKS_PATIENCE_MS = 600;
 /** A workout with what its sheets need. Kept only for the tap that leads there: the coach writes into it as well. */
-export const sessionPage = (id: string) => page<SessionData>(`session:${id}`, async () => {
+export const sessionPage = (id: string, started?: ForgeSession) => page<SessionData>(`session:${id}`, async () => {
   const late = new Promise<null>((resolve) => { window.setTimeout(() => resolve(null), RANKS_PATIENCE_MS); });
   const ranked = extra(getRanks());
-  const [session, exercises, profiles] = await Promise.all([getForgeSession(id), loadPage(exerciseList), loadPage(profileList)]);
+  const [session, exercises, profiles] = await Promise.all([started ?? getForgeSession(id), loadPage(exerciseList), loadPage(profileList)]);
   return { session, exercises, profiles, ranks: await Promise.race([ranked, late]) };
 }, 10_000);
+
+/**
+ * Start a workout; resolves with the address to go to. One that was prepared at night is complete already: its page is
+ * loaded here, while the button is still at work, and then opens at once. Any other is prepared by its page.
+ */
+export async function startTraining(planId: string, programId?: string | null): Promise<string> {
+  const session = await startForgeSession(planId, programId);
+  if (!session.start_coaching) return `/forge/session/${session.id}?prepare=1`;
+  await loadPage(sessionPage(session.id, session)).catch(() => undefined);
+  return `/forge/session/${session.id}`;
+}
 
 /** What was lifted before. Checking sets does not change it, only a finished, corrected or deleted workout does. */
 export const liftedBefore = (id: string, machine: string | null) =>

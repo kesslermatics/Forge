@@ -680,6 +680,9 @@ export interface EstimatedFood {
 export interface TrackFood { source: FoodSource; source_id: string; amount: number; food?: EstimatedFood }
 export const createTrackEntry = (data: { date: string; slot_id: string | null } & TrackFood) =>
   apiRequest<TrackEntry>('/api/nutrition/entries', { method: 'POST', body: JSON.stringify(data) });
+/** Several changes to the diary, all or none. The app chooses the ids, so sending the same again changes nothing. */
+export const writeTrackEntries = (items: ({ id: string; date: string; slot_id: string | null } & TrackFood)[], remove: string[]) =>
+  apiRequest<{ items: TrackEntry[] }>('/api/nutrition/entries/batch', { method: 'POST', body: JSON.stringify({ items, remove }) });
 export const updateTrackEntry = (id: string, amount: number) =>
   apiRequest<TrackEntry>(`/api/nutrition/entries/${id}`, { method: 'PATCH', body: JSON.stringify({ amount }) });
 export const deleteTrackEntry = (id: string) =>
@@ -712,6 +715,9 @@ export interface SmartTrackItem {
   /** "eine Mozzarella" = 1 package, "2 Riegel" = 2 servings; sized from the product once it is chosen. */
   portion: 'packung' | 'portion' | null;
   count: number | null;
+  /** Only when asked with `meals`: the meal the text names for it, null when it names none. */
+  slot_id?: string | null;
+  yesterday?: boolean;
 }
 
 /** How much of an item would be tracked as a given product. */
@@ -759,7 +765,7 @@ export const updateSmartTrackSettings = (data: SmartTrackSettings) =>
   apiRequest<SmartTrackSettings>('/api/nutrition/smart-track/settings', { method: 'PUT', body: JSON.stringify(data) });
 
 export const streamSmartTrack = async (
-  data: { text?: string; image?: string },
+  data: { text?: string; image?: string; meals?: boolean },
   onEvent: (event: SmartTrackEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> => {

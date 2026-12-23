@@ -83,6 +83,8 @@ class UserContext:
     habits: list[dict[str, Any]] = field(default_factory=list)             # tracked foods as search rows, most tracked first
     weigh_state: WeighState = "raw"
     min_kcal: float = 0.0  # items below this many kcal are skipped (0 = keep everything)
+    # The user's meals as (id, name) when each item should also say which one it belongs to; None = nobody asks.
+    meals: list[tuple[str, str]] | None = None
 
     def rename(self, row: dict[str, Any]) -> dict[str, Any]:
         own = self.overrides.get((row["source"], row["source_id"]))
@@ -138,8 +140,19 @@ def _fill(prompt: str, weigh_state: WeighState) -> str:
             .replace("__STATE__", STATE_RULES.get(weigh_state, STATE_RULES["raw"])))
 
 
-def parse_prompt(weigh_state: WeighState) -> str:
-    return _fill(PARSE_PROMPT, weigh_state)
+# Only for the quick add on Home: a whole day in one sentence, not the foods of one meal.
+MEAL_RULE = """- meal: die Nummer der Mahlzeit, zu der ein Eintrag gehört. Setze sie nur, wenn der Text einen Zeitpunkt oder Anlass dafür nennt ("morgens", "zum Frühstück", "mittags", "heute Abend", "als Snack", "nach dem Training"), und nimm die Mahlzeit, die dazu am besten passt. Eine Angabe gilt für alles, was danach aufgezählt wird, bis die nächste kommt; steht sie erst dahinter ("ein Döner zum Mittag"), gilt sie für das davor. Ohne Angabe null, auch wenn ein Lebensmittel typisch für eine Mahlzeit ist. Die Mahlzeiten des Nutzers: __MEALS__."""
+YESTERDAY_RULE = """- yesterday: true, wenn der Eintrag ausdrücklich gestern gegessen wurde ("gestern Abend"), sonst false."""
+
+
+def parse_prompt(weigh_state: WeighState, meals: list[tuple[str, str]] | None = None) -> str:
+    prompt = _fill(PARSE_PROMPT, weigh_state)
+    if meals is None:
+        return prompt
+    names = ", ".join(f"{number} = {json.dumps(name, ensure_ascii=False)}" for number, (_, name) in enumerate(meals, 1))
+    rules = ([MEAL_RULE.replace("__MEALS__", names)] if meals else []) + [YESTERDAY_RULE]
+    fields = ('"meal":number|null,' if meals else "") + '"yesterday":boolean,"per_100"'
+    return prompt.replace('"per_100"', fields, 1).replace("\n- Zustand:", "\n" + "\n".join(rules) + "\n- Zustand:", 1)
 
 
 PHOTO_PROMPT = """Du siehst ein Foto einer Mahlzeit (Teller, Schüssel, Packung, Snack oder Getränk) und erstellst daraus die Einträge für ein Ernährungstagebuch.
@@ -283,12 +296,19 @@ def _clean_item(raw: Any) -> dict[str, Any] | None:
     }
 
 
-async def parse_text(text: str, weigh_state: WeighState = "raw") -> list[dict[str, Any]]:
+def _when(raw: Any, meals: list[tuple[str, str]]) -> dict[str, Any]:
+    """The meal and day the text names for an item; ``slot_id`` None when it names no meal."""
+    number = raw.get("meal")
+    named = isinstance(number, int) and not isinstance(number, bool) and 1 <= number <= len(meals)
+    return {"slot_id": meals[number - 1][0] if named else None, "yesterday": raw.get("yesterday") is True}
+
+
+async def parse_text(text: str, weigh_state: WeighState = "raw", meals: list[tuple[str, str]] | None = None) -> list[dict[str, Any]]:
     # A recipe can hold 40 ingredients; each item is about 100 tokens of JSON. The strong model also reads texts: the
     # small one of the first version was off by more than half for a quarter of all dishes when estimating values.
-    data = await _complete(parse_prompt(weigh_state), text, max_tokens=5000, model=settings.food_vision_model, effort=TEXT_EFFORT)
-    items = [_clean_item(raw) for raw in data.get("items") or []]
-    return [item for item in items if item][:MAX_ITEMS]
+    data = await _complete(parse_prompt(weigh_state, meals), text, max_tokens=5000, model=settings.food_vision_model, effort=TEXT_EFFORT)
+    items = [(raw, _clean_item(raw)) for raw in data.get("items") or []]
+    return [{**item, **({} if meals is None else _when(raw, meals))} for raw, item in items if item][:MAX_ITEMS]
 
 
 async def parse_image(image: str, context: str | None = None, weigh_state: WeighState = "raw") -> list[dict[str, Any]]:
@@ -606,7 +626,7 @@ async def smart_track_events(text: str | None, image: str | None, ctx: UserConte
     estimate, each with the amount it would get; ``skipped`` marks an item below ``ctx.min_kcal``. Nothing is tracked here.
     """
     try:
-        items = await (parse_image(image, text, ctx.weigh_state) if image else parse_text(text or "", ctx.weigh_state))
+        items = await (parse_image(image, text, ctx.weigh_state) if image else parse_text(text or "", ctx.weigh_state, ctx.meals))
     except Exception:
         logger.exception("Parsing food %s failed", "photo" if image else "text")
         yield {"type": "error", "message": "Das Foto konnte nicht verarbeitet werden." if image else "Der Text konnte nicht verarbeitet werden."}

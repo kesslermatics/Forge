@@ -2,6 +2,7 @@
 HevyCoach-AI Backend
 Main FastAPI application entry point.
 """
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -25,6 +26,7 @@ from app.routes import crave_inbox as crave_inbox_router
 from app.routes import ranks as ranks_router
 from app.mcp_server import mcp, mcp_http_app
 from app.config import settings
+from app.services import session_ahead
 
 # Configure logging
 logging.basicConfig(
@@ -135,9 +137,13 @@ with engine.connect() as _conn:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage the shared MCP transport."""
+    """Manage the shared MCP transport and the nightly preparation of workouts."""
     async with mcp.session_manager.run():
-        yield
+        night = asyncio.create_task(session_ahead.every_night())
+        try:
+            yield
+        finally:
+            night.cancel()
 
 
 # Initialize FastAPI app

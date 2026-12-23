@@ -116,6 +116,22 @@ export function recognitionFrom(parsed: SmartTrackItem[], results: Map<number, I
   return { items, leftovers, minKcal };
 }
 
+/** A typed amount replaces the guess. */
+export const withAmount = (item: BasketItem, amount: number): BasketItem => ({
+  ...item, amount, ...(item.smart ? { smart: { ...item.smart, amountEdited: true, estimated: false, note: null } } : {}),
+});
+
+/** Another food for a recognised one; it keeps an amount the user set (or with `keepAmount`), otherwise takes its own. */
+export function swapped(item: BasketItem, option: SmartTrackOption, keepAmount: boolean): BasketItem {
+  if (!item.smart) return item;
+  const next = basketItemFrom(option, { query: item.smart.query, unsure: false, options: item.smart.options });
+  if (item.smart.amountEdited) return withAmount(next, item.amount);
+  return keepAmount ? { ...next, amount: item.amount } : next;
+}
+
+/** "Passt": the user checked an unsure product. */
+export const confirmed = (item: BasketItem): BasketItem => (item.smart ? { ...item, smart: { ...item.smart, unsure: false } } : item);
+
 /** The same food twice: one row with both amounts. A package note no longer fits the sum. */
 function merged(existing: BasketItem, incoming: BasketItem): BasketItem {
   const smart = existing.smart ?? incoming.smart;
@@ -165,26 +181,15 @@ export function useMealBasket(scope: string) {
   })), [update]);
   /** Recognised foods, appended in the order of the text. */
   const addMany = useCallback((incoming: BasketItem[]) => update((current) => incoming.reduce(withItem, current)), [update]);
-  /** A typed amount replaces the guess. */
-  const setAmount = useCallback((key: string, amount: number) => update((current) => current.map((item) => item.key !== key ? item : {
-    ...item, amount, ...(item.smart ? { smart: { ...item.smart, amountEdited: true, estimated: false, note: null } } : {}),
-  })), [update]);
-  /** Another food for a recognised one; it keeps an amount the user set (or with `keepAmount`), otherwise takes its own. */
+  const setAmount = useCallback((key: string, amount: number) => update((current) => current.map((item) => item.key === key ? withAmount(item, amount) : item)), [update]);
   const swap = useCallback((key: string, option: SmartTrackOption, keepAmount = false) => update((current) => {
     const item = current.find((entry) => entry.key === key);
     if (!item?.smart) return current;
-    const edited = item.smart.amountEdited;
-    const next: BasketItem = {
-      ...basketItemFrom(option, { query: item.smart.query, unsure: false, options: item.smart.options }),
-      ...(edited || keepAmount ? { amount: item.amount } : {}),
-    };
-    if (edited && next.smart) next.smart = { ...next.smart, amountEdited: true, estimated: false, note: null };
+    const next = swapped(item, option, keepAmount);
     if (current.some((entry) => entry.key === next.key && entry.key !== key)) return withItem(current.filter((entry) => entry.key !== key), next);
     return current.map((entry) => entry.key === key ? next : entry);
   }), [update]);
-  /** "Passt": the user checked an unsure product. */
-  const confirm = useCallback((key: string) => update((current) => current.map((item) =>
-    item.key === key && item.smart ? { ...item, smart: { ...item.smart, unsure: false } } : item)), [update]);
+  const confirm = useCallback((key: string) => update((current) => current.map((item) => item.key === key ? confirmed(item) : item)), [update]);
   const remove = useCallback((key: string) => update((current) => current.filter((item) => item.key !== key)), [update]);
   const clear = useCallback(() => update(() => []), [update]);
 

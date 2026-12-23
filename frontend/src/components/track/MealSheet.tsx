@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ImagePlus, Sparkles, X } from 'lucide-react';
 import type { SmartTrackItem, SmartTrackOption } from '../../api/api';
 import ForgeSheet from '../ForgeSheet';
@@ -10,6 +10,8 @@ import Collapse from './Collapse';
 import Dictation, { type DictationNote } from './Dictation';
 import FreshWords from './FreshWords';
 import { FoodRow, Leftovers, type FoodRowActions } from './MealRows';
+import ReadingText from './ReadingText';
+import RollingNumber from './RollingNumber';
 import SmartSettings from './SmartSettings';
 import SwapLabel from './SwapLabel';
 import { basketTotals, placed, type BasketItem, type Recognition, type SmartLeftover } from './basketStore';
@@ -17,7 +19,6 @@ import { addSpoken } from './dictation';
 import { useHeightGlide, useRowGlide } from './glide';
 import { canRecord } from './recorder';
 import { MacroPills } from './shared';
-import { markWords } from './sourceWords';
 import { BORDER, DIM, FAINT, SAND, TEXT, fmt, foodKey } from './trackUtils';
 import { useSmartSettings, useSmartTrack } from './useSmartTrack';
 
@@ -29,37 +30,6 @@ const OPEN_STAGGER_MS = 35;
 
 /** What a list was made from, shown above it to compare. */
 export interface MealSource { photo: string | null; text: string | null }
-
-/** A number that counts to its new value. */
-function RollingNumber({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const shown = useRef(value);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const from = shown.current;
-    const write = (next: number) => { shown.current = next; element.textContent = fmt(next); };
-    if (Math.abs(value - from) < 1 || reducedMotion()) { write(value); return; }
-    const start = performance.now();
-    let frame = requestAnimationFrame(function step(now) {
-      const share = Math.min(1, (now - start) / 420);
-      write(from + (value - from) * (1 - (1 - share) ** 3));
-      if (share < 1) frame = requestAnimationFrame(step);
-    });
-    write(from);
-    return () => cancelAnimationFrame(frame);
-  }, [value]);
-  return <span ref={ref} />;
-}
-
-/** The user's own text while it is read: light passes over it, then the words that were recognised light up. */
-function ReadingText({ text, parsed }: { text: string; parsed: SmartTrackItem[] | null }) {
-  const words = useMemo(() => markWords(text, parsed?.map((item) => item.name) ?? []), [text, parsed]);
-  return <p className={`smart-source ${parsed ? '' : 'smart-sweep'}`} data-read={Boolean(parsed)}>
-    {parsed ? words.map((word, index) => word.food == null ? word.text
-      : <span key={index} className="smart-word" style={{ animationDelay: `${word.food * POP_STAGGER_MS}ms` }}>{word.text}</span>) : text}
-  </p>;
-}
 
 /**
  * Text and photo tracking from the first word to the tracked meal, in one sheet that never changes places: the input

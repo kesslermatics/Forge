@@ -5,10 +5,10 @@ import {
   ArrowLeft, CalendarDays, ChevronDown, Copy, Dumbbell, GripVertical, History, ImagePlus, MoreHorizontal, Play, Plus,
   Replace, Sparkles, Trash2, Trophy, X,
 } from 'lucide-react';
-import { createForgePlan, deleteForgePlan, generateForgePlanEditDraft, startForgeSession, updateForgePlan } from '../api/api';
+import { createForgePlan, deleteForgePlan, generateForgePlanEditDraft, updateForgePlan } from '../api/api';
 import type { ForgeBestSet, ForgeExercise, ForgePlan, ForgePlanInput, ForgePlanType } from '../api/api';
 import PageLoad from '../loading/PageLoad';
-import { trainingDayPage, warm } from '../loading/pages';
+import { startTraining, trainingDayPage, warm } from '../loading/pages';
 import type { TrainingDayData } from '../loading/pages';
 import { usePageData } from '../loading/usePageData';
 import type { PageData } from '../loading/usePageData';
@@ -245,8 +245,7 @@ function TrainingDay({ planId, data, page }: { planId: string | null; data: Trai
     if (!plan || starting) return;
     setStarting(true); setError(null);
     try {
-      const session = await startForgeSession(plan.id, programId);
-      navigate(`/forge/session/${session.id}?prepare=1`);
+      navigate(await startTraining(plan.id, programId));
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Training konnte nicht gestartet werden.');
       setStarting(false);

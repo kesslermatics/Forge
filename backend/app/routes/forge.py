@@ -91,7 +91,7 @@ from app.services.ai_service import (
     generate_forge_session_start_coaching,
 )
 from app.services.forge_session_agent import run_session_agent
-from app.services import day_notes, forge_history, forge_home, forge_plan_overview, muscles, nutrition_native, profile_goals, session_story
+from app.services import day_notes, forge_history, forge_home, forge_plan_overview, muscles, nutrition_native, profile_goals, session_ahead, session_story
 from app.services.google_health_service import export_completed_session
 
 router = APIRouter(prefix="/api/forge", tags=["Forge"])
@@ -2289,12 +2289,25 @@ async def start_session(data: ForgeStartSessionRequest, current_user: User = Dep
     program = _owned_program(db, current_user.id, data.program_id) if data.program_id else None
     if program is not None and not any(link.plan_id == plan.id for link in program.routines):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Dieser Trainingstag gehört nicht zum gewählten Programm.")
+    session = build_plan_session(db, current_user, plan, program)
+    try:
+        session_ahead.use(db, current_user, session)
+    except Exception:  # noqa: BLE001 - without its preparation the session is prepared now
+        logger.exception("The prepared workout could not be used")
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    return _serialize_session(session)
+
+
+def build_plan_session(db: Session, user: User, plan: ForgeTrainingPlan, program: ForgeTrainingProgram | None) -> ForgeWorkoutSession:
+    """A new session from a plan, not stored yet."""
     last_used_profiles = _last_used_machine_profiles(
         db,
-        current_user.id,
+        user.id,
         [plan_exercise.exercise_id for plan_exercise in plan.exercises],
     )
-    progression, targets = _refresh_native_coach_targets(db, current_user.id, plan, last_used_profiles)
+    progression, targets = _refresh_native_coach_targets(db, user.id, plan, last_used_profiles)
     guidance_by_plan_exercise = _session_guidance_by_plan_exercise(
         plan,
         progression,
@@ -2302,7 +2315,7 @@ async def start_session(data: ForgeStartSessionRequest, current_user: User = Dep
         last_used_profiles,
     )
     session = ForgeWorkoutSession(
-        user_id=current_user.id,
+        user_id=user.id,
         program_id=program.id if program else None,
         source_plan_id=plan.id,
         name=plan.name,
@@ -2310,11 +2323,8 @@ async def start_session(data: ForgeStartSessionRequest, current_user: User = Dep
         status="active",
     )
     _snapshot_plan_into_session(plan, session, guidance_by_plan_exercise, last_used_profiles)
-    _apply_fixed_warmups(db, current_user.id, session.exercises)
-    db.add(session)
-    db.commit()
-    db.refresh(session)
-    return _serialize_session(session)
+    _apply_fixed_warmups(db, user.id, session.exercises)
+    return session
 
 
 def _ensure_no_active_session(db: Session, user_id: UUID) -> None:
@@ -2505,15 +2515,20 @@ async def _run_start_coaching(
     await emit({"type": "step", "id": "ai", "status": "done"})
 
     await emit({"type": "step", "id": "save", "status": "active"})
+    apply_coaching(db, user, session, coaching, context)
+    db.commit()
+    db.refresh(session)
+    await emit({"type": "step", "id": "save", "status": "done"})
+
+
+def apply_coaching(db: Session, user: User, session: ForgeWorkoutSession, coaching: dict, context: dict) -> None:
+    """Put the coach's answer into the session."""
     _apply_forge_set_proposals(session, coaching)
     _apply_fixed_warmups(db, user.id, session.exercises)
     if user.confirm_weight_increases:
         _hold_weight_increases(session, coaching, context)
     coaching.pop("set_proposals", None)
     session.start_coaching = coaching
-    db.commit()
-    db.refresh(session)
-    await emit({"type": "step", "id": "save", "status": "done"})
 
 
 class _StartCoachingJob:

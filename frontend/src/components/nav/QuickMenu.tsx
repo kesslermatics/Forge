@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { BarChart3, Camera, ChevronRight, Dumbbell, History, Images, ListTree, MessageSquare, UtensilsCrossed } from 'lucide-react';
-import { startForgeSession } from '../../api/api';
 import type { ForgeToday, MealSlot } from '../../api/api';
-import { foodDayPage, nextTraining } from '../../loading/pages';
+import { foodDayPage, nextTraining, startTraining } from '../../loading/pages';
 import { peekFresh } from '../../loading/fresh';
 import { loadPage } from '../../loading/usePageData';
 import type { FoodDay } from '../../loading/pages';
@@ -66,9 +65,9 @@ export default function QuickMenu({ tab, color, anchorX, session, onClose }: {
         run: async () => {
           setBusy('start'); setError(null);
           try {
-            const started = await startForgeSession(routine.id, today.program?.id);
+            const page = await startTraining(routine.id, today.program?.id);
             haptic('success');
-            go(`/forge/session/${started.id}?prepare=1`);
+            go(page);
           } catch (caught: unknown) {
             setError(caught instanceof Error ? caught.message : 'Training konnte nicht gestartet werden.');
             setBusy(null);

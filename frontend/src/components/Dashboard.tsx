@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import {
     getWeightHistory, getForgeSessionStory, getForgeSessionStoryTexts, getTrackDay,
-    startForgeSession, completeForgeCourse, deleteForgeSession,
+    completeForgeCourse, deleteForgeSession,
 } from '../api/api';
 import type { HomeAnswer, HomePlan, UserInfo, WeightMeasurement } from '../api/api';
 import { UserRound } from 'lucide-react';
@@ -25,7 +25,7 @@ import Collapse from './track/Collapse';
 import { useRowGlide } from './track/glide';
 import { berlinToday } from './track/trackUtils';
 import PageLoad from '../loading/PageLoad';
-import { homePage } from '../loading/pages';
+import { homePage, startTraining } from '../loading/pages';
 import { usePageData } from '../loading/usePageData';
 
 const ACCENT = '#ff9a3c';
@@ -158,9 +158,9 @@ function HomeBody({ home, change, reload, recapCard }: { home: HomeAnswer; chang
                 await reload();
                 return;
             }
-            const session = await startForgeSession(plan.id, training?.program_id ?? undefined);
+            const page = await startTraining(plan.id, training?.program_id);
             setAlternativePickerOpen(false);
-            navigate(`/forge/session/${session.id}?prepare=1`);
+            navigate(page);
         } catch (caught: unknown) {
             setForgeError(caught instanceof Error ? caught.message : plan.plan_type === 'course' ? 'Kurs konnte nicht als erledigt markiert werden.' : 'Das Training konnte nicht gestartet werden.');
         } finally { setStartingSession(false); }
@@ -206,7 +206,7 @@ function HomeBody({ home, change, reload, recapCard }: { home: HomeAnswer; chang
         ['training', active && trainingCard],
         ['weigh-in', first.weighIn && weighIn],
         ['training', !active && !trainedToday && trainingCard],
-        ['nutrition', home.day && <NutritionToday day={home.day} onGoals={() => navigate('/settings#tagesziele')} onTrack={() => navigate('/nutrition/track')} />],
+        ['nutrition', home.day && <NutritionToday day={home.day} onGoals={() => navigate('/settings#tagesziele')} onTrack={() => navigate('/nutrition/track')} onEaten={reload} />],
         ['training', trainedToday && trainingCard],
         ['weigh-in', !first.weighIn && weighIn],
         ['weight-goal', weights && weights.entries.length > 0 && <WeightGoalCard entries={weights.entries} goal={weights.goal} today={today} onEditGoal={() => navigate('/settings#gewichtsziel')} />],

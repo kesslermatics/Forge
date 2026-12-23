@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, ChevronRight, History, Library, Pencil, Plus, Share } from 'lucide-react';
-import { completeForgeCourse, startForgeSession } from '../api/api';
+import { completeForgeCourse } from '../api/api';
 import type { ForgePlan } from '../api/api';
 import PageLoad from '../loading/PageLoad';
-import { planPage, warmOn } from '../loading/pages';
+import { planPage, startTraining, warmOn } from '../loading/pages';
 import type { PlanData } from '../loading/pages';
 import { usePageData } from '../loading/usePageData';
 import type { PageData } from '../loading/usePageData';
@@ -48,8 +48,7 @@ function PlanBody({ data: { plans, programs, overview }, page }: { data: PlanDat
         await completeForgeCourse(plan.id, program?.id);
         await page.reload();
       } else {
-        const session = await startForgeSession(plan.id, program?.id);
-        navigate(`/forge/session/${session.id}?prepare=1`);
+        navigate(await startTraining(plan.id, program?.id));
         return;
       }
     } catch (caught: unknown) {

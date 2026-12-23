@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import date as date_type
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
@@ -79,12 +79,25 @@ class EntryCreate(BaseModel):
     food: EstimatedFood | None = None
 
 
+class EntryWrite(EntryCreate):
+    """An entry whose id the app chose, so sending it again after a lost answer changes nothing."""
+    id: UUID
+
+
+class EntryBatch(BaseModel):
+    """Several changes to the diary that belong together: ``items`` are created or overwritten, ``remove`` is deleted."""
+    items: list[EntryWrite] = Field(default_factory=list, max_length=food_smart_track.MAX_ITEMS)
+    remove: list[UUID] = Field(default_factory=list, max_length=food_smart_track.MAX_ITEMS)
+
+
 class SmartTrackRequest(BaseModel):
     """Free text, or a meal photo (``data:image/...;base64,`` URL, resized by the client) with ``text`` as optional context."""
     # Long enough for the ingredient list of a recipe.
     text: str | None = Field(default=None, min_length=2, max_length=4000)
     # A 2560 px JPEG is well below 4 MB; the cap only stops runaway uploads.
     image: str | None = Field(default=None, max_length=12_000_000, pattern=r"^data:image/(jpeg|png|webp);base64,")
+    # Also say which of the user's meals each food belongs to, as far as the text names one (the quick add on Home).
+    meals: bool = False
 
     @model_validator(mode="after")
     def _needs_input(self):
@@ -127,6 +140,11 @@ def _owned_entry(db: Session, user: User, entry_id: UUID) -> NutritionEntry:
     if entry is None:
         raise HTTPException(status_code=404, detail="Eintrag nicht gefunden.")
     return entry
+
+
+def _slots(db: Session, user_id: UUID) -> list[NutritionMealSlot]:
+    return db.query(NutritionMealSlot).filter(NutritionMealSlot.user_id == user_id).order_by(
+        NutritionMealSlot.position, NutritionMealSlot.created_at).all()
 
 
 def _serialize_slot(slot: NutritionMealSlot) -> dict:
@@ -290,14 +308,30 @@ def _load_food(db: Session, user_id: UUID, source: str, source_id: str) -> dict:
     return food
 
 
+def _snapshot(food: dict) -> dict:
+    """The columns of an entry that come from its food (caller checks completeness)."""
+    return {
+        "source": food["source"], "source_id": food["source_id"], "name": food["name"][:300],
+        "brand": food.get("brand") or None, "unit": food.get("unit") or "g",
+        "per_100": {field: (None if food.get(field) is None else round(float(food[field]), 4)) for field in CORE_FIELDS},
+        "nutrients_per_100": food.get("nutrients") or None,
+    }
+
+
+def _food_to_track(db: Session, user_id: UUID, data: EntryCreate, overrides: dict) -> dict:
+    """The food an entry is made from: the app's estimate, or what the catalog or the diary knows."""
+    if data.source == "estimate" and data.food is not None:
+        food = {"source": "estimate", "source_id": data.source_id, **data.food.model_dump()}
+    else:
+        food = _load_food(db, user_id, data.source, data.source_id)
+    if not _is_complete(food):
+        raise HTTPException(status_code=422, detail="Für dieses Produkt fehlen Nährwerte.")
+    return _with_override(food, overrides)
+
+
 def _track_food(db: Session, user_id: UUID, food: dict, day: date_type, slot_id: UUID | None, amount: float) -> NutritionEntry:
     """Store a diary entry with a nutrient snapshot of the catalog food (caller checks completeness)."""
-    per_100 = {field: (None if food.get(field) is None else round(float(food[field]), 4)) for field in CORE_FIELDS}
-    entry = NutritionEntry(
-        user_id=user_id, slot_id=slot_id, date=day, source=food["source"], source_id=food["source_id"],
-        name=food["name"][:300], brand=(food.get("brand") or None), unit=food.get("unit") or "g",
-        per_100=per_100, nutrients_per_100=food.get("nutrients") or None,
-    )
+    entry = NutritionEntry(user_id=user_id, slot_id=slot_id, date=day, **_snapshot(food))
     _apply_amount(entry, round(amount, 1))
     db.add(entry)
     db.commit()
@@ -317,9 +351,7 @@ def _totals(entries: list[NutritionEntry]) -> dict:
 
 @router.get("/slots")
 def list_slots(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    slots = db.query(NutritionMealSlot).filter(NutritionMealSlot.user_id == current_user.id).order_by(
-        NutritionMealSlot.position, NutritionMealSlot.created_at).all()
-    return {"items": [_serialize_slot(slot) for slot in slots]}
+    return {"items": [_serialize_slot(slot) for slot in _slots(db, current_user.id)]}
 
 
 @router.post("/slots", status_code=status.HTTP_201_CREATED)
@@ -375,8 +407,7 @@ def delete_slot(slot_id: UUID, current_user: User = Depends(get_current_user), d
 
 @router.get("/day")
 def get_day(date: date_type = Query(...), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    slots = db.query(NutritionMealSlot).filter(NutritionMealSlot.user_id == current_user.id).order_by(
-        NutritionMealSlot.position, NutritionMealSlot.created_at).all()
+    slots = _slots(db, current_user.id)
     entries = db.query(NutritionEntry).filter(NutritionEntry.user_id == current_user.id, NutritionEntry.date == date).order_by(
         NutritionEntry.logged_at).all()
     by_slot: dict[UUID | None, list[NutritionEntry]] = {}
@@ -421,15 +452,44 @@ def list_entries(
 def create_entry(data: EntryCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if data.slot_id is not None:
         _owned_slot(db, current_user, data.slot_id)
-    if data.source == "estimate" and data.food is not None:
-        food = {"source": "estimate", "source_id": data.source_id, **data.food.model_dump()}
-    else:
-        food = _load_food(db, current_user.id, data.source, data.source_id)
-    if not _is_complete(food):
-        raise HTTPException(status_code=422, detail="Für dieses Produkt fehlen Nährwerte.")
-    food = _with_override(food, _overrides(db, current_user.id))
+    food = _food_to_track(db, current_user.id, data, _overrides(db, current_user.id))
     entry = _track_food(db, current_user.id, food, data.date, data.slot_id, data.amount)
     return _serialize_entry(entry)
+
+
+@router.post("/entries/batch")
+def write_entries(data: EntryBatch, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """All changes or none. Sending the same again leaves the diary as it is."""
+    ids = [item.id for item in data.items]
+    known = {entry.id: entry for entry in db.query(NutritionEntry).filter(NutritionEntry.id.in_([*ids, *data.remove])).all()}
+    if any(entry.user_id != current_user.id for entry in known.values()):
+        raise HTTPException(status_code=404, detail="Eintrag nicht gefunden.")
+    for slot_id in {item.slot_id for item in data.items if item.slot_id is not None}:
+        _owned_slot(db, current_user, slot_id)
+    overrides = _overrides(db, current_user.id)
+    now = datetime.now(timezone.utc)
+    written = []
+    for position, item in enumerate(data.items):
+        entry = known.get(item.id)
+        if entry is None:
+            # A little apart, so the diary keeps the order they were named in.
+            entry = NutritionEntry(id=item.id, user_id=current_user.id, logged_at=now + timedelta(milliseconds=position))
+            db.add(entry)
+            known[item.id] = entry
+        # Another amount or meal keeps the values the food was tracked with.
+        if (entry.source, entry.source_id) != (item.source, item.source_id):
+            with db.no_autoflush:
+                food = _food_to_track(db, current_user.id, item, overrides)
+            for column, value in _snapshot(food).items():
+                setattr(entry, column, value)
+        entry.date, entry.slot_id = item.date, item.slot_id
+        _apply_amount(entry, round(item.amount, 1))
+        written.append(entry)
+    for entry_id in set(data.remove) - set(ids):
+        if entry_id in known:
+            db.delete(known[entry_id])
+    db.commit()
+    return {"items": [_serialize_entry(entry) for entry in written]}
 
 
 @router.post("/smart-track")
@@ -438,6 +498,8 @@ async def smart_track(data: SmartTrackRequest, current_user: User = Depends(get_
     per food, ``done``). Nothing is tracked: the app collects the items in the meal's list for a check."""
     # Read everything from the database before the response starts; the stream itself needs no session.
     context = _smart_context(db, current_user.id)
+    if data.meals:
+        context.meals = [(str(slot.id), slot.name) for slot in _slots(db, current_user.id)]
 
     async def event_stream():
         async for event in food_smart_track.smart_track_events(data.text, data.image, context):

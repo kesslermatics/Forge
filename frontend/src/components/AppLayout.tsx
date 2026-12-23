@@ -8,6 +8,7 @@ import BottomNav from './nav/BottomNav';
 import { isTabSwitch } from './nav/tabs';
 import { fetchPagesAhead } from '../lazyPage';
 import { fromHome, warm } from '../loading/pages';
+import QuickAddProvider from './track/QuickAddProvider';
 
 const NAV_HEIGHT = 64;
 /** The tab bar plus the home-indicator strip of phones without a home button (0 on most Androids). */
@@ -161,9 +162,9 @@ export default function AppLayout() {
     return <LanguageContext.Provider value={lang}>
         <ScrollManager />
         <TabSwitchMarker />
-        <div className="min-h-dvh flex flex-col" style={{ background: '#16130f' }}>
+        <QuickAddProvider><div className="min-h-dvh flex flex-col" style={{ background: '#16130f' }}>
             <main className="flex-1 w-full max-w-2xl mx-auto px-4" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(7rem + env(safe-area-inset-bottom, 0px))' }}><Suspense fallback={null}><Outlet context={{ user, refreshUser, name: nameOf(user) || rememberedName }} /></Suspense></main>
             <BottomNav hidden={keyboardOpen} />
-        </div>
+        </div></QuickAddProvider>
     </LanguageContext.Provider>;
 }

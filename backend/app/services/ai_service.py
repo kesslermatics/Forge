@@ -812,6 +812,14 @@ session_exercise_id and exactly one proposal per session_set_id.
   motivating gym talk is welcome. No headings, lists, safety disclaimers, and never call it a prediction or analysis."""
 
 
+# Added when the workout is prepared the night before.
+FORGE_SESSION_AHEAD = """
+
+PREPARED AHEAD
+You prepare this workout the night before; the user may train tomorrow or in a few days. Day counts are as of now. Never
+write when something happened relative to today ("gestern", "vor zwei Tagen", "yesterday"); "zuletzt" is fine."""
+FLEX_ATTEMPTS = 3
+
 ForgeProgressCallback = Callable[[dict], Awaitable[None]]
 
 
@@ -864,14 +872,16 @@ async def generate_forge_session_start_coaching(
     session_context: dict,
     language: str = "de",
     on_event: ForgeProgressCallback | None = None,
+    ahead: bool = False,
 ) -> dict:
     """Generate complete AI coaching for every warm-up and working set.
 
-    With ``on_event`` the answer is streamed and progress events are emitted.
+    With ``on_event`` the answer is streamed and progress events are emitted. ``ahead``: prepared at night for a workout
+    some days later. Nobody waits for it, so it is asked for at half the price first and at the normal one after that.
     """
     if not settings.openai_api_key:
         raise ForgeCoachingGenerationError("Forge KI-Coaching ist ohne konfigurierten OpenRouter API-Key nicht verfügbar.")
-    system_prompt = FORGE_SESSION_COACHING_PROMPT + _language_instruction(language)
+    system_prompt = FORGE_SESSION_COACHING_PROMPT + (FORGE_SESSION_AHEAD if ahead else "") + _language_instruction(language)
     try:
         exercises = session_context.get("session", {}).get("exercises", [])
         completion_contract = {
@@ -922,7 +932,10 @@ async def generate_forge_session_start_coaching(
                         messages=messages,
                         max_tokens=65536,
                         response_format={"type": "json_object"},
-                        extra_body={"reasoning": {"effort": settings.openai_reasoning_effort}},
+                        extra_body={
+                            "reasoning": {"effort": settings.openai_reasoning_effort},
+                            **({"service_tier": "flex"} if ahead and attempt < FLEX_ATTEMPTS else {}),
+                        },
                     )
                     usage = getattr(response, "usage", None)
                     raw = (response.choices[0].message.content or "").strip()

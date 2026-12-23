@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeftRight, Check, ChevronDown, Loader2, Minus, Plus, Search, Trash2, X } from 'lucide-react';
 import { searchFoods, type FoodSummary, type SmartTrackItem, type SmartTrackOption } from '../../api/api';
 import { haptic } from '../navigation';
@@ -111,7 +111,7 @@ export interface FoodRowActions {
  * One food, from the moment it is recognised until it is tracked. First only its name, then the product and its values
  * appear in the same row, and once the list is ready a tap opens it for changes.
  */
-export function FoodRow({ rowKey, said, item, leftover, live, delay, open, onOpen, onAmount, onRemove, onSwap, onConfirm }: FoodRowActions & {
+export function FoodRow({ rowKey, said, item, leftover, live, delay, open, extra, onOpen, onAmount, onRemove, onSwap, onConfirm }: FoodRowActions & {
   rowKey: string;
   /** What was recognised, as long as the search is running. */
   said?: SmartTrackItem;
@@ -124,6 +124,8 @@ export function FoodRow({ rowKey, said, item, leftover, live, delay, open, onOpe
   delay: number;
   /** Which part of the row is open. */
   open: 'amount' | 'swap' | null;
+  /** More to change, below the amount. */
+  extra?: ReactNode;
   onOpen: (part: 'amount' | 'swap' | null) => void;
 }) {
   // Text while typing ("12,"); the list keeps the last valid number.
@@ -206,6 +208,7 @@ export function FoodRow({ rowKey, said, item, leftover, live, delay, open, onOpe
           </label>
           <button type="button" onClick={() => nudge(1)} aria-label={`${item.name} mehr`} className="tap flex h-12 w-14 shrink-0 items-center justify-center rounded-xl" style={{ color: SAND }}><Plus size={17} /></button>
         </div>
+        {extra}
         <div className="mt-1.5 flex gap-1.5">
           {smart && <button type="button" onClick={() => { haptic('tap'); onOpen(open === 'swap' ? 'amount' : 'swap'); }} aria-expanded={open === 'swap'}
             className="tap flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-semibold" style={{ color: open === 'swap' ? SAND : DIM }}><ArrowLeftRight size={14} />Anderes Produkt</button>}
@@ -222,7 +225,8 @@ export function FoodRow({ rowKey, said, item, leftover, live, delay, open, onOpe
 }
 
 /** Foods of the text or photo that did not make it into the list. */
-export function Leftovers({ leftovers, minKcal, onAdd, onSearch, onDismiss }: {
+export function Leftovers({ title = 'Noch nicht in der Liste', leftovers, minKcal, onAdd, onSearch, onDismiss }: {
+  title?: string;
   leftovers: SmartLeftover[];
   /** The kcal floor below which foods were left out. */
   minKcal: number;
@@ -234,8 +238,8 @@ export function Leftovers({ leftovers, minKcal, onAdd, onSearch, onDismiss }: {
   const open = leftovers.filter((leftover) => leftover.kind !== 'skipped');
   const skipped = leftovers.filter((leftover) => leftover.kind === 'skipped');
   return <>
-    {open.length > 0 && <section aria-label="Noch nicht in der Liste" className="mt-4">
-      <p className="px-1 text-[12px] font-medium" style={{ color: DIM }}>Noch nicht in der Liste</p>
+    {open.length > 0 && <section aria-label={title} className="mt-4">
+      <p className="px-1 text-[12px] font-medium" style={{ color: DIM }}>{title}</p>
       <ul className="mt-2 space-y-1.5">{open.map((leftover) => <li key={leftover.id} className="smart-pop rounded-2xl p-3" style={{ border: `1px dashed ${BORDER}` }}>
         <div className="flex items-center gap-2">
           <p className="min-w-0 flex-1">

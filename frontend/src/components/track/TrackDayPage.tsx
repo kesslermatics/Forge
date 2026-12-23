@@ -9,6 +9,7 @@ import PageLoad from '../../loading/PageLoad';
 import { foodDayPage, warmOn } from '../../loading/pages';
 import type { FoodDay } from '../../loading/pages';
 import { loadPage, usePageData } from '../../loading/usePageData';
+import { useQuickWrites } from './quickAdd';
 import { haptic } from '../navigation';
 import MealSlotsSheet from './MealSlotsSheet';
 import EntryEditSheet from './EntryEditSheet';
@@ -131,6 +132,9 @@ function DayBody({ data, date, change, reload }: { data: FoodDay; date: string; 
     catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Löschen fehlgeschlagen.'); }
     void reload();
   };
+
+  // Something said on Home arrives while this page is already open.
+  useQuickWrites(() => void reload());
 
   const groups = feedGroups(slots, entries);
   const foodsOf = new Map(groups.map((group) => [group.id, group.entries]));

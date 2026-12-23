@@ -45,6 +45,8 @@ import { ranksOn, usePreferences } from './uiPreferences';
 import { closeAndLeave, useGoBack } from './navigation';
 import PageLoad from '../loading/PageLoad';
 import { liftedBefore, sessionPage, warm } from '../loading/pages';
+import type { SessionData } from '../loading/pages';
+import { peekFresh } from '../loading/fresh';
 import { loadPage } from '../loading/usePageData';
 import {
   BORDER, DIM, FORGE_BUTTON, ACCENT, SET_ROW_COLUMNS, TEXT, coachDecisionFor, coachIncreaseFor, formatKg, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
@@ -96,17 +98,25 @@ function storyCover(session: ForgeSession): StoryCover {
   };
 }
 
+/** The first exercise that still has something to do. */
+const firstOpenIndex = (session: ForgeSession) => Math.max(0, session.exercises.findIndex((exercise) => !exerciseDone(exercise)));
+
 export default function ForgeSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
 
-  const [session, setSession] = useState<ForgeSession | null>(null);
-  const [library, setLibrary] = useState<ForgeExercise[]>([]);
-  const [machineProfiles, setMachineProfiles] = useState<ForgeMachineProfile[]>([]);
-  const [ranks, setRanks] = useState<RankOverview | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
+  // Loaded by the press that led here: the page is complete in its first frame.
+  const [known] = useState(() => {
+    const data = sessionId ? peekFresh<SessionData>(sessionPage(sessionId).key) : undefined;
+    return data && (data.session.status !== 'active' || data.session.start_coaching) ? data : undefined;
+  });
+  const [session, setSession] = useState<ForgeSession | null>(known?.session ?? null);
+  const [library, setLibrary] = useState<ForgeExercise[]>(known?.exercises ?? []);
+  const [machineProfiles, setMachineProfiles] = useState<ForgeMachineProfile[]>(known?.profiles ?? []);
+  const [ranks, setRanks] = useState<RankOverview | null>(known?.ranks ?? null);
+  const [activeIndex, setActiveIndex] = useState(() => (known ? firstOpenIndex(known.session) : 0));
   const [slide, setSlide] = useState<'left' | 'right' | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!known);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [preparing, setPreparing] = useState(false);
@@ -159,7 +169,7 @@ export default function ForgeSessionPage() {
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(false);
 
-  const sessionRef = useRef<ForgeSession | null>(null);
+  const sessionRef = useRef<ForgeSession | null>(known?.session ?? null);
   const mutationQueue = useRef<Promise<unknown>>(Promise.resolve());
   const pendingMutations = useRef(0);
   const setTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -414,13 +424,13 @@ export default function ForgeSessionPage() {
     if (!sessionId) return;
     let cancelled = false;
     (async () => {
-      setLoading(true); setLoadError(null);
+      if (sessionRef.current?.id !== sessionId) setLoading(true);
+      setLoadError(null);
       try {
         const { session: loaded, exercises, profiles, ranks: known } = await loadPage(sessionPage(sessionId));
         if (cancelled) return;
         commitSession(loaded); setLibrary(exercises); setMachineProfiles(profiles); setRanks(known);
-        const firstOpen = loaded.exercises.findIndex((exercise) => !exerciseDone(exercise));
-        setActiveIndex(firstOpen >= 0 ? firstOpen : 0);
+        setActiveIndex(firstOpenIndex(loaded));
         if (loaded.status === 'active' && !loaded.start_coaching) await prepareCoaching(sessionId);
       } catch (caught: unknown) {
         if (!cancelled) setLoadError(errorMessage(caught, 'Das Training konnte nicht geladen werden.'));

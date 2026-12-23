@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Plus, Target, UtensilsCrossed } from 'lucide-react';
 import type { TrackDay } from '../../api/api';
 import { MacroPills } from '../track/shared';
@@ -5,10 +6,18 @@ import { CARBS, DIM, FAT, GOLD_LIGHT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, TEXT }
 import { FIBER, OVER, SALT, SUGAR, TRACK } from '../nutrition/overviewUtils';
 import { useDayInGoal } from '../track/moments';
 import { DayGoalBadge } from '../track/shared';
+import Dictation, { type DictationNote } from '../track/Dictation';
+import RollingNumber from '../track/RollingNumber';
+import { tidySpoken } from '../track/dictation';
+import { useQuickAdd, useQuickWrites } from '../track/quickAdd';
+import { canRecord } from '../track/recorder';
+import QuickAddPanel from './QuickAddPanel';
 
 const MID = 'rgba(242,236,226,0.72)';
 /** Above this share of the calorie goal the bar turns copper. */
 const OVER_SHARE = 1.05;
+const HINT_MS = 8000;
+const HOW = 'Gedrückt halten und sagen, was du gegessen hast, zum Beispiel „morgens 50 g Haferflocken, mittags ein Döner“.';
 
 function MacroBar({ label, current, goal, color, limit = false, decimals = 0 }: { label: string; current: number; goal: number; color: string; limit?: boolean; decimals?: number }) {
   const share = goal > 0 ? Math.min(current / goal, 1) : 0;
@@ -26,8 +35,26 @@ function MacroBar({ label, current, goal, color, limit = false, decimals = 0 }: 
   </div>;
 }
 
+const ignore = () => undefined;
+
 /** Today's food on the home screen, in the calm gold of the nutrition pages: the calories fill up, then the macros. */
-export default function NutritionToday({ day, onGoals, onTrack }: { day: TrackDay; onGoals: () => void; onTrack: () => void }) {
+export default function NutritionToday({ day, onGoals, onTrack, onEaten }: {
+  day: TrackDay;
+  onGoals: () => void;
+  onTrack: () => void;
+  /** Something said into the microphone has changed the diary. */
+  onEaten?: () => void;
+}) {
+  const quick = useQuickAdd();
+  const [canSpeak] = useState(canRecord);
+  const [note, setNote] = useState<DictationNote | null>(null);
+  const voice = canSpeak && quick !== null;
+  useQuickWrites(() => onEaten?.());
+  useEffect(() => {
+    if (note?.tone !== 'hint') return;
+    const timer = window.setTimeout(() => setNote(null), HINT_MS);
+    return () => window.clearTimeout(timer);
+  }, [note]);
   const goals = day.goals ?? null;
   const kcal = Math.round(day.totals.kcal);
   const share = goals ? day.totals.kcal / (goals.kcal || 1) : 0;
@@ -36,19 +63,22 @@ export default function NutritionToday({ day, onGoals, onTrack }: { day: TrackDa
   const inGoal = useDayInGoal(day.date, day.totals, goals);
   return <section className="card-forge forge-anim forge-d1 relative overflow-hidden p-5" aria-label="Ernährung heute" style={{ borderColor: inGoal.reached ? `${SAND}66` : 'rgba(239,192,98,0.18)', background: 'linear-gradient(180deg, rgba(239,192,98,0.055), rgba(255,247,235,0.02) 60%)' }}>
     {inGoal.sweep && <span aria-hidden="true" className="track-gold-sweep pointer-events-none absolute inset-0" />}
-    <div className="mb-3 flex items-center justify-between">
-      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: SAND }}><UtensilsCrossed size={12} />Ernährung heute</p>
-      <button type="button" onClick={onTrack} className="tap flex h-9 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[12px] font-semibold relative hit" style={{ color: ON_GOLD, background: GOLD_METAL }}>
-        <Plus size={15} />Tracken
-      </button>
+    <div className="smart-actions quick-actions -mt-1 mb-2.5" data-voice={voice}>
+      <div className="flex h-10 min-w-0 items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: SAND }}><UtensilsCrossed size={12} />Ernährung<span className="max-[379px]:hidden">heute</span></p>
+        <button type="button" onClick={onTrack} className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[12px] font-semibold relative hit" style={{ color: ON_GOLD, background: GOLD_METAL }}>
+          <Plus size={15} />Tracken
+        </button>
+      </div>
+      {voice && <Dictation active={quick.stage !== 'reading' && quick.stage !== 'saving'} hint={HOW} onNote={setNote} onBusy={ignore} onText={(spoken) => quick.say(tidySpoken(spoken), day.slots)} />}
     </div>
 
     <div className="flex items-end justify-between gap-3">
       <p className="forge-number min-w-0 whitespace-nowrap text-[40px]" style={{ color: TEXT }}>
-        {kcal.toLocaleString('de-DE')}
-        <span className="ml-1.5 text-[14px] font-normal tracking-normal" style={{ color: DIM }}>{goals ? `/ ${goals.kcal.toLocaleString('de-DE')} kcal` : 'kcal'}</span>
+        <RollingNumber value={kcal} />
+        <span className="ml-1.5 text-[14px] font-normal tracking-normal" style={{ color: DIM }}>{goals ? <>/ {goals.kcal.toLocaleString('de-DE')}<span className="max-[379px]:hidden"> kcal</span></> : 'kcal'}</span>
       </p>
-      {inGoal.reached ? <DayGoalBadge /> : <button type="button" onClick={onGoals} className="tap mb-0.5 flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] tabular-nums relative hit" style={{ color: goals ? (over ? OVER : GOLD_LIGHT) : SAND, background: 'rgba(239,192,98,0.08)' }}>
+      {inGoal.reached ? <DayGoalBadge /> : <button type="button" onClick={onGoals} className="tap mb-0.5 flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] tabular-nums relative hit" style={{ color: goals ? (over ? OVER : GOLD_LIGHT) : SAND, background: 'rgba(239,192,98,0.08)' }}>
         <Target size={12} />{goals ? (left >= 0 ? `${left.toLocaleString('de-DE')} übrig` : `${(-left).toLocaleString('de-DE')} drüber`) : 'Ziele festlegen'}
       </button>}
     </div>
@@ -61,6 +91,7 @@ export default function NutritionToday({ day, onGoals, onTrack }: { day: TrackDa
           transition: 'width 1s cubic-bezier(0.22,1,0.36,1)',
         }} />
       </div>
+      {quick && <QuickAddPanel quick={quick} note={note} className="pb-5" />}
       <div className="space-y-3">
         <MacroBar label="Protein" current={day.totals.protein} goal={goals.protein} color={PROTEIN} />
         <MacroBar label="Carbs" current={day.totals.carbs} goal={goals.carbs} color={CARBS} />
@@ -69,6 +100,6 @@ export default function NutritionToday({ day, onGoals, onTrack }: { day: TrackDa
         {goals.salt != null && <MacroBar label="Salz" current={day.totals.salt} goal={goals.salt} color={SALT} limit decimals={1} />}
         {goals.fiber != null && <MacroBar label="Ballaststoffe" current={day.totals.fiber ?? 0} goal={goals.fiber} color={FIBER} />}
       </div>
-    </> : <div className="mt-4"><MacroPills totals={day.totals} /></div>}
+    </> : <>{quick && <QuickAddPanel quick={quick} note={note} className="pt-4" />}<div className="mt-4"><MacroPills totals={day.totals} /></div></>}
   </section>;
 }

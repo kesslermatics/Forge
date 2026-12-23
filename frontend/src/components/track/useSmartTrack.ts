@@ -90,7 +90,7 @@ export function useSmartTrack({ flushSettings, onDone }: {
   useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const start = async (request: { text?: string; image?: string }) => {
+  const start = async (request: { text?: string; image?: string; meals?: boolean }) => {
     controller.current?.abort();
     const own = new AbortController();
     controller.current = own;

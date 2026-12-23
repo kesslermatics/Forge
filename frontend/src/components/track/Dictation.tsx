@@ -29,9 +29,11 @@ type Phase = 'idle' | keyof typeof LABELS;
  * The microphone beside the gold button: hold it and speak, let go and the words are in the text field. While it is
  * held, a strip with the user's voice slides out of it over the gold button. Needs a `.smart-actions` around it.
  */
-export default function Dictation({ active, onText, onNote, onBusy }: {
+export default function Dictation({ active, hint = HOLD.text, onText, onNote, onBusy }: {
   /** The text field is there to be filled. */
   active: boolean;
+  /** For somebody who only taps the button. */
+  hint?: string;
   onText: (spoken: string) => void;
   /** Something to tell the user; null clears it. */
   onNote: (note: DictationNote | null) => void;
@@ -42,8 +44,8 @@ export default function Dictation({ active, onText, onNote, onBusy }: {
   const ringRef = useRef<HTMLSpanElement>(null);
   const barsRef = useRef<HTMLSpanElement>(null);
   const clockRef = useRef<HTMLSpanElement>(null);
-  const handlers = useRef({ onText, onNote, onBusy });
-  useEffect(() => { handlers.current = { onText, onNote, onBusy }; });
+  const handlers = useRef({ hint, onText, onNote, onBusy });
+  useEffect(() => { handlers.current = { hint, onText, onNote, onBusy }; });
 
   /** Counts up with every recording and when the sheet closes: what belongs to an older one is dropped. */
   const run = useRef(0);
@@ -75,7 +77,7 @@ export default function Dictation({ active, onText, onNote, onBusy }: {
     const current = take.current;
     if (!current) return; // the microphone is still opening: press() sees that nobody holds it any more
     take.current = null;
-    if (performance.now() - startedAt.current < TAP_MS) { current.cancel(); finish(HOLD); return; }
+    if (performance.now() - startedAt.current < TAP_MS) { current.cancel(); finish({ ...HOLD, text: handlers.current.hint }); return; }
     const id = run.current;
     haptic('tap');
     show('writing');
@@ -126,7 +128,7 @@ export default function Dictation({ active, onText, onNote, onBusy }: {
       if (run.current !== id) { closeMicrophone(stream); return; }
       // Answering the browser's question means letting go, and not every phone reports that.
       const asked = asks ?? performance.now() - pressedAt > ASKING_MS;
-      if (asked || !held.current) { closeMicrophone(stream); finish(asked ? READY : HOLD); return; }
+      if (asked || !held.current) { closeMicrophone(stream); finish(asked ? READY : { ...HOLD, text: handlers.current.hint }); return; }
       startedAt.current = performance.now();
       take.current = record(stream, hear);
       limit.current = window.setTimeout(() => { void release(); }, MAX_MS);

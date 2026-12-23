@@ -54,7 +54,7 @@ PICKS = {"Hähnchenbrust": (0, True), "Salz": (0, True), "Sahne": (0, False), "M
 
 
 def run_events(min_kcal: float) -> list[dict]:
-    async def parse_text(text, weigh_state="raw"):
+    async def parse_text(text, weigh_state="raw", meals=None):
         return [dict(item) for item in ITEMS]
 
     async def match(items, ctx, said, photo=False):
@@ -79,7 +79,7 @@ LASAGNE_COOKED = row("done", "Lasagne al forno", 197.0)
 
 def run_match(items, find, pick=None, ctx=None, meanings=None, text="350 g Lasagne", image=None) -> list[dict]:
     """The events for ``items`` with a fake catalog and pick; the matching in between is the real one."""
-    async def parse_text(text, weigh_state="raw"):
+    async def parse_text(text, weigh_state="raw", meals=None):
         return [dict(item) for item in items]
 
     async def parse_image(image, context=None, weigh_state="raw"):

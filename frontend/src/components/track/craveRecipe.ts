@@ -44,7 +44,7 @@ const MEAL_TIMES: [number, RegExp][] = [
   [24, /abend|dinner|nacht/],
 ];
 
-/** The meal that fits the time of day by its name ("Abendessen" in the evening); else the first one. */
+/** The meal that fits the time of day by its name ("Abendessen" in the evening), else by its place in the day. */
 export function mealForNow(slots: MealSlot[], now = new Date()): MealSlot | null {
   const hour = berlinHour(now);
   const index = MEAL_TIMES.findIndex(([until]) => hour < until);
@@ -54,5 +54,6 @@ export function mealForNow(slots: MealSlot[], now = new Date()): MealSlot | null
     const slot = slots.find((item) => MEAL_TIMES[position][1].test(item.name.toLowerCase()));
     if (slot) return slot;
   }
-  return slots[0] ?? null;
+  // Names without a time ("Mahlzeit 1", "Mahlzeit 2", ...) share the day between 5 and 22 o'clock.
+  return slots[Math.min(slots.length - 1, Math.max(0, Math.floor(((hour - 5) / 17) * slots.length)))] ?? null;
 }

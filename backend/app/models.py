@@ -662,6 +662,20 @@ class ForgeWorkoutSession(Base):
     )
 
 
+class ForgePreparedSession(Base):
+    """The next workout of an account, prepared at night (services/session_ahead.py). One per account; a copy goes into
+    the session when it is started, as long as `basis` still describes what the preparation was made from."""
+
+    __tablename__ = "forge_prepared_sessions"
+
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    plan_id = Column(UUID(as_uuid=True), ForeignKey("forge_training_plans.id", ondelete="CASCADE"), nullable=False)
+    basis = Column(String(64), nullable=False)
+    exercises = Column(JSON, nullable=False)  # ids and targets in the order of the workout
+    coaching = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class ForgeSessionExercise(Base):
     """A session-local exercise snapshot, allowing live deviation from the routine."""
 
