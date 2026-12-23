@@ -23,7 +23,7 @@ function rectOf(anchor: SheetAnchor | null): DOMRect | null {
 }
 
 /** The sheet, cut down to the anchor's rectangle. */
-function pieceAt(panel: DOMRect, at: DOMRect) {
+function pieceAt(panel: DOMRect, at: DOMRect, round: number) {
   const width = Math.min(at.width, panel.width);
   const height = Math.min(at.height, panel.height);
   const left = Math.min(Math.max(at.left - panel.left, 0), panel.width - width);
@@ -31,12 +31,15 @@ function pieceAt(panel: DOMRect, at: DOMRect) {
     left,
     frame: {
       transform: `translate(${at.left - panel.left - left}px, ${at.top - panel.top}px)`,
-      clipPath: `inset(0px ${panel.width - left - width}px ${panel.height - height}px ${left}px round 16px)`,
+      clipPath: `inset(0px ${panel.width - left - width}px ${panel.height - height}px ${left}px round ${round}px)`,
     },
   };
 }
 // A little outside the panel, so its shadow and border are complete before the clip goes.
 const WHOLE = { transform: 'translate(0px, 0px)', clipPath: 'inset(-40px -40px -40px -40px round 26px)' };
+
+/** The corners of the piece: 16px, or those of a round button. */
+const roundOf = (anchor: SheetAnchor, at: DOMRect) => anchor.kind === 'button' && at.height <= 40 ? at.height / 2 : 16;
 
 /** A copy of the button's face that sits on the piece while it is small. */
 function faceOf(anchor: SheetAnchor, rect: DOMRect, left: number): HTMLElement {
@@ -57,7 +60,7 @@ export function growFrom(panel: HTMLElement, anchor: SheetAnchor | null): (() =>
   const at = rectOf(anchor);
   if (!anchor || !at) return undefined;
   panel.style.animation = 'none';
-  const { left, frame } = pieceAt(panel.getBoundingClientRect(), at);
+  const { left, frame } = pieceAt(panel.getBoundingClientRect(), at, roundOf(anchor, at));
   const animations = [
     panel.animate([frame, WHOLE], { duration: GROW_MS, easing: SHEET_EASE }),
     ...contentOf(panel).map((node) => node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 90, easing: 'ease-out', fill: 'backwards' })),
@@ -79,7 +82,7 @@ export function shrinkInto(ghost: HTMLElement, anchor: SheetAnchor | null): Anim
   const panel = ghost.querySelector<HTMLElement>('[data-sheet-panel]');
   const at = rectOf(anchor);
   if (!anchor || !panel || !at) return null;
-  const { left, frame } = pieceAt(panel.getBoundingClientRect(), at);
+  const { left, frame } = pieceAt(panel.getBoundingClientRect(), at, roundOf(anchor, at));
   const animations = [
     ghost.animate([{ backgroundColor: getComputedStyle(ghost).backgroundColor }, { backgroundColor: 'rgba(0,0,0,0)' }], { duration: SHRINK_MS - 40, easing: 'ease-out', fill: 'forwards' }),
     panel.animate([WHOLE, frame], { duration: SHRINK_MS, easing: SHEET_EASE, fill: 'forwards' }),

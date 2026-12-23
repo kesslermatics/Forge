@@ -28,7 +28,7 @@ function rowOf(food: SmartTrackItem, result: ItemResult | undefined, said: Said,
 }
 
 /**
- * The quick add on Home: what was said goes straight into the diary. It lives above the pages, so it carries on when
+ * The quick add on Home: what was said or typed goes straight into the diary. It lives above the pages, so it carries on when
  * somebody moves to another tab, and everything it changes goes through one list of changes the server does not know yet.
  */
 export default function QuickAddProvider({ children }: { children: ReactNode }) {
@@ -187,7 +187,7 @@ export default function QuickAddProvider({ children }: { children: ReactNode }) 
           action={{ label: 'Nochmal', icon: <RotateCcw size={14} />, onClick: again }} onDismiss={() => setToastGone(true)} />
         : <ForgeToast tone="gold" icon={<Check size={18} style={{ color: '#efc062' }} />} duration={TOAST_MS} onDismiss={close}
           title={tracked.length === 0 ? 'Nichts Passendes gefunden' : tracked.length === 1 ? `${tracked[0].name} eingetragen` : `${tracked.length} Lebensmittel eingetragen`}
-          detail={tracked.length ? `${fmt(basketTotals(tracked).kcal)} kcal` : 'Auf Home kannst du es noch einmal sagen.'}
+          detail={tracked.length ? `${fmt(basketTotals(tracked).kcal)} kcal` : 'Auf Home kannst du es noch einmal versuchen.'}
           {...(tracked.length ? { action: { label: 'Rückgängig', onClick: undo } } : {})} />}
     </ToastArea>}
   </QuickAddContext.Provider>;

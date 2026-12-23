@@ -45,7 +45,7 @@ function MealChoice({ slots, value, onPick }: { slots: MealSlot[]; value: string
   </div>;
 }
 
-/** What a spoken sentence became: its words, the foods by meal and, once they are in the diary, the way back. */
+/** What a spoken or typed sentence became: its words, the foods by meal and, once they are in the diary, the way back. */
 function Result({ quick }: { quick: QuickAdd }) {
   const navigate = useNavigate();
   const { stage, rows, slots } = quick;
@@ -91,7 +91,7 @@ function Result({ quick }: { quick: QuickAdd }) {
 }
 
 /**
- * Below the calories on Home: opens when something was said and turns into the foods that went into the diary, so the
+ * Below the calories on Home: opens when something was said or typed and turns into the foods that went into the diary, so the
  * number above visibly grows. A hint or a failure of the microphone shows up in the same place.
  */
 export default function QuickAddPanel({ quick, note, className }: { quick: QuickAdd; note: DictationNote | null; className: string }) {

@@ -1,28 +1,26 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ImagePlus, Sparkles, X } from 'lucide-react';
 import type { SmartTrackItem, SmartTrackOption } from '../../api/api';
 import ForgeSheet from '../ForgeSheet';
-import { reducedMotion } from '../exitGhost';
 import { haptic } from '../navigation';
 import type { SheetAnchor } from '../sheetMorph';
 import ActionButton, { DrawnCheck } from './ActionButton';
 import Collapse from './Collapse';
 import Dictation, { type DictationNote } from './Dictation';
-import FreshWords from './FreshWords';
 import { FoodRow, Leftovers, type FoodRowActions } from './MealRows';
+import MealTextField from './MealTextField';
 import ReadingText from './ReadingText';
 import RollingNumber from './RollingNumber';
 import SmartSettings from './SmartSettings';
 import SwapLabel from './SwapLabel';
 import { basketTotals, placed, type BasketItem, type Recognition, type SmartLeftover } from './basketStore';
-import { addSpoken } from './dictation';
 import { useHeightGlide, useRowGlide } from './glide';
+import { useMealText } from './mealText';
 import { canRecord } from './recorder';
 import { MacroPills } from './shared';
 import { BORDER, DIM, FAINT, SAND, TEXT, fmt, foodKey } from './trackUtils';
 import { useSmartSettings, useSmartTrack } from './useSmartTrack';
 
-const MAX_TEXT = 4000;
 /** Between two foods that pop up. */
 const POP_STAGGER_MS = 70;
 /** Foods that are already there when the sheet opens come in faster. */
@@ -72,20 +70,17 @@ export default function MealSheet({
   onTrack: () => void;
   onClose: () => void;
 }) {
-  const [text, setText] = useState(recipe?.text ?? draft);
+  const field = useMealText(recipe?.text ?? draft);
+  const { text } = field;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sourceLarge, setSourceLarge] = useState(false);
   const [voice] = useState(() => stage === 'input' && !recipe && canRecord());
   const [dictating, setDictating] = useState(false);
-  const [dictated, setDictated] = useState<{ note: DictationNote | null; count: number }>({ note: null, count: 0 });
-  /** Where the words that were just dictated start, while they light up. */
-  const [fresh, setFresh] = useState<number | null>(null);
-  const settleFresh = useCallback(() => setFresh(null), []);
+  const [note, setNote] = useState<DictationNote | null>(null);
   const [opened, setOpened] = useState<{ row: string; part: 'amount' | 'swap' } | null>(null);
   // A food keeps its row while it changes: from recognised to listed, and when it is swapped for another product.
   const [rowKeys, setRowKeys] = useState<Record<string, string>>({});
   const autoStarted = useRef(false);
-  const textRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -118,8 +113,8 @@ export default function MealSheet({
     const value = text.trim();
     haptic('tap');
     setSettingsOpen(false);
-    setFresh(null);
-    setDictated((current) => ({ ...current, note: null }));
+    field.settle();
+    setNote(null);
     // The phone's keyboard makes room for what happens now.
     if (document.activeElement instanceof HTMLTextAreaElement) document.activeElement.blur();
     void start(photoMode && photo ? { image: photo, text: value.length >= 2 ? value : undefined } : { text: value });
@@ -132,27 +127,7 @@ export default function MealSheet({
     return () => window.clearTimeout(timer);
   }, [recipe, settings]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The field is as tall as its text, so the sheet has no box in a box.
-  useLayoutEffect(() => {
-    const field = textRef.current;
-    if (!field) return;
-    field.style.height = '0px';
-    field.style.height = `${field.scrollHeight}px`;
-  }, [text, input]);
-
-  const write = (value: string) => { setText(value); setFresh(null); setReadError(null); if (!photoMode) onDraft(value); };
-  const writeSpoken = (spoken: string) => {
-    const next = addSpoken(text, spoken, MAX_TEXT);
-    write(next.text);
-    setDictated((current) => ({ note: null, count: current.count + 1 }));
-    if (!reducedMotion()) setFresh(next.from);
-  };
-  // A long text scrolls inside its field; the words that light up would lie in the wrong place then.
-  useLayoutEffect(() => {
-    const field = textRef.current;
-    if (!field || !dictated.count) return;
-    if (field.scrollHeight > field.clientHeight + 1) { field.scrollTop = field.scrollHeight; settleFresh(); }
-  }, [dictated.count, settleFresh]);
+  const written = (value: string) => { setReadError(null); if (!photoMode) onDraft(value); };
 
   // The foods found so far already look like the list they become.
   const reading = !list && running && parsed ? parsed.map((food) => {
@@ -167,7 +142,7 @@ export default function MealSheet({
   const unsure = list ? items.filter((item) => item.smart?.unsure).length : 0;
   const resolved = reading.filter(({ item, leftover }) => item || leftover).length;
 
-  useHeightGlide(bodyRef, [stage, running, parsed?.length, items.length, leftovers.length, Boolean(image), sourceLarge, dictated.count].join());
+  useHeightGlide(bodyRef, [stage, running, parsed?.length, items.length, leftovers.length, Boolean(image), sourceLarge, field.dictated].join());
 
   const used = new Set<string>();
   const rowOf = (item: BasketItem) => {
@@ -198,7 +173,7 @@ export default function MealSheet({
             : items.length ? { id: 'track', label: items.length === 1 ? '1 Produkt tracken' : `${items.length} Produkte tracken`, icon: <Check size={17} strokeWidth={2.8} /> }
               : { id: 'close', label: 'Fertig' };
   const failure = error ?? readError ?? settingsError;
-  const message: DictationNote | null = failure ? { text: failure, tone: 'error' } : input ? dictated.note : null;
+  const message: DictationNote | null = failure ? { text: failure, tone: 'error' } : input ? note : null;
   // The text stays in the box while it closes.
   const [lastMessage, setLastMessage] = useState(message);
   if (message && (message.text !== lastMessage?.text || message.tone !== lastMessage.tone)) setLastMessage(message);
@@ -225,12 +200,9 @@ export default function MealSheet({
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) { haptic('tap'); setReadError(null); onPhoto(file); } }} />}
 
       {input && <div className={photoMode ? 'pt-3.5' : 'pt-1'}>
-        <div className="relative"><textarea ref={textRef} value={text} onChange={(event) => write(event.target.value)} rows={1} maxLength={MAX_TEXT} data-autofocus={photoMode ? undefined : ''}
+        <MealTextField field={field} large={!photoMode} label={photoMode ? 'Ergänzungen zum Foto' : 'Was hast du gegessen?'}
           placeholder={photoMode ? 'Noch was dazu? z. B. „mit 1 EL Öl, zusammen 420 g“' : 'z. B. 200 g Tomaten, eine Mozzarella und eine Butterbrezel'}
-          aria-label={photoMode ? 'Ergänzungen zum Foto' : 'Was hast du gegessen?'}
-          onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); begin(); } }}
-          data-fresh={fresh !== null} className={`smart-source smart-field ${photoMode ? '' : 'min-h-[78px]'}`} />
-          {fresh !== null && <FreshWords key={dictated.count} text={text} from={fresh} onDone={settleFresh} />}</div>
+          onWrite={(value) => { field.write(value); written(value); }} onSubmit={begin} />
         <div className="pb-1 pt-3"><SmartSettings settings={settings} open={settingsOpen} onToggle={() => setSettingsOpen((open) => !open)} onChange={changeSettings} /></div>
       </div>}
       {running && text.trim() && <div className={photoMode ? 'pt-3.5' : 'pt-1'}><ReadingText text={text} parsed={parsed} /></div>}
@@ -272,7 +244,7 @@ export default function MealSheet({
       </Collapse>
       <div className="smart-actions" data-voice={voice && input}>
         <ActionButton {...button} onClick={() => { if (button.id === 'start') begin(); else if (button.id === 'track') { setOpened(null); onTrack(); } else onClose(); }} />
-        {voice && <Dictation active={input} onText={writeSpoken} onNote={(note) => setDictated((current) => ({ ...current, note }))} onBusy={setDictating} />}
+        {voice && <Dictation active={input} onText={(spoken) => { setNote(null); written(field.dictate(spoken)); }} onNote={setNote} onBusy={setDictating} />}
       </div>
       <p className="sr-only" role="status">{running || progress !== 'open' ? button.label : ''}</p>
     </footer>

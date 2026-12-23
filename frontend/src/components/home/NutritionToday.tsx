@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Plus, Target, UtensilsCrossed } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { MessageSquareText, Plus, Target, UtensilsCrossed } from 'lucide-react';
 import type { TrackDay } from '../../api/api';
+import { haptic } from '../navigation';
 import { MacroPills } from '../track/shared';
 import { CARBS, DIM, FAT, GOLD_LIGHT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, TEXT } from '../track/trackUtils';
 import { FIBER, OVER, SALT, SUGAR, TRACK } from '../nutrition/overviewUtils';
@@ -12,6 +13,7 @@ import { tidySpoken } from '../track/dictation';
 import { useQuickAdd, useQuickWrites } from '../track/quickAdd';
 import { canRecord } from '../track/recorder';
 import QuickAddPanel from './QuickAddPanel';
+import QuickTextSheet from './QuickTextSheet';
 
 const MID = 'rgba(242,236,226,0.72)';
 /** Above this share of the calorie goal the bar turns copper. */
@@ -42,13 +44,19 @@ export default function NutritionToday({ day, onGoals, onTrack, onEaten }: {
   day: TrackDay;
   onGoals: () => void;
   onTrack: () => void;
-  /** Something said into the microphone has changed the diary. */
+  /** Something said or typed here has changed the diary. */
   onEaten?: () => void;
 }) {
   const quick = useQuickAdd();
   const [canSpeak] = useState(canRecord);
   const [note, setNote] = useState<DictationNote | null>(null);
   const voice = canSpeak && quick !== null;
+  const busy = quick?.stage === 'reading' || quick?.stage === 'saving';
+  /** The text the open sheet starts with; null while it is closed. */
+  const [typing, setTyping] = useState<string | null>(null);
+  /** A text that was typed and not sent is still there the next time. */
+  const draft = useRef('');
+  const chat = useRef<HTMLButtonElement>(null);
   useQuickWrites(() => onEaten?.());
   useEffect(() => {
     if (note?.tone !== 'hint') return;
@@ -64,13 +72,15 @@ export default function NutritionToday({ day, onGoals, onTrack, onEaten }: {
   return <section className="card-forge forge-anim forge-d1 relative overflow-hidden p-5" aria-label="Ernährung heute" style={{ borderColor: inGoal.reached ? `${SAND}66` : 'rgba(239,192,98,0.18)', background: 'linear-gradient(180deg, rgba(239,192,98,0.055), rgba(255,247,235,0.02) 60%)' }}>
     {inGoal.sweep && <span aria-hidden="true" className="track-gold-sweep pointer-events-none absolute inset-0" />}
     <div className="smart-actions quick-actions -mt-1 mb-2.5" data-voice={voice}>
-      <div className="flex h-10 min-w-0 items-center justify-between gap-2">
-        <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: SAND }}><UtensilsCrossed size={12} />Ernährung<span className="max-[379px]:hidden">heute</span></p>
+      <div className="flex h-10 min-w-0 items-center gap-2">
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: SAND }}><UtensilsCrossed size={12} className="shrink-0 max-[379px]:hidden" />Ernährung<span className="max-[429px]:hidden">heute</span></p>
         <button type="button" onClick={onTrack} className="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[12px] font-semibold relative hit" style={{ color: ON_GOLD, background: GOLD_METAL }}>
           <Plus size={15} />Tracken
         </button>
+        {quick && <button ref={chat} type="button" aria-label="Essen eintippen" aria-haspopup="dialog" aria-disabled={busy || undefined}
+          onClick={() => { if (busy) return; haptic('tap'); setNote(null); setTyping(draft.current); }} className="quick-chat tap hit relative"><MessageSquareText size={18} /></button>}
       </div>
-      {voice && <Dictation active={quick.stage !== 'reading' && quick.stage !== 'saving'} hint={HOW} onNote={setNote} onBusy={ignore} onText={(spoken) => quick.say(tidySpoken(spoken), day.slots)} />}
+      {voice && <Dictation active={!busy} hint={HOW} onNote={setNote} onBusy={ignore} onText={(spoken) => quick.say(tidySpoken(spoken), day.slots)} />}
     </div>
 
     <div className="flex items-end justify-between gap-3">
@@ -101,5 +111,7 @@ export default function NutritionToday({ day, onGoals, onTrack, onEaten }: {
         {goals.fiber != null && <MacroBar label="Ballaststoffe" current={day.totals.fiber ?? 0} goal={goals.fiber} color={FIBER} />}
       </div>
     </> : <>{quick && <QuickAddPanel quick={quick} note={note} className="pt-4" />}<div className="mt-4"><MacroPills totals={day.totals} /></div></>}
+    {quick && typing !== null && <QuickTextSheet draft={typing} anchor={() => chat.current && { element: chat.current, kind: 'button' }} onDraft={(text) => { draft.current = text; }}
+      onSend={(text) => { draft.current = ''; setTyping(null); quick.say(text, day.slots); }} onClose={() => setTyping(null)} />}
   </section>;
 }

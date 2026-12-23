@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef } from 'react';
 import type { MealSlot, SmartTrackItem, SmartTrackOption } from '../../api/api';
 import type { BasketItem, SmartLeftover } from './basketStore';
 
-/** One food of what was said, with its place in the diary. */
+/** One food of what was said or typed, with its place in the diary. */
 export interface QuickRow {
   /** Its position in the sentence. */
   key: string;
@@ -55,7 +55,7 @@ export const QuickAddContext = createContext<QuickAdd | null>(null);
 /** Null outside the app's layout (the preview pages). */
 export const useQuickAdd = () => useContext(QuickAddContext);
 
-/** Calls `onWrite` when a spoken food has just changed the diary. */
+/** Calls `onWrite` when a quickly added food has just changed the diary. */
 export function useQuickWrites(onWrite: () => void) {
   const writes = useQuickAdd()?.writes ?? 0;
   const seen = useRef(writes);
