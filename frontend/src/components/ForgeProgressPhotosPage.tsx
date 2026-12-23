@@ -1,19 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Camera, ChevronLeft, ChevronRight, Film, Loader2, LockKeyhole, Plus, Undo2, X } from 'lucide-react';
-import {
-  createForgeProgressPhoto, deleteForgeProgressPhoto, fetchForgeProgressPhotoImage,
-  listForgeProgressPhotos, updateForgeProgressPhoto,
-} from '../api/api';
+import { Camera, ChevronLeft, ChevronRight, Film, LockKeyhole, Plus, Undo2, X } from 'lucide-react';
+import { createForgeProgressPhoto, deleteForgeProgressPhoto, updateForgeProgressPhoto } from '../api/api';
 import type { ForgeProgressPhoto, ForgeProgressPhotoView } from '../api/api';
+import PageLoad from '../loading/PageLoad';
+import { photosPage } from '../loading/pages';
+import { usePageData } from '../loading/usePageData';
 import ConfirmDialog from './ConfirmDialog';
-import { haptic } from './navigation';
+import { haptic, useGoBack } from './navigation';
 import { refreshNavStatus } from './nav/useNavStatus';
+import PageHead from './forge/PageHead';
+import { Segment } from './form/fields';
+import Collapse from './track/Collapse';
+import SwapLabel from './track/SwapLabel';
 import ProgressCamera from './progress/ProgressCamera';
 import CompareSlider from './progress/CompareSlider';
+import PhotoImage from './progress/PhotoImage';
 import PhotoViewer from './progress/PhotoViewer';
 import PhotoDetailsSheet from './progress/PhotoDetailsSheet';
 import Timelapse from './progress/Timelapse';
+import { dropPhoto, putPhoto, usePhotoUrls, wantPhoto } from './progress/photoImages';
 import { DIM, EMBER, EMBER_BUTTON, FAINT, LINE, PANEL, STEEL, TEXT, VIEWS, berlinToday, longDate, shortDate, viewLabel } from './progress/darkroom';
 
 const LAST_VIEW_KEY = 'forge-progress-view';
@@ -36,24 +42,26 @@ function agoLabel(iso: string) {
   return `vor ${Math.round(days / 30)} Monaten`;
 }
 
+/** The photo on its way into the album: first only the local picture, then the stored one. */
+interface Tray { url: string | null; view: ForgeProgressPhotoView; photo: ForgeProgressPhoto | null }
+
 /**
  * Progress, the darkroom: one tap opens the camera, the photo is saved the moment it is taken and
  * develops in the list. Below: before and after of one view, and the history by day.
  * Colours stay neutral so skin tones look true.
  */
 export default function ForgeProgressPhotosPage() {
-  const [photos, setPhotos] = useState<ForgeProgressPhoto[]>([]);
-  const [total, setTotal] = useState(0);
-  const [urls, setUrls] = useState<Record<string, string>>({});
-  const urlsRef = useRef(urls);
-  const requested = useRef(new Set<string>());
-  const [loading, setLoading] = useState(true);
+  const page = usePageData(photosPage);
+  const goBack = useGoBack('/dashboard');
+  const photos = useMemo(() => [...(page.data?.items ?? [])].sort(byNewest), [page.data]);
+  const total = page.data?.total ?? 0;
+  const urls = usePhotoUrls();
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
   // `?camera=1` (quick menu, app shortcut) opens the camera straight away.
   const [camera, setCamera] = useState<ForgeProgressPhotoView | null>(() => params.get('camera') ? storedView() : null);
-  const [uploading, setUploading] = useState<{ url: string; view: ForgeProgressPhotoView } | null>(null);
-  const [saved, setSaved] = useState<ForgeProgressPhoto | null>(null);
+  const [tray, setTray] = useState<Tray | null>(null);
+  const [trayOpen, setTrayOpen] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
   const [viewer, setViewer] = useState<number | null>(null);
   const [editing, setEditing] = useState<ForgeProgressPhoto | null>(null);
@@ -62,47 +70,33 @@ export default function ForgeProgressPhotosPage() {
   const [compareView, setCompareView] = useState<ForgeProgressPhotoView | null>(null);
   const [pair, setPair] = useState<{ before: string; after: string } | null>(null);
   const [timelapse, setTimelapse] = useState(false);
+  const saving = tray !== null && tray.photo === null;
 
-  useEffect(() => { urlsRef.current = urls; }, [urls]);
   useEffect(() => { if (params.get('camera')) setParams({}, { replace: true }); }, [params, setParams]);
-  useEffect(() => () => Object.values(urlsRef.current).forEach((url) => URL.revokeObjectURL(url)), []);
 
-  useEffect(() => {
-    listForgeProgressPhotos(100)
-      .then((result) => { setPhotos([...result.items].sort(byNewest)); setTotal(result.total); })
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Progress-Fotos konnten nicht geladen werden.'))
-      .finally(() => setLoading(false));
-  }, []);
-
-  // Images are private and come through the API one by one; each is fetched once and kept.
-  useEffect(() => {
-    photos.filter((photo) => !requested.current.has(photo.id)).forEach((photo) => {
-      requested.current.add(photo.id);
-      fetchForgeProgressPhotoImage(photo.id)
-        .then((blob) => { const url = URL.createObjectURL(blob); setUrls((current) => ({ ...current, [photo.id]: url })); })
-        .catch(() => setError('Ein privates Bild konnte nicht geladen werden.'));
-    });
-  }, [photos]);
-
-  const forget = (id: string) => {
-    const url = urlsRef.current[id];
-    if (url) URL.revokeObjectURL(url);
-    setUrls((current) => { const next = { ...current }; delete next[id]; return next; });
+  const change = (next: (items: ForgeProgressPhoto[]) => ForgeProgressPhoto[], by = 0) => {
+    // Taken before the album was there: ask for it again, now with the new photo.
+    if (!page.data) { void page.reload(); return; }
+    page.update((current) => ({ ...current, items: next(current.items), total: Math.max(0, current.total + by) }));
   };
 
   const latestOf = (view: ForgeProgressPhotoView) => photos.find((photo) => photo.view === view);
+  // The camera lays the last photo of a view over the live image.
+  useEffect(() => { if (camera) VIEWS.forEach((item) => wantPhoto(photos.find((photo) => photo.view === item.value)?.id)); }, [camera, photos]);
   const ghost = (view: ForgeProgressPhotoView) => {
     const photo = latestOf(view);
-    return photo && urls[photo.id] ? { url: urls[photo.id], date: photo.taken_on } : null;
+    const url = photo && urls[photo.id];
+    return url ? { url, date: photo.taken_on } : null;
   };
+  const openCamera = (view = storedView()) => { haptic('tap'); setError(null); setCamera(view); };
 
   const capture = async (file: File, view: ForgeProgressPhotoView) => {
     setCamera(null);
     setError(null);
-    setSaved(null);
     localStorage.setItem(LAST_VIEW_KEY, view);
     const localUrl = URL.createObjectURL(file);
-    setUploading({ url: localUrl, view });
+    setTray({ url: localUrl, view, photo: null });
+    setTrayOpen(true);
     try {
       const form = new FormData();
       form.append('image', file);
@@ -110,22 +104,18 @@ export default function ForgeProgressPhotosPage() {
       form.append('view', view);
       const created = await createForgeProgressPhoto(form);
       // The local copy is the same picture: no need to download it again.
-      requested.current.add(created.id);
-      setUrls((current) => ({ ...current, [created.id]: localUrl }));
-      setPhotos((current) => [created, ...current].sort(byNewest));
-      setTotal((current) => current + 1);
-      setSaved(created);
+      putPhoto(created.id, localUrl);
+      change((items) => [created, ...items], 1);
+      setTray({ url: localUrl, view, photo: created });
       setFresh(created.id);
       setCompareView(view);
       setPair(null);
       haptic('success');
       refreshNavStatus();
     } catch (caught: unknown) {
-      URL.revokeObjectURL(localUrl);
+      setTrayOpen(false);
       setError(caught instanceof Error ? caught.message : 'Foto konnte nicht gespeichert werden.');
       haptic('warning');
-    } finally {
-      setUploading(null);
     }
   };
 
@@ -133,13 +123,12 @@ export default function ForgeProgressPhotosPage() {
     setBusy(true); setError(null);
     try {
       await deleteForgeProgressPhoto(photo.id);
-      const rest = photos.filter((item) => item.id !== photo.id);
-      setPhotos(rest);
-      setTotal((current) => Math.max(0, current - 1));
-      forget(photo.id);
-      if (saved?.id === photo.id) setSaved(null);
+      const left = photos.length - 1;
+      change((items) => items.filter((item) => item.id !== photo.id), -1);
+      if (tray?.photo?.id === photo.id) setTrayOpen(false);
       setPair(null);
-      if (viewer !== null) setViewer(rest.length ? Math.min(viewer, rest.length - 1) : null);
+      if (viewer !== null) setViewer(left ? Math.min(viewer, left - 1) : null);
+      window.setTimeout(() => dropPhoto(photo.id), 400);
       haptic('delete');
       refreshNavStatus();
     } catch (caught: unknown) {
@@ -150,8 +139,8 @@ export default function ForgeProgressPhotosPage() {
   const saveDetails = async (photo: ForgeProgressPhoto, data: { taken_on: string; view: ForgeProgressPhotoView; note: string | null }) => {
     const updated = await updateForgeProgressPhoto(photo.id, data);
     const next = photos.map((item) => item.id === updated.id ? updated : item).sort(byNewest);
-    setPhotos(next);
-    if (saved?.id === updated.id) setSaved(updated);
+    change(() => next);
+    setTray((current) => (current?.photo?.id === updated.id ? { ...current, view: updated.view, photo: updated } : current));
     if (viewer !== null) setViewer(next.findIndex((item) => item.id === updated.id));
     setPair(null);
     setEditing(null);
@@ -185,108 +174,96 @@ export default function ForgeProgressPhotosPage() {
 
   const today = berlinToday();
   const takenToday = new Set(photos.filter((photo) => photo.taken_on === today).map((photo) => photo.view));
-  const nextView = saved ? VIEWS.find((item) => item.value !== 'other' && !takenToday.has(item.value)) : undefined;
+  const nextView = tray?.photo ? VIEWS.find((item) => item.value !== 'other' && !takenToday.has(item.value)) : undefined;
   const last = photos[0];
   const oldest = photos.at(-1);
+  const sub = !page.data ? null : total ? `${total} ${total === 1 ? 'Foto' : 'Fotos'} seit ${new Date(`${oldest?.taken_on}T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}` : 'Dein Körper, Woche für Woche';
 
-  if (loading) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: STEEL }} /></div>;
+  return <div className="space-y-6 pb-4">
+    <PageHead title="Fortschritt" sub={sub} onBack={goBack} />
 
-  return <div className="space-y-6 forge-anim pb-4">
-    <header>
-      <h1 className="forge-display text-[34px]" style={{ color: TEXT }}>Progress</h1>
-      <p className="mt-0.5 text-[13px]" style={{ color: DIM }}>
-        {total ? `${total} ${total === 1 ? 'Foto' : 'Fotos'} · seit ${new Date(`${oldest?.taken_on}T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}` : 'Dein Körper, Woche für Woche.'}
-      </p>
-    </header>
+    <PageLoad id="photos" data={page.data} error={page.error} onRetry={page.retry} cards={[56, 420, 300]}>
+      {() => <>
+        {photos.length > 0 && <section className="space-y-2">
+          <button type="button" onClick={() => openCamera()} disabled={saving}
+            className="tap flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl text-[16px] font-semibold disabled:opacity-60" style={{ ...EMBER_BUTTON, boxShadow: '0 10px 28px rgba(255,122,26,0.22)' }}>
+            <Camera size={20} />Foto machen
+          </button>
+          <p className="flex items-center justify-center gap-1.5 text-[11.5px]" style={{ color: FAINT }}><LockKeyhole size={11} />{last ? `Zuletzt ${agoLabel(last.taken_on)} · ` : ''}privat, nie an eine KI gesendet</p>
+        </section>}
 
-    {/* One tap to the camera. */}
-    <section className="space-y-2">
-      <button type="button" onClick={() => { haptic('tap'); setCamera(storedView()); }} disabled={Boolean(uploading)}
-        className="tap flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl text-[16px] font-semibold disabled:opacity-60" style={{ ...EMBER_BUTTON, boxShadow: '0 10px 28px rgba(255,122,26,0.22)' }}>
-        <Camera size={20} />Foto machen
-      </button>
-      <p className="flex items-center justify-center gap-1.5 text-[11.5px]" style={{ color: FAINT }}>
-        <LockKeyhole size={11} />{last ? `Zuletzt ${agoLabel(last.taken_on)} · ` : ''}privat, nie an eine KI gesendet
-      </p>
-    </section>
+        <Collapse open={error !== null}>{error && <div role="alert" className="mt-6 flex items-start gap-3 rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>
+          <span className="flex-1">{error}</span><button type="button" onClick={() => setError(null)} aria-label="Hinweis schließen" className="tap hit relative"><X size={15} /></button>
+        </div>}</Collapse>
 
-    {error && <div className="flex items-start gap-3 rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>
-      <span className="flex-1">{error}</span><button type="button" onClick={() => setError(null)} aria-label="Hinweis schließen" className="tap"><X size={15} /></button>
-    </div>}
+        {/* The photo that was just taken: saving, then developing, with undo. */}
+        <Collapse open={trayOpen}>{tray && <div className={photos.length || error ? 'pt-6' : ''}><SavedCard tray={tray} nextView={nextView?.value} busy={busy}
+          onChange={() => tray.photo && setEditing(tray.photo)} onUndo={() => tray.photo && void remove(tray.photo)}
+          onNext={openCamera} onDismiss={() => setTrayOpen(false)} /></div>}</Collapse>
 
-    {/* The photo that was just taken: saving, then developing, with undo. */}
-    {(uploading || saved) && <SavedCard url={uploading?.url ?? (saved ? urls[saved.id] : undefined)} view={uploading?.view ?? saved!.view} saving={Boolean(uploading)}
-      nextView={uploading ? undefined : nextView?.value}
-      onChange={() => saved && setEditing(saved)} onUndo={() => saved && void remove(saved)} busy={busy}
-      onNext={(view) => setCamera(view)} onDismiss={() => setSaved(null)} />}
+        {!photos.length && !trayOpen && <FirstPhoto onCamera={() => openCamera()} />}
 
-    {!photos.length && !uploading && <EmptyState />}
-
-    {/* Before and after. */}
-    {activeView && series.length > 0 && <section className="space-y-3">
-      <div className="flex items-end justify-between gap-3">
-        <h2 className="forge-display text-[24px]" style={{ color: TEXT }}>Vergleich</h2>
-        {series.length >= 3 && <button type="button" onClick={() => setTimelapse(true)} className="tap flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold relative hit" style={{ color: STEEL, border: `1px solid ${LINE}` }}><Film size={14} />Zeitraffer</button>}
-      </div>
-      {views.length > 1 && <div className="grid gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Ansicht vergleichen" style={{ gridTemplateColumns: `repeat(${views.length}, minmax(0, 1fr))`, background: 'rgba(255,255,255,0.05)' }}>
-        {views.map((item) => <button key={item.value} type="button" role="radio" aria-checked={activeView === item.value} onClick={() => { setCompareView(item.value); setPair(null); }}
-          className="tap h-9 rounded-xl text-[12.5px] font-semibold relative hit" style={activeView === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.label}</button>)}
-      </div>}
-
-      {before && after && before.id !== after.id
-        ? <>
-          <CompareSlider key={`${before.id}-${after.id}`} before={{ url: urls[before.id], date: before.taken_on }} after={{ url: urls[after.id], date: after.taken_on }} aspect={after.width / after.height || 0.75} />
-          <CompareFacts before={before} after={after} />
-          <div className="overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
-            <PickRow label="Vorher" photo={before} canBack={series.indexOf(before) > 0} canForward={series.indexOf(before) < series.indexOf(after) - 1} onStep={(by) => step('before', by)} />
-            <PickRow label="Nachher" photo={after} canBack={series.indexOf(after) > series.indexOf(before) + 1} canForward={series.indexOf(after) < series.length - 1} onStep={(by) => step('after', by)} divider />
+        {/* Before and after. */}
+        {activeView && series.length > 0 && <section className="space-y-3 pt-6">
+          <div className="flex min-h-10 items-center justify-between gap-3">
+            <h2 className="forge-display text-[24px]" style={{ color: TEXT }}>Vergleich</h2>
+            {series.length >= 3 && <button type="button" onClick={() => setTimelapse(true)} className="tap hit relative flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold" style={{ color: STEEL, border: `1px solid ${LINE}` }}><Film size={14} />Zeitraffer</button>}
           </div>
-        </>
-        : <div className="rounded-2xl p-4 text-center" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
-          {after && urls[after.id] && <img src={urls[after.id]} alt={`Progress-Foto ${viewLabel(after.view)}`} className="mx-auto max-h-72 rounded-xl object-contain" />}
-          <p className="mt-3 text-[12.5px] leading-relaxed" style={{ color: DIM }}>Ab dem zweiten Foto dieser Ansicht siehst du hier vorher und nachher übereinander.</p>
-        </div>}
-    </section>}
+          {views.length > 1 && <Segment tone="steel" label="Ansicht vergleichen" value={activeView} options={views} onChange={(view) => { setCompareView(view); setPair(null); }} />}
 
-    {/* The history by day. */}
-    {months.length > 0 && <section className="space-y-4">
-      <h2 className="forge-display text-[24px]" style={{ color: TEXT }}>Verlauf</h2>
-      {months.map(([month, days]) => <div key={month} className="space-y-2">
-        <h3 className="px-1 text-[12px] font-semibold" style={{ color: STEEL }}>{new Date(`${month}-15T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>
-        <div className="overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
-          {days.map((day, row) => {
-            const weight = day.items.find((photo) => photo.context.weight_kg != null)?.context.weight_kg ?? null;
-            const change = weight != null && firstWeight != null && day.date !== oldest?.taken_on ? weight - firstWeight : null;
-            return <div key={day.date} className="flex items-center gap-3 px-3 py-3" style={{ borderTop: row ? `1px solid ${LINE}` : 'none' }}>
-              <div className="w-11 shrink-0 text-center">
-                <p className="forge-number text-[20px] leading-none" style={{ color: TEXT }}>{Number(day.date.slice(8))}</p>
-                <p className="mt-1 text-[11px]" style={{ color: DIM }}>{new Date(`${day.date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short' })}</p>
+          {before && after && before.id !== after.id
+            ? <>
+              <CompareSlider key={activeView} before={before} after={after} />
+              <CompareFacts before={before} after={after} />
+              <div className="overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
+                <PickRow label="Vorher" photo={before} canBack={series.indexOf(before) > 0} canForward={series.indexOf(before) < series.indexOf(after) - 1} onStep={(by) => step('before', by)} />
+                <PickRow label="Nachher" photo={after} canBack={series.indexOf(after) > series.indexOf(before) + 1} canForward={series.indexOf(after) < series.length - 1} onStep={(by) => step('after', by)} divider />
               </div>
-              <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
-                {day.items.map((photo) => <button key={photo.id} type="button" onClick={() => setViewer(photos.indexOf(photo))} aria-label={`${viewLabel(photo.view)}, ${longDate(photo.taken_on)} ansehen`}
-                  className="tap relative h-24 shrink-0 overflow-hidden rounded-xl" style={{ aspectRatio: `${photo.width / photo.height || 0.75}`, background: 'rgba(255,255,255,0.04)' }}>
-                  {urls[photo.id]
-                    ? <img src={urls[photo.id]} alt="" className={`h-full w-full object-contain ${fresh === photo.id ? 'photo-develop' : ''}`} />
-                    : <Loader2 size={15} className="absolute inset-0 m-auto animate-spin" style={{ color: FAINT }} />}
-                  {fresh === photo.id && <span aria-hidden="true" className="photo-safelight pointer-events-none absolute inset-0" />}
-                  <span className="absolute inset-x-0 bottom-0 px-1.5 pb-1 pt-3 text-left text-[10px] font-medium" style={{ color: '#fff', background: 'linear-gradient(transparent, rgba(0,0,0,0.65))' }}>{viewLabel(photo.view)}</span>
-                </button>)}
-              </div>
-              {weight != null && <div className="shrink-0 text-right">
-                <p className="forge-number text-[14px]" style={{ color: TEXT }}>{kg(weight)} kg</p>
-                {change != null && <p className="forge-number mt-0.5 text-[11.5px]" style={{ color: DIM }}>{signedKg(change)}</p>}
-              </div>}
-            </div>;
-          })}
-        </div>
-      </div>)}
-      {total > photos.length && <p className="text-center text-[11.5px]" style={{ color: FAINT }}>Die neuesten {photos.length} von {total} Fotos.</p>}
-    </section>}
+            </>
+            : after && <div className="rounded-2xl p-4 text-center" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
+              <span className="mx-auto block max-h-72 overflow-hidden rounded-xl" style={{ aspectRatio: `${after.width / after.height || 0.75}` }}><PhotoImage key={after.id} photo={after} alt={`Foto ${viewLabel(after.view)}`} className="h-full w-full" /></span>
+              <p className="mt-3 text-[12.5px] leading-relaxed" style={{ color: DIM }}>Ab dem zweiten Foto dieser Ansicht siehst du hier vorher und nachher übereinander.</p>
+            </div>}
+        </section>}
 
-    {camera && <ProgressCamera initialView={camera} ghost={ghost} busy={Boolean(uploading)} onCapture={(file, view) => void capture(file, view)} onClose={() => setCamera(null)} />}
-    {viewer !== null && <PhotoViewer photos={photos} urls={urls} index={viewer} onIndex={setViewer} onEdit={setEditing} onDelete={setDeleting} onClose={() => setViewer(null)} />}
+        {/* The history by day. */}
+        {months.length > 0 && <section className="space-y-4 pt-8">
+          <h2 className="forge-display text-[24px]" style={{ color: TEXT }}>Verlauf</h2>
+          {months.map(([month, days]) => <div key={month} className="space-y-2">
+            <h3 className="px-1 text-[12px] font-semibold" style={{ color: STEEL }}>{new Date(`${month}-15T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>
+            <div className="overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
+              {days.map((day, row) => {
+                const weight = day.items.find((photo) => photo.context.weight_kg != null)?.context.weight_kg ?? null;
+                const delta = weight != null && firstWeight != null && day.date !== oldest?.taken_on ? weight - firstWeight : null;
+                return <div key={day.date} className="flex items-center gap-3 px-3 py-3" style={{ borderTop: row ? `1px solid ${LINE}` : 'none' }}>
+                  <div className="w-11 shrink-0 text-center">
+                    <p className="forge-number text-[20px] leading-none" style={{ color: TEXT }}>{Number(day.date.slice(8))}</p>
+                    <p className="mt-1 text-[11px]" style={{ color: DIM }}>{new Date(`${day.date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short' })}</p>
+                  </div>
+                  <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+                    {day.items.map((photo) => <button key={photo.id} type="button" onClick={() => setViewer(photos.indexOf(photo))} aria-label={`${viewLabel(photo.view)}, ${longDate(photo.taken_on)} ansehen`}
+                      className="tap relative h-24 shrink-0 overflow-hidden rounded-xl" style={{ aspectRatio: `${photo.width / photo.height || 0.75}` }}>
+                      <PhotoImage photo={photo} className="h-full w-full" develop={fresh === photo.id} />
+                      <span className="absolute inset-x-0 bottom-0 px-1.5 pb-1 pt-3 text-left text-[10px] font-medium" style={{ color: '#fff', background: 'linear-gradient(transparent, rgba(0,0,0,0.65))' }}>{viewLabel(photo.view)}</span>
+                    </button>)}
+                  </div>
+                  {weight != null && <div className="shrink-0 text-right">
+                    <p className="forge-number text-[14px]" style={{ color: TEXT }}>{kg(weight)} kg</p>
+                    {delta != null && <p className="forge-number mt-0.5 text-[11.5px]" style={{ color: DIM }}>{signedKg(delta)}</p>}
+                  </div>}
+                </div>;
+              })}
+            </div>
+          </div>)}
+          {total > photos.length && <p className="text-center text-[11.5px]" style={{ color: FAINT }}>Die neuesten {photos.length} von {total} Fotos.</p>}
+        </section>}
+      </>}
+    </PageLoad>
+
+    {camera && <ProgressCamera initialView={camera} ghost={ghost} busy={saving} onCapture={(file, view) => void capture(file, view)} onClose={() => setCamera(null)} />}
+    {viewer !== null && <PhotoViewer photos={photos} index={viewer} onIndex={setViewer} onEdit={setEditing} onDelete={setDeleting} onClose={() => setViewer(null)} />}
     {editing && <PhotoDetailsSheet photo={editing} onSave={(data) => saveDetails(editing, data)} onClose={() => setEditing(null)} />}
-    {timelapse && <Timelapse photos={series} urls={urls} onClose={() => setTimelapse(false)} />}
+    {timelapse && <Timelapse photos={series} onClose={() => setTimelapse(false)} />}
     <ConfirmDialog open={deleting !== null} busy={busy} destructive title="Foto löschen?"
       description={deleting ? `Das Foto vom ${longDate(deleting.taken_on)} wird dauerhaft gelöscht.` : ''} confirmLabel="Löschen"
       onCancel={() => setDeleting(null)} onConfirm={() => { const photo = deleting; setDeleting(null); if (photo) void remove(photo); }} />
@@ -294,32 +271,33 @@ export default function ForgeProgressPhotosPage() {
 }
 
 /** The photo just taken. It develops in the tray while the upload finishes; undo removes it again. */
-function SavedCard({ url, view, saving, nextView, busy, onChange, onUndo, onNext, onDismiss }: {
-  url?: string; view: ForgeProgressPhotoView; saving: boolean; nextView?: ForgeProgressPhotoView; busy: boolean;
+function SavedCard({ tray, nextView, busy, onChange, onUndo, onNext, onDismiss }: {
+  tray: Tray; nextView?: ForgeProgressPhotoView; busy: boolean;
   onChange: () => void; onUndo: () => void; onNext: (view: ForgeProgressPhotoView) => void; onDismiss: () => void;
 }) {
-  return <section className="photo-fade-in overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }} aria-live="polite">
+  const saved = tray.photo !== null;
+  return <section className="overflow-hidden rounded-2xl" style={{ background: PANEL, border: `1px solid ${LINE}` }} aria-live="polite">
     <div className="flex gap-3 p-3">
       <div className="relative h-28 w-[84px] shrink-0 overflow-hidden rounded-xl bg-black">
-        {url && <img src={url} alt="" className="photo-develop h-full w-full object-contain" />}
+        {tray.url && <img key={tray.url} src={tray.url} alt="" className="photo-develop h-full w-full object-contain" />}
         <span aria-hidden="true" className="photo-safelight pointer-events-none absolute inset-0" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start gap-2">
-          <p className="flex-1 text-[15px] font-semibold" style={{ color: TEXT }}>{saving ? 'Wird entwickelt …' : 'Gespeichert'}</p>
-          {!saving && <button type="button" onClick={onDismiss} aria-label="Schließen" className="tap -m-1 p-1 relative hit" style={{ color: FAINT }}><X size={16} /></button>}
+          <p className="flex-1 text-[15px] font-semibold" style={{ color: TEXT }}><SwapLabel align="start" id={saved ? 'saved' : 'saving'} text={saved ? 'Gespeichert' : 'Wird entwickelt …'} /></p>
+          <button type="button" onClick={onDismiss} disabled={!saved} aria-label="Schließen" className="tap hit relative -m-1 p-1 disabled:opacity-0" style={{ color: FAINT, transition: 'opacity 0.2s ease-out' }}><X size={16} /></button>
         </div>
-        <p className="mt-0.5 text-[12.5px]" style={{ color: DIM }}>{viewLabel(view)} · heute</p>
-        {!saving && <div className="mt-auto flex gap-2 pt-2">
-          <button type="button" onClick={onChange} className="tap h-9 rounded-xl px-3 text-[12.5px] font-semibold relative hit" style={{ color: TEXT, background: 'rgba(255,255,255,0.07)' }}>Ändern</button>
-          <button type="button" onClick={onUndo} disabled={busy} className="tap flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold disabled:opacity-50 relative hit" style={{ color: DIM, background: 'rgba(255,255,255,0.04)' }}><Undo2 size={13} />Rückgängig</button>
-        </div>}
-        {saving && <Loader2 size={16} className="mt-auto animate-spin" style={{ color: FAINT }} />}
+        <p className="mt-0.5 text-[12.5px]" style={{ color: DIM }}>{viewLabel(tray.view)} · {tray.photo && tray.photo.taken_on !== berlinToday() ? shortDate(tray.photo.taken_on) : 'heute'}</p>
+        {/* The places are there from the start; only the light goes on once it is saved. */}
+        <div className="mt-auto flex gap-2 pt-2" style={{ opacity: saved ? 1 : 0, transition: 'opacity 0.24s ease-out' }} inert={!saved}>
+          <button type="button" onClick={onChange} className="tap hit relative h-9 rounded-xl px-3 text-[12.5px] font-semibold" style={{ color: TEXT, background: 'rgba(255,255,255,0.07)' }}>Ändern</button>
+          <button type="button" onClick={onUndo} disabled={busy} className="tap hit relative flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold disabled:opacity-50" style={{ color: DIM, background: 'rgba(255,255,255,0.04)' }}><Undo2 size={13} />Rückgängig</button>
+        </div>
       </div>
     </div>
-    {nextView && <button type="button" onClick={() => onNext(nextView)} className="tap flex w-full items-center gap-2 px-4 py-3 text-left text-[13px] font-medium" style={{ color: EMBER, borderTop: `1px solid ${LINE}` }}>
+    <Collapse open={saved && nextView !== undefined}>{nextView && <button type="button" onClick={() => onNext(nextView)} className="tap flex w-full items-center gap-2 px-4 py-3 text-left text-[13px] font-medium" style={{ color: EMBER, borderTop: `1px solid ${LINE}` }}>
       <Plus size={15} />{viewLabel(nextView)} auch noch?
-    </button>}
+    </button>}</Collapse>
   </section>;
 }
 
@@ -346,13 +324,20 @@ function PickRow({ label, photo, canBack, canForward, onStep, divider = false }:
   </div>;
 }
 
-function EmptyState() {
-  return <section className="rounded-2xl p-5" style={{ background: PANEL, border: `1px solid ${LINE}` }}>
-    <h2 className="text-[16px] font-semibold" style={{ color: TEXT }}>Dein erstes Foto</h2>
-    <ul className="mt-3 space-y-2 text-[13px] leading-relaxed" style={{ color: DIM }}>
-      <li>Gleicher Spiegel, gleiches Licht, am besten morgens.</li>
-      <li>Ab dem zweiten Foto liegt das letzte als Geist über der Kamera, damit du genauso stehst.</li>
-      <li>Gewicht und Trainings des Tages hängt Forge automatisch an.</li>
-    </ul>
+/** Before the first photo: the viewfinder is already open, with the outline that will later show the last pose. */
+function FirstPhoto({ onCamera }: { onCamera: () => void }) {
+  return <section>
+    <div className="photo-finder">
+      <svg viewBox="0 0 200 250" aria-hidden="true" className="absolute inset-0 h-full w-full" fill="none" stroke="rgba(195,204,210,0.5)" strokeWidth="1.4" strokeDasharray="4 5" strokeLinecap="round" strokeLinejoin="round">
+        <ellipse cx="100" cy="62" rx="15.5" ry="19.5" />
+        <path d="M93 80 C93 88 91 91 84 94 C73 98 63 99 59 109 C55 120 54 134 51 150 C49 162 46 172 45 184 M107 80 C107 88 109 91 116 94 C127 98 137 99 141 109 C145 120 146 134 149 150 C151 162 154 172 155 184" />
+        <path d="M57 186 C60 170 64 156 67 142 C68 136 69 130 70 124 C72 140 75 152 75 164 C75 178 69 188 67 204 C65 220 66 236 67 250 M143 186 C140 170 136 156 133 142 C132 136 131 130 130 124 C128 140 125 152 125 164 C125 178 131 188 133 204 C135 220 134 236 133 250" />
+        <path d="M97 250 C98 238 99 226 100 216 C101 226 102 238 103 250" />
+      </svg>
+      <i /><i /><i /><i />
+      <button type="button" onClick={onCamera} aria-label="Erstes Foto machen" className="tap absolute inset-x-0 bottom-7 mx-auto flex h-14 w-fit items-center gap-2.5 rounded-full px-6 text-[16px] font-semibold" style={{ ...EMBER_BUTTON, boxShadow: '0 10px 30px rgba(0,0,0,0.5), 0 0 34px rgba(255,122,26,0.3)' }}><Camera size={20} />Erstes Foto</button>
+    </div>
+    <p className="mx-auto mt-5 max-w-[330px] text-center text-[13.5px] leading-relaxed" style={{ color: DIM }}>Gleicher Spiegel, gleiches Licht, am besten morgens. Beim nächsten Mal liegt dieses Foto durchscheinend über der Kamera, damit du genauso stehst.</p>
+    <p className="mt-4 flex items-center justify-center gap-1.5 text-[11.5px]" style={{ color: FAINT }}><LockKeyhole size={11} />Privat, nie an eine KI gesendet</p>
   </section>;
 }

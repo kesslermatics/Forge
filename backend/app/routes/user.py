@@ -40,9 +40,8 @@ from app.services.google_health_service import (
 router = APIRouter(prefix="/user", tags=["User"])
 
 
-@router.get("/me", response_model=UserResponse)
-async def get_current_user_info(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Get current account information without exposing any provider credentials."""
+def account(db: Session, current_user: User) -> UserResponse:
+    """The account as the app sees it, without any provider credentials."""
     google_connection = db.query(GoogleHealthConnection).filter(
         GoogleHealthConnection.user_id == current_user.id,
         GoogleHealthConnection.status == "connected",
@@ -60,6 +59,12 @@ async def get_current_user_info(current_user: User = Depends(get_current_user), 
         is_admin=is_admin(current_user),
         crave_email=current_user.crave_email,
     )
+
+
+@router.get("/me", response_model=UserResponse)
+def get_current_user_info(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Get current account information without exposing any provider credentials."""
+    return account(db, current_user)
 
 
 def _api_key_response(api_key: ApiKey) -> ApiKeyResponse:

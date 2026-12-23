@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, Leaf, Loader2, Pencil, Plus, X } from 'lucide-react';
-import { createTrackEntry, getFoodDetail, getMealSlots, getTrackDay, updateFoodNames, type FoodDetail, type FoodNutrient, type FoodSource, type MealSlot, type NutritionGoals } from '../../api/api';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, Leaf, Pencil, Plus } from 'lucide-react';
+import { createTrackEntry, updateFoodNames, type FoodDetail, type FoodNutrient, type FoodSource } from '../../api/api';
+import PageLoad from '../../loading/PageLoad';
+import { foodDayPage, foodPage } from '../../loading/pages';
+import type { FoodDay } from '../../loading/pages';
+import { loadPage, usePageData } from '../../loading/usePageData';
+import FormSheet from '../form/FormSheet';
+import { TextLine, TitleInput } from '../form/fields';
+import Collapse from './Collapse';
+import { useHeightGlide } from './glide';
 import { canGoBack, haptic, useGoBack } from '../navigation';
 import { BORDER, CARBS, DIM, FAINT, FAT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, TEXT, afterAdding, berlinToday, clearSearchCache, fmt, fmtAmount, isValidIsoDate, parseAmount, scaled, setTrackFlash, toAmountInput } from './trackUtils';
 import { OVER } from '../nutrition/overviewUtils';
@@ -28,9 +36,12 @@ function initialAmount(food: FoodDetail): { unitId: string; value: string } {
   return match ? { unitId: match.id, value: '1' } : { unitId: 'base', value: toAmountInput(food.default_amount) };
 }
 
+/** The tick on the button is seen before the meal comes back, already holding the new food. */
+const ADDED_MS = 320;
+const pause = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
+
+/** One food: what is in it, for the amount that is being chosen, and the button that adds it to the meal. */
 export default function FoodDetailPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
   const { source = 'off', sourceId = '' } = useParams();
   const [params] = useSearchParams();
   const date = isValidIsoDate(params.get('date')) ? params.get('date')! : berlinToday();
@@ -38,22 +49,32 @@ export default function FoodDetailPage() {
   const slotId = slotParam && slotParam !== 'unassigned' ? slotParam : null;
   const slotUrl = `/nutrition/track/${slotParam ?? 'unassigned'}${date === berlinToday() ? '' : `?date=${date}`}`;
   const goBack = useGoBack(slotUrl);
-  const initial = (location.state as { food?: FoodDetail } | null)?.food ?? null;
+  const page = usePageData(foodPage(source as FoodSource, sourceId, slotId));
+  // The meal's name and what is left of the day are an extra; the food does not wait for them.
+  const day = usePageData(foodDayPage(date));
+  return <div className="fuel relative pb-32">
+    <button type="button" onClick={goBack} aria-label="Zurück" className="tap absolute left-0 top-0 z-10 flex h-11 w-11 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
+    <PageLoad key={`${source}:${sourceId}`} id="food" data={page.data} error={page.error} onRetry={page.retry} cards={[56, 172, 330, 70]}>
+      {(food) => <Food food={food} change={page.update} day={day.data} date={date} slotId={slotId} slotUrl={slotUrl} />}
+    </PageLoad>
+  </div>;
+}
 
-  const [food, setFood] = useState<FoodDetail | null>(initial);
+function Food({ food, change, day, date, slotId, slotUrl }: {
+  food: FoodDetail; change: (next: (current: FoodDetail) => FoodDetail) => void; day: FoodDay | undefined; date: string; slotId: string | null; slotUrl: string;
+}) {
+  const navigate = useNavigate();
+  const slot = day?.slots.find((item) => item.id === slotId) ?? null;
   const [error, setError] = useState<string | null>(null);
-  const [amount, setAmount] = useState(() => (initial ? initialAmount(initial) : { unitId: 'base', value: '' }));
-  const [slot, setSlot] = useState<MealSlot | null>(null);
-  const [day, setDay] = useState<{ kcal: number; goals: NutritionGoals | null } | null>(null);
+  const [amount, setAmount] = useState(() => initialAmount(food));
   const [saving, setSaving] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [showIngredients, setShowIngredients] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
   const amountBarRef = useRef<HTMLDivElement>(null);
+  const ingredientsRef = useRef<HTMLParagraphElement>(null);
+  useHeightGlide(ingredientsRef, String(showIngredients));
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ name: '', brand: '' });
-  const [savingNames, setSavingNames] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
 
   // The unit list opens above the amount bar; a tap outside or Escape closes it.
   useEffect(() => {
@@ -70,23 +91,14 @@ export default function FoodDetailPage() {
     };
   }, [unitOpen]);
 
-  useEffect(() => {
-    if (slotId) getMealSlots().then((data) => setSlot(data.items.find((item) => item.id === slotId) ?? null)).catch(() => undefined);
-    getTrackDay(date).then((data) => setDay({ kcal: data.totals.kcal, goals: data.goals })).catch(() => undefined);
-    if (initial && initial.source_id === sourceId) return;
-    getFoodDetail(source as FoodSource, sourceId, slotId)
-      .then((data) => { setFood(data); setAmount(initialAmount(data)); })
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Produkt konnte nicht geladen werden.'));
-  }, [source, sourceId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const units = useMemo(() => (food ? unitsFor(food) : []), [food]);
+  const units = useMemo(() => unitsFor(food), [food]);
   const unit = units.find((item) => item.id === amount.unitId) ?? units[0];
   const count = parseAmount(amount.value) ?? 0;
   const qty = unit ? Math.round(count * unit.factor * 10) / 10 : 0;
 
   const groups = useMemo(() => {
     const map = new Map<string, FoodNutrient[]>();
-    for (const item of food?.nutrients ?? []) {
+    for (const item of food.nutrients) {
       const key = item.g || 'Sonstiges';
       map.set(key, [...(map.get(key) ?? []), item]);
     }
@@ -102,39 +114,15 @@ export default function FoodDetailPage() {
     setAmount({ unitId, value: next.id === 'base' ? toAmountInput(qty || 100) : '1' });
   };
 
-  const startEditing = () => {
-    if (!food) return;
-    haptic('tap');
-    setDraft({ name: food.name, brand: food.brand ?? '' });
-    setNameError(null);
-    setEditing(true);
-  };
-
-  const saveNames = async () => {
-    if (!food || savingNames || !draft.name.trim()) return;
-    setSavingNames(true); setNameError(null);
-    try {
-      const updated = await updateFoodNames(food.source, food.source_id, { name: draft.name, brand: draft.brand.trim() || null });
-      setFood((current) => (current ? { ...current, name: updated.name, brand: updated.brand } : current));
-      clearSearchCache();
-      haptic('success');
-      setEditing(false);
-    } catch (caught: unknown) {
-      haptic('warning');
-      setNameError(caught instanceof Error ? caught.message : 'Speichern fehlgeschlagen.');
-    } finally {
-      setSavingNames(false);
-    }
-  };
-
   const add = async () => {
-    if (!food || !qty || saving) return;
+    if (!qty || saving) return;
     setSaving(true); setError(null);
     haptic('tap');
     try {
       const entry = await createTrackEntry({ date, slot_id: slotId, source: food.source, source_id: food.source_id, amount: qty });
       haptic('add');
       setTrackFlash(entry);
+      await Promise.all([pause(ADDED_MS), Promise.race([loadPage(foodDayPage(date)).catch(() => undefined), pause(ADDED_MS * 2)])]);
       if (canGoBack()) navigate(-1);
       else navigate(slotUrl, { replace: true });
     } catch (caught: unknown) {
@@ -144,15 +132,9 @@ export default function FoodDetailPage() {
     }
   };
 
-  if (!food || !unit) return <div className="space-y-4">
-    <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
-    {error ? <div className="card-forge p-6 text-center text-[13px]" style={{ color: '#fca5a5' }}>{error}</div>
-      : <div className="space-y-3"><div className="forge-skeleton h-16 rounded-2xl" /><div className="forge-skeleton h-40 rounded-3xl" /><div className="forge-skeleton h-28 rounded-3xl" /></div>}
-  </div>;
-
   const base = food.unit;
   const kcal = scaled(food.kcal, qty);
-  const after = day ? afterAdding(day.kcal, day.goals, kcal) : null;
+  const after = day ? afterAdding(day.day.totals.kcal, day.day.goals, kcal) : null;
   const amountLabel = unit.id === 'base' ? `${fmt(qty, 1)} ${base}` : `${fmtAmount(count)} × ${unit.short} · ${fmt(qty, 1)} ${base}`;
   const rows: { label: string; per100: number | null; sub?: boolean; unit?: string; digits?: number }[] = [
     { label: 'Energie', per100: food.kcal, unit: 'kcal' },
@@ -171,34 +153,17 @@ export default function FoodDetailPage() {
     { label: 'Fett', value: scaled(food.fat, qty), share: ((food.fat ?? 0) * 9) / macroKcal, color: FAT },
   ];
 
-  return <div className="fuel space-y-4 pb-32">
-    <header className="forge-anim flex items-start gap-3">
-      <button type="button" onClick={goBack} aria-label="Zurück" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
-      <div className="min-w-0 flex-1 pt-0.5">
-        {editing ? <form onSubmit={(event) => { event.preventDefault(); void saveNames(); }} className="space-y-2">
-          <input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} autoFocus maxLength={300}
-            aria-label="Produktname" placeholder="Produktname" className="h-11 w-full rounded-xl px-3 text-[17px] font-semibold outline-none"
-            style={{ color: TEXT, background: 'rgba(255,247,235,0.06)', border: `1px solid ${SAND}55` }} />
-          <input value={draft.brand} onChange={(event) => setDraft((current) => ({ ...current, brand: event.target.value }))} maxLength={120}
-            aria-label="Marke" placeholder="Marke (optional)" className="h-10 w-full rounded-xl px-3 text-[14px] pointer-coarse:text-[16px] outline-none"
-            style={{ color: SAND, background: 'rgba(255,247,235,0.06)', border: `1px solid ${BORDER}` }} />
-          <div className="flex gap-2">
-            <button type="submit" disabled={!draft.name.trim() || savingNames} className="tap flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold disabled:opacity-40 relative hit"
-              style={{ color: ON_GOLD, background: GOLD_METAL }}>{savingNames ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Speichern</button>
-            <button type="button" onClick={() => setEditing(false)} disabled={savingNames} className="tap flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-[13px] relative hit"
-              style={{ color: TEXT, background: 'rgba(255,247,235,0.06)' }}><X size={15} />Abbrechen</button>
-          </div>
-        </form> : <button type="button" onClick={startEditing} aria-label="Name und Marke bearbeiten" className="tap block w-full text-left">
-          <h1 className="text-[22px] font-semibold leading-tight tracking-tight" style={{ color: TEXT }}>{food.name}<Pencil size={13} className="ml-2 inline-block align-baseline" style={{ color: FAINT }} aria-hidden="true" /></h1>
-          <span className="mt-1 block text-[12px]" style={{ color: food.brand ? SAND : FAINT }}>{food.brand ?? 'Marke hinzufügen'}</span>
-        </button>}
-        {nameError && <p className="mt-2 text-[12px]" style={{ color: '#fca5a5' }}>{nameError}</p>}
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]" style={{ color: DIM }}>
-          {food.quantity_label && <span>{food.quantity_label}</span>}
-          {food.source === 'bls' && <span className="flex items-center gap-1" style={{ color: '#83d6ad' }}><Leaf size={11} />Grundnahrungsmittel</span>}
-          {food.source === 'estimate' && <span style={{ color: SAND }}>Geschätzte Werte</span>}
-        </p>
-      </div>
+  return <div className="space-y-4">
+    <header className="min-h-11 pl-14 pt-0.5">
+      <button type="button" onClick={() => { haptic('tap'); setEditing(true); }} aria-label={`${food.name}, Name und Marke ändern`} className="tap block w-full text-left">
+        <h1 className="text-[22px] font-semibold leading-tight tracking-tight" style={{ color: TEXT }}>{food.name}<Pencil size={13} className="ml-2 inline-block align-baseline" style={{ color: FAINT }} aria-hidden="true" /></h1>
+        <span className="mt-1 block text-[12px]" style={{ color: food.brand ? SAND : FAINT }}>{food.brand ?? 'Marke hinzufügen'}</span>
+      </button>
+      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]" style={{ color: DIM }}>
+        {food.quantity_label && <span>{food.quantity_label}</span>}
+        {food.source === 'bls' && <span className="flex items-center gap-1" style={{ color: '#83d6ad' }}><Leaf size={11} />Grundnahrungsmittel</span>}
+        {food.source === 'estimate' && <span style={{ color: SAND }}>Geschätzte Werte</span>}
+      </p>
     </header>
 
     {!food.trackable && <div className="flex items-start gap-3 rounded-2xl px-4 py-3" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)' }}>
@@ -207,7 +172,7 @@ export default function FoodDetailPage() {
     </div>}
     {food.quality === 'suspect' && food.trackable && <p className="rounded-2xl px-4 py-2.5 text-[11.5px]" style={{ color: CARBS, background: 'rgba(251,191,36,0.07)' }}>Die Nährwerte wirken unstimmig. Bitte mit der Verpackung vergleichen.</p>}
 
-    <section className="card-forge forge-anim forge-d1 p-5" style={{ borderColor: `${SAND}24` }}>
+    <section className="card-forge p-5" style={{ borderColor: `${SAND}24` }}>
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-[10px] uppercase tracking-[0.16em]" style={{ color: DIM }}>Für {amountLabel}</p>
@@ -216,7 +181,7 @@ export default function FoodDetailPage() {
         <p className="shrink-0 pb-1 text-right text-[11px]" style={{ color: FAINT }}>{fmt(food.kcal)} kcal<br />pro 100 {base}</p>
       </div>
       <div className="mt-4 flex h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,247,235,0.07)' }} aria-hidden="true">
-        {split.map((item) => <span key={item.label} style={{ width: `${item.share * 100}%`, background: item.color, transition: 'width 0.5s' }} />)}
+        {split.map((item) => <span key={item.label} style={{ width: `${item.share * 100}%`, background: item.color, transition: 'width 0.4s cubic-bezier(0.23, 1, 0.32, 1)' }} />)}
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">{split.map((item) => <div key={item.label}>
         <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em]" style={{ color: DIM }}><span className="h-1.5 w-1.5 rounded-full" style={{ background: item.color }} />{item.label}</p>
@@ -225,7 +190,7 @@ export default function FoodDetailPage() {
       </div>)}</div>
     </section>
 
-    <section className="card-forge forge-anim forge-d2 overflow-hidden">
+    <section className="card-forge overflow-hidden">
       <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 px-4 pb-2 pt-3.5 text-[10px] uppercase tracking-[0.12em]" style={{ color: DIM }}>
         <span>Nährwerte</span><span className="text-right">100 {base}</span><span className="w-16 text-right">{fmt(qty, 1)} {base}</span>
       </div>
@@ -238,14 +203,14 @@ export default function FoodDetailPage() {
         <button type="button" onClick={() => { haptic('tap'); setShowAll(!showAll); }} aria-expanded={showAll} className="tap flex w-full items-center justify-between border-t px-4 py-3 text-[12.5px] font-medium" style={{ color: SAND, borderColor: BORDER }}>
           {showAll ? 'Weniger anzeigen' : `Alle Nährstoffe (${food.nutrients.length})`}<ChevronDown size={15} style={{ transform: showAll ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
         </button>
-        {showAll && <div className="forge-expand pb-2">{groups.map(([group, items]) => <div key={group}>
+        <Collapse open={showAll}><div className="pb-2">{groups.map(([group, items]) => <div key={group}>
           <p className="px-4 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em]" style={{ color: SAND }}>{group}</p>
           {items.map((item) => <div key={item.k} className="grid grid-cols-[1fr_auto_auto] gap-x-4 px-4 py-1.5 text-[12px] tabular-nums">
             <span style={{ color: TEXT }}>{item.l}</span>
             <span className="text-right" style={{ color: DIM }}>{fmt(item.v, 2)} {item.u}</span>
             <span className="w-16 text-right" style={{ color: TEXT }}>{fmt(scaled(item.v, qty), 2)} {item.u}</span>
           </div>)}
-        </div>)}</div>}
+        </div>)}</div></Collapse>
       </>}
     </section>
 
@@ -253,7 +218,7 @@ export default function FoodDetailPage() {
       {food.allergens.length > 0 && <div className="flex flex-wrap gap-1.5">{food.allergens.map((item) => <span key={item} className="rounded-full px-2.5 py-1 text-[11px] capitalize" style={{ color: CARBS, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)' }}>{item}</span>)}</div>}
       {food.ingredients && <>
         <button type="button" onClick={() => setShowIngredients(!showIngredients)} aria-expanded={showIngredients} className={`tap flex w-full items-center justify-between text-[12.5px] font-medium ${food.allergens.length ? 'mt-3' : ''}`} style={{ color: SAND }}>Zutaten<ChevronDown size={15} style={{ transform: showIngredients ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} /></button>
-        <p className={`mt-2 text-[12px] leading-relaxed ${showIngredients ? '' : 'line-clamp-2'}`} style={{ color: DIM }}>{food.ingredients}</p>
+        <p ref={ingredientsRef} className={`mt-2 text-[12px] leading-relaxed ${showIngredients ? '' : 'line-clamp-2'}`} style={{ color: DIM }}>{food.ingredients}</p>
       </>}
     </section>}
 
@@ -261,9 +226,9 @@ export default function FoodDetailPage() {
     {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
 
     {/* Amount bar: value · unit dropdown · add. Sits above the tab bar, and above the keyboard while typing. */}
-    <div className="fixed inset-x-0 z-30" style={{ bottom: 'var(--forge-nav-h, 64px)', transition: 'bottom 0.2s' }}>
-      <form onSubmit={(event) => { event.preventDefault(); void add(); }} className="mx-auto max-w-2xl px-3 pb-3 pt-2.5"
-        style={{ background: 'linear-gradient(180deg, rgba(22,19,15,0) 0%, rgba(22,19,15,0.97) 28%)' }}>
+    <div className="fixed inset-x-0 z-30" style={{ bottom: 'var(--forge-nav-h, 64px)', transition: 'bottom 0.2s ease-out' }}>
+      <form onSubmit={(event) => { event.preventDefault(); void add(); }} className="mx-auto max-w-2xl px-3 pb-3 pt-7"
+        style={{ background: 'linear-gradient(180deg, rgba(22,19,15,0), rgba(22,19,15,0.98) 26px)' }}>
         <p className="truncate px-1 pb-2 text-[11px]" style={{ color: DIM }}>
           {slot ? <>Zu <span style={{ color: SAND }}>{slot.name}</span> · </> : null}<span className="tabular-nums" style={{ color: TEXT }}>{fmt(kcal)} kcal</span>{unit.id !== 'base' && <span className="tabular-nums"> · {fmt(qty, 1)} {base}</span>}
           {after && <span className="tabular-nums" style={after.over ? { color: OVER } : undefined}> · {after.text}</span>}
@@ -302,13 +267,42 @@ export default function FoodDetailPage() {
             </span>
             <ChevronDown size={16} className="shrink-0" style={{ color: SAND, transform: unitOpen ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s', opacity: units.length < 2 ? 0.4 : 1 }} />
           </button>
-          <button type="submit" disabled={!food.trackable || !qty || saving} aria-label={slot ? `Zu ${slot.name} hinzufügen` : 'Hinzufügen'}
+          <button type="submit" disabled={!food.trackable || !qty} aria-busy={saving || undefined} aria-label={slot ? `Zu ${slot.name} hinzufügen` : 'Hinzufügen'}
             className="tap flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl disabled:opacity-40"
             style={{ color: ON_GOLD, background: GOLD_METAL, boxShadow: '0 10px 22px -12px rgba(239,192,98,0.8)' }}>
-            {saving ? <Loader2 size={19} className="animate-spin" /> : <Plus size={22} strokeWidth={2.4} />}
+            {/* Confirmed on tap; it turns back only if saving fails. */}
+            <span key={saving ? 'added' : 'add'} className={saving ? 'track-add-pop flex' : 'flex'}>{saving ? <Check size={21} strokeWidth={2.8} /> : <Plus size={22} strokeWidth={2.4} />}</span>
           </button>
         </div>
       </form>
     </div>
+
+    {editing && <NamesSheet food={food} onClose={() => setEditing(false)} onSaved={(names) => { change((current) => ({ ...current, ...names })); setEditing(false); }} />}
   </div>;
+}
+
+/** The user's own name and brand for a catalog food. */
+function NamesSheet({ food, onSaved, onClose }: { food: FoodDetail; onSaved: (names: Pick<FoodDetail, 'name' | 'brand'>) => void; onClose: () => void }) {
+  const [name, setName] = useState(food.name);
+  const [brand, setBrand] = useState(food.brand ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    if (!name.trim()) return;
+    setSaving(true); setError(null);
+    try {
+      const updated = await updateFoodNames(food.source, food.source_id, { name, brand: brand.trim() || null });
+      clearSearchCache();
+      haptic('success');
+      onSaved({ name: updated.name, brand: updated.brand });
+    } catch (caught: unknown) {
+      haptic('warning');
+      setError(caught instanceof Error ? caught.message : 'Speichern fehlgeschlagen.');
+      setSaving(false);
+    }
+  };
+  return <FormSheet tone="fuel" title="Name und Marke" onClose={onClose} onSave={() => void save()} saving={saving} disabled={!name.trim()} feedback={error ? { type: 'error', text: error } : null}>
+    <TitleInput label="Produktname" value={name} onChange={setName} maxLength={300} placeholder="Produktname" />
+    <div className="form-card"><TextLine label="Marke" value={brand} onChange={setBrand} maxLength={120} placeholder="optional" /></div>
+  </FormSheet>;
 }

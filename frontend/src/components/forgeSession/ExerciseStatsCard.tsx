@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Loader2 } from 'lucide-react';
-import { getForgeExerciseHistory } from '../../api/api';
+import { BarChart3 } from 'lucide-react';
+import { peekFresh } from '../../loading/fresh';
+import { liftedBefore } from '../../loading/pages';
+import { loadPage } from '../../loading/usePageData';
 import type { ForgeExerciseHistory, ForgeSessionSet } from '../../api/api';
 import { BORDER, DIM, EMBER, EMBER_HOT, FAINT, MINT, ACCENT, TEXT, epley, formatKg } from './shared';
 import TrendChart from './TrendChart';
@@ -80,10 +82,15 @@ export default function ExerciseStatsCard({ exerciseId, machineProfileId, todayS
 }) {
   const key = `${exerciseId}:${machineProfileId ?? ''}`;
   const [result, setResult] = useState<{ key: string; history: ForgeExerciseHistory | null; failed: boolean } | null>(null);
+  // Usually asked for while the exercise before was on the screen: then it is there at once.
+  if (result?.key !== key) {
+    const known = peekFresh<ForgeExerciseHistory>(liftedBefore(exerciseId, machineProfileId).key);
+    if (known) setResult({ key, history: known, failed: false });
+  }
 
   useEffect(() => {
     let cancelled = false;
-    getForgeExerciseHistory(exerciseId, machineProfileId)
+    loadPage(liftedBefore(exerciseId, machineProfileId))
       .then((value) => { if (!cancelled) setResult({ key, history: value, failed: false }); })
       .catch(() => { if (!cancelled) setResult({ key, history: null, failed: true }); });
     return () => { cancelled = true; };
@@ -173,11 +180,13 @@ export default function ExerciseStatsCard({ exerciseId, machineProfileId, todayS
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-medium" style={{ color: TEXT }}>Verlauf & Statistik</span>
         <span className="mt-0.5 block truncate text-[11px] tabular-nums" style={{ color: DIM }}>
-          {loading ? 'Lädt…' : last ? <>e1RM {formatKg(last.e1rm)} kg{delta != null && delta !== 0 && <span style={{ color: delta > 0 ? MINT : '#f87171' }}> · {delta > 0 ? '+' : ''}{formatKg(Math.round(delta * 10) / 10)} kg</span>}{todayIsRecord && <span style={{ color: EMBER_HOT }}> · Rekord</span>}</> : 'Noch kein Verlauf'}
+          {loading ? '\u00a0' : last ? <>e1RM {formatKg(last.e1rm)} kg{delta != null && delta !== 0 && <span style={{ color: delta > 0 ? MINT : '#f87171' }}> · {delta > 0 ? '+' : ''}{formatKg(Math.round(delta * 10) / 10)} kg</span>}{todayIsRecord && <span style={{ color: EMBER_HOT }}> · Rekord</span>}</> : 'Noch kein Verlauf'}
         </span>
       </span>
-      {loading && <Loader2 size={15} className="animate-spin" style={{ color: DIM }} />}
     </header>
+    {loading && <div className="space-y-3 px-4 pb-4" role="status" aria-label="Verlauf wird geladen">
+      {[150, 132, 132].map((height, index) => <span key={index} className="page-breath block rounded-xl" style={{ height }} />)}
+    </div>}
     {!loading && <div className="space-y-5 px-4 pb-4">
       {sessions.length < 1 && rows.length < 1 && <p className="text-[12px]" style={{ color: DIM }}>{failed ? 'Der Verlauf konnte nicht geladen werden.' : 'Sobald du Arbeitssätze abhakst, erscheint hier dein Verlauf.'}</p>}
       {sessions.length > 0 && <>

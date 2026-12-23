@@ -1,6 +1,7 @@
 import type { MonthlyRecap, WeeklyRecap } from '../components/recap/types';
 import type { SessionStory, SessionStoryTexts } from '../components/sessionStory/types';
 import type { HeidPose, RagnarokLine, RagnarokResponse } from '../components/ragnarok/types';
+import { forget } from '../loading/fresh';
 
 /**
  * API utility for communicating with the FastAPI backend.
@@ -14,7 +15,8 @@ export const apiUrl = (path: string) => `${API_URL}${path}`;
 
 export const getToken  = (): string | null => localStorage.getItem('token');
 export const setToken  = (t: string): void => { localStorage.setItem('token', t); };
-export const removeToken = (): void        => { localStorage.removeItem('token'); };
+/** Signing out also clears what this device remembers about the account (name, switches). */
+export const removeToken = (): void        => { ['token', 'forge.name', 'forge.preferences', 'forge.ragnarok'].forEach((key) => localStorage.removeItem(key)); forget(); };
 export const isAuthenticated = (): boolean => getToken() !== null;
 
 /* ── Generic request ────────────────────────────────────── */
@@ -57,11 +59,16 @@ function apiErrorMessage(payload: unknown, status: number): string {
 
 /** fetch, but a network failure becomes a German message. A cancelled request stays an AbortError. */
 async function send(input: string, init?: RequestInit): Promise<Response> {
+  // A write ends what the pages remember (loading/fresh): before it, and again for answers that crossed it.
+  const written = init?.method && init.method !== 'GET' ? input.slice(API_URL.length) : null;
+  if (written) forget(written);
   try {
     return await fetch(input, init);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError(OFFLINE_MESSAGE, 0);
+  } finally {
+    if (written) forget(written);
   }
 }
 
@@ -90,11 +97,11 @@ async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promi
   return res.json();
 }
 
-async function apiBlob(endpoint: string): Promise<Blob> {
+async function apiBlob(endpoint: string, cache: RequestCache = 'no-store'): Promise<Blob> {
   const headers = new Headers();
   const token = getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const res = await send(`${API_URL}${endpoint}`, { headers, cache: 'no-store' });
+  const res = await send(`${API_URL}${endpoint}`, { headers, cache });
   if (!res.ok) {
     const payload: unknown = await res.json().catch(() => null);
     throw new Error(apiErrorMessage(payload, res.status));
@@ -397,7 +404,8 @@ export const streamChatMessage = async (
     throw new Error(apiErrorMessage(payload, response.status));
   }
   if (!response.body) throw new Error('Der Chat-Stream ist nicht verfügbar.');
-  await readEventStream(response.body, onEvent);
+  // The coach may have changed the plan while it was answering.
+  try { await readEventStream(response.body, onEvent); } finally { forget(); }
 };
 
 /** One chunk of a stream; a connection that drops midway becomes a German message, a cancel stays an AbortError. */
@@ -944,6 +952,10 @@ export interface ForgePlan {
   default_duration_minutes: number | null;
   position: number;
   has_image: boolean;
+  /** Width by height of the picture: its place is kept before it is there. */
+  image_ratio?: number | null;
+  /** Changes with the picture. */
+  image_version?: string | null;
   exercises: ForgePlanExercise[];
 }
 
@@ -1046,8 +1058,9 @@ export const uploadForgePlanImage = (id: string, form: FormData) =>
   apiRequest<ForgePlan>(`/api/forge/plans/${id}/image`, { method: 'PUT', body: form });
 export const deleteForgePlanImage = (id: string) =>
   apiRequest<ForgePlan>(`/api/forge/plans/${id}/image`, { method: 'DELETE' });
-export const fetchForgePlanImage = (id: string) =>
-  apiBlob(`/api/forge/plans/${id}/image`);
+/** With its version in the address the device keeps the picture. */
+export const fetchForgePlanImage = (id: string, version?: string | null) =>
+  (version ? apiBlob(`/api/forge/plans/${id}/image?v=${version}`, 'default') : apiBlob(`/api/forge/plans/${id}/image`));
 export const generateForgePlanDraft = (instructions: string, exercise_ids: string[], base_plan_id?: string) =>
   apiRequest<{ draft: ForgePlanInput }>('/api/forge/drafts/plan', {
     method: 'POST', body: JSON.stringify({ instructions, exercise_ids, base_plan_id: base_plan_id ?? null }),
@@ -1312,6 +1325,7 @@ export const streamForgeSessionStartCoaching = async (
     if (done) break;
   }
   if (buffer.trim()) consume(buffer);
+  forget();
   if (outcome.failure) throw new Error(outcome.failure);
   if (!outcome.session) throw new Error('Die Vorbereitung wurde unterbrochen.');
   return outcome.session;
@@ -1591,3 +1605,57 @@ export const placeRagnarokBar = (gymId: number, stapleKey: string) =>
 export const removeRagnarokBar = (gymId: number, stapleKey: string) =>
   apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/bar?staple_key=${encodeURIComponent(stapleKey)}`, { method: 'DELETE' });
 export const seenRagnarokReviews = (gymId: number) => apiRequest<{ ok: boolean }>(`/api/ragnarok/gyms/${gymId}/reviews-seen`, { method: 'POST' });
+
+/* ── Home ───────────────────────────────────────────────── */
+
+/** A training day as Home needs it: name and size, without its exercises. */
+export interface HomePlan {
+  id: string;
+  name: string;
+  description: string | null;
+  plan_type: ForgePlanType;
+  default_duration_minutes: number | null;
+  has_image: boolean;
+  /** Width by height of the picture: its place is kept before it is there. */
+  image_ratio?: number | null;
+  /** Changes with the picture. */
+  image_version?: string | null;
+  exercise_count: number;
+}
+
+/** Everything the home screen shows (`GET /api/home`). A part that could not be loaded is null and leaves its card out. */
+export interface HomeAnswer {
+  date: string;
+  me: UserInfo | null;
+  preferences: UiPreferences | null;
+  training: { mode: ForgeProgramMode | null; program_id: string | null; routine_id: string | null; plans: HomePlan[] } | null;
+  active: ForgeSession | null;
+  facts: ForgeHome | null;
+  weights: WeightHistoryData | null;
+  clothing: { items: ClothingItem[] } | null;
+  day: TrackDay | null;
+  inbox: { items: InboxRecipe[] } | null;
+  consistency: ConsistencyData | null;
+  recap: StoredRecap | null;
+  ranks: RankOverview | null;
+  note: { date: string; text: string | null } | null;
+  latest_photo: string | null;
+  /** The creature of the week has a card. */
+  ragnarok: boolean;
+  failed: string[];
+}
+
+interface EarlyAnswers { token: string; home: Promise<Response>; ragnarok?: Promise<Response> }
+declare global { interface Window { __forgeEarly?: EarlyAnswers } }
+
+/** index.html asks for Home before the app itself has loaded; its answers are used once. */
+async function early<T>(which: 'home' | 'ragnarok'): Promise<T | null> {
+  const answers = window.__forgeEarly;
+  const answer = answers?.token === getToken() ? answers?.[which] : undefined;
+  if (answers) delete answers[which as 'ragnarok'];
+  const response = await answer?.catch(() => null);
+  return response?.ok ? response.json() as Promise<T> : null;
+}
+
+export const getHome = async (): Promise<HomeAnswer> => await early<HomeAnswer>('home') ?? apiRequest<HomeAnswer>('/api/home', { cache: 'no-store' });
+export const getHomeRagnarok = async (): Promise<RagnarokSummary> => await early<RagnarokSummary>('ragnarok') ?? getRagnarokSummary();

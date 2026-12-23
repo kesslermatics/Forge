@@ -3,13 +3,13 @@ import { AnimatePresence } from 'motion/react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, BrainCircuit, ChevronDown, ChevronLeft, ChevronRight, CirclePlus, ListOrdered,
-  Check, Flag, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw, Replace, Trash2, X,
+  Check, Flag, Hammer, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw, Replace, Trash2,
 } from 'lucide-react';
 import {
   addForgeSessionExercise, addForgeSessionSet, applyForgeSessionAction, completeForgeSession,
   deleteForgeSession, deleteForgeSessionExercise, deleteForgeSessionSet, dismissForgeSessionAction,
   decideForgeWeightIncrease, generateForgeSessionExerciseAdditionCoaching, generateForgeSessionStartCoaching, getForgeSessionStory, getForgeSessionStoryTexts,
-  getForgeExercises, getForgeExerciseHistory, getForgeMachineProfiles, getForgeSession, getForgeSessionPlanChanges, reorderForgeSessionExercises,
+  getForgeExercises, getForgeSession, getForgeSessionPlanChanges, reorderForgeSessionExercises,
   replaceForgeSessionExercise, sendForgeSessionChat, streamForgeSessionStartCoaching, updateForgeSession, updateForgeSessionExercise, updateForgeSessionSet,
   getRanks, setRankReading,
 } from '../api/api';
@@ -19,6 +19,7 @@ import type { ForgeCoachingStreamEvent, ForgeExercise, ForgeMachineProfile, Forg
 import ForgeSessionLoader from './ForgeSessionLoader';
 import ExercisePickerSheet from './forge/ExercisePickerSheet';
 import WeightStack from './forge/WeightStack';
+import SwapLabel from './track/SwapLabel';
 import { muscleLabel, profileKind, weightSummary } from './forge/labels';
 import ForgeSheet from './ForgeSheet';
 import ConfirmDialog from './ConfirmDialog';
@@ -27,7 +28,7 @@ import SetRow from './forgeSession/SetRow';
 import ExerciseStatsCard from './forgeSession/ExerciseStatsCard';
 import SessionCoachSheet from './forgeSession/SessionCoachSheet';
 import ExerciseOverviewSheet from './forgeSession/ExerciseOverviewSheet';
-import CompletionSummary from './forgeSession/CompletionSummary';
+import SessionFacts from './forgeSession/SessionFacts';
 import SessionWrapUp from './forgeSession/SessionWrapUp';
 import SessionIntro from './forgeSession/SessionIntro';
 import { RecordStrike, SparkBurst } from './forgeSession/ForgeFx';
@@ -41,6 +42,10 @@ import { CoachIcon } from './nav/navIcons';
 import IncreasePrompt from './forgeSession/IncreasePrompt';
 import RankStrip from './ranks/RankStrip';
 import { ranksOn, usePreferences } from './uiPreferences';
+import { closeAndLeave, useGoBack } from './navigation';
+import PageLoad from '../loading/PageLoad';
+import { liftedBefore, sessionPage, warm } from '../loading/pages';
+import { loadPage } from '../loading/usePageData';
 import {
   BORDER, DIM, FORGE_BUTTON, ACCENT, SET_ROW_COLUMNS, TEXT, coachDecisionFor, coachIncreaseFor, formatKg, epley, errorMessage, exerciseDone, formatClock, haptic, isTempId,
   needsCoaching, nextExerciseIndex, parseWeightInput, toUpdateInput,
@@ -70,6 +75,11 @@ const whenVisible = () => new Promise<void>((resolve) => {
 
 const renumber = (sets: ForgeSessionSet[]) => sets.map((set, position) => ({ ...set, position }));
 
+/** Which exercises with which sets, in which order: the part of a workout the plan may take over. */
+const structureOf = (session: ForgeSession) => session.exercises.map((exercise) => `${exercise.id}:${exercise.sets.map((set) => set.set_type[0]).join('')}`).join('|');
+/** Rough heights of the page for the very first visit. */
+const FIRST_CARDS = [96, 44, 460];
+
 /** The story cover straight from the session, so it can play while the full story still loads. */
 function storyCover(session: ForgeSession): StoryCover {
   const working = session.exercises.flatMap((exercise) => exercise.sets)
@@ -93,10 +103,15 @@ export default function ForgeSessionPage() {
   const [session, setSession] = useState<ForgeSession | null>(null);
   const [library, setLibrary] = useState<ForgeExercise[]>([]);
   const [machineProfiles, setMachineProfiles] = useState<ForgeMachineProfile[]>([]);
+  const [ranks, setRanks] = useState<RankOverview | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [slide, setSlide] = useState<'left' | 'right' | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [preparing, setPreparing] = useState(false);
+  // Straight from the start button: the forge heats up from the first moment on.
+  const [starting] = useState(() => new URLSearchParams(window.location.search).has('prepare'));
   const [coachingProgress, setCoachingProgress] = useState<CoachingProgress | null>(null);
   const [startCoachingError, setStartCoachingError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -109,7 +124,7 @@ export default function ForgeSessionPage() {
   // Sparks off the check button (level 1–5) and the record stamp at the top; both clear themselves.
   const [burst, setBurst] = useState<{ setId: string; level: number } | null>(null);
   const [record, setRecord] = useState<RecordHit | null>(null);
-  const [storyOpen, setStoryOpen] = useState(false);
+  const [story, setStory] = useState<{ from: DOMRect | null } | null>(null);
   // Best estimated 1RM from completed sessions per exercise and machine profile; 0 = no history yet.
   const [priorBest, setPriorBest] = useState<Record<string, number>>({});
   const [undo, setUndo] = useState<{ setId: string } | null>(null);
@@ -120,10 +135,17 @@ export default function ForgeSessionPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
-  const [confirm, setConfirm] = useState<'complete' | 'discard' | 'remove-exercise' | null>(null);
-  const [completionChanges, setCompletionChanges] = useState<ForgePlanChanges | null>(null);
-  const [checkingCompletion, setCheckingCompletion] = useState(false);
-  const [completing, setCompleting] = useState(false);
+  const [confirm, setConfirm] = useState<'discard' | 'remove-exercise' | null>(null);
+  // What was done differently from the plan, and for which structure of the workout that answer holds.
+  const [planCheck, setPlanCheck] = useState<{ structure: string; changes: ForgePlanChanges } | null>(null);
+  const [intoPlan, setIntoPlan] = useState(false);
+  // From the press on the finish button until Home is reached: the page stays as it is while the story covers it.
+  const [finishing, setFinishing] = useState(false);
+  const finishButton = useRef<HTMLButtonElement>(null);
+  // The story opens with the press; the server hears about it meanwhile.
+  const completion = useRef<Promise<unknown>>(Promise.resolve());
+  const saved = useRef(false);
+  const leaveOnceSaved = useRef(false);
   const [busyExerciseIds, setBusyExerciseIds] = useState<string[]>([]);
   const [coachingIds, setCoachingIds] = useState<string[]>([]);
   const [coachingErrors, setCoachingErrors] = useState<Record<string, string>>({});
@@ -392,22 +414,22 @@ export default function ForgeSessionPage() {
     if (!sessionId) return;
     let cancelled = false;
     (async () => {
-      setLoading(true);
+      setLoading(true); setLoadError(null);
       try {
-        const [loaded, exercises, profiles] = await Promise.all([getForgeSession(sessionId), getForgeExercises(), getForgeMachineProfiles()]);
+        const { session: loaded, exercises, profiles, ranks: known } = await loadPage(sessionPage(sessionId));
         if (cancelled) return;
-        commitSession(loaded); setLibrary(exercises); setMachineProfiles(profiles);
+        commitSession(loaded); setLibrary(exercises); setMachineProfiles(profiles); setRanks(known);
         const firstOpen = loaded.exercises.findIndex((exercise) => !exerciseDone(exercise));
         setActiveIndex(firstOpen >= 0 ? firstOpen : 0);
         if (loaded.status === 'active' && !loaded.start_coaching) await prepareCoaching(sessionId);
       } catch (caught: unknown) {
-        if (!cancelled) showToast(errorMessage(caught, 'Session konnte nicht geladen werden.'));
+        if (!cancelled) setLoadError(errorMessage(caught, 'Das Training konnte nicht geladen werden.'));
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [sessionId, commitSession, prepareCoaching, showToast]);
+  }, [sessionId, attempt, commitSession, prepareCoaching]);
 
   // Coach brief: once per session and device.
   const briefKey = sessionId ? `forge-brief-seen:${sessionId}` : '';
@@ -426,9 +448,15 @@ export default function ForgeSessionPage() {
       setTimeout(() => setEntrance('idle'), ENTRANCE_MS),
     );
   }, [briefKey]);
-  const loadStory = useCallback(() => getForgeSessionStory(sessionId ?? ''), [sessionId]);
+  const loadStory = useCallback(() => completion.current.then(() => getForgeSessionStory(sessionId ?? '')), [sessionId]);
   const loadStoryTexts = useCallback(() => getForgeSessionStoryTexts(sessionId ?? ''), [sessionId]);
-  const closeStory = useCallback(() => setStoryOpen(false), []);
+  const goBack = useGoBack('/dashboard');
+  // After finishing, the story leads home; opened again later, back to the page it was opened from.
+  const closeStory = useCallback(() => {
+    if (!finishing) { setStory(null); return; }
+    if (!saved.current) { leaveOnceSaved.current = true; setStory(null); return; }
+    closeAndLeave(() => setStory(null), () => navigate('/dashboard', { replace: true }));
+  }, [finishing, navigate]);
 
   // Live clock.
   useEffect(() => {
@@ -482,7 +510,7 @@ export default function ForgeSessionPage() {
     const key = `${historyExerciseId}:${historyProfileId ?? ''}`;
     if (priorRequested.current.has(key)) return;
     priorRequested.current.add(key);
-    getForgeExerciseHistory(historyExerciseId, historyProfileId).then((history) => {
+    loadPage(liftedBefore(historyExerciseId, historyProfileId)).then((history) => {
       let best = 0;
       for (const past of history.sessions) {
         if (past.id === sessionId) continue;
@@ -495,20 +523,27 @@ export default function ForgeSessionPage() {
       setPriorBest((current) => ({ ...current, [key]: best }));
     }).catch(() => { priorRequested.current.delete(key); });
   }, [historyExerciseId, historyProfileId, sessionId]);
+  // The next exercise's history is asked for while this one is trained.
+  const upcoming = session?.exercises[activeIndex + 1];
+  const upcomingId = upcoming?.source_exercise_id ?? null;
+  const upcomingProfile = upcoming?.machine_profile_id ?? null;
+  useEffect(() => { if (upcomingId) void loadPage(liftedBefore(upcomingId, upcomingProfile)).catch(() => undefined); }, [upcomingId, upcomingProfile]);
   // Ranks per exercise (docs/raenge-konzept.md): loaded once, today's sets count live in the strip.
   const rankPreferences = usePreferences();
   const showRanks = ranksOn(rankPreferences);
-  const [ranks, setRanks] = useState<RankOverview | null>(null);
   const loadRanks = useCallback(() => getRanks().then(setRanks).catch(() => undefined), []);
-  useEffect(() => { if (showRanks) void loadRanks(); }, [showRanks, loadRanks]);
+  // They come with the page; only if they were too slow for it they are asked for by themselves.
+  const ranksMissing = !loading && ranks === null;
+  useEffect(() => { if (showRanks && ranksMissing) void loadRanks(); }, [showRanks, ranksMissing, loadRanks]);
   const rankRow = showRanks && ranks?.enabled !== false && activeExercise?.source_exercise_id
     ? ranks?.exercises.find((row) => row.exercise_id === activeExercise.source_exercise_id) ?? null : null;
   const activeLibraryExercise = useMemo(() => library.find((item) => item.id === activeExercise?.source_exercise_id) ?? null, [library, activeExercise?.source_exercise_id]);
   const expandedSetId = useMemo(() => {
-    if (!activeExercise) return null;
+    // Read later, no set is next.
+    if (!activeExercise || (session?.status !== 'active' && !editing)) return null;
     if (activeSetId && activeExercise.sets.some((set) => set.id === activeSetId && !set.completed)) return activeSetId;
     return activeExercise.sets.find((set) => !set.completed)?.id ?? null;
-  }, [activeExercise, activeSetId]);
+  }, [activeExercise, activeSetId, session?.status, editing]);
   const profileOptions = useMemo(() => {
     const all = [...machineProfiles, ...(activeLibraryExercise?.available_machine_profiles ?? []), ...(activeLibraryExercise?.machine_profiles ?? [])];
     return all.filter((profile, index) => all.findIndex((item) => item.id === profile.id) === index);
@@ -797,37 +832,60 @@ export default function ForgeSessionPage() {
     enqueue(() => dismissForgeSessionAction(current.id, messageId)).catch(() => undefined);
   };
 
-  // ── completion ─────────────────────────────────────────────────
-  const startCompletion = async () => {
-    if (!session || checkingCompletion) return;
-    setCheckingCompletion(true);
-    try {
-      await flushAll();
-      const changes = await getForgeSessionPlanChanges(session.id);
-      if (changes.has_changes) setCompletionChanges(changes);
-      else setConfirm('complete');
-    } catch (caught: unknown) {
-      showToast(errorMessage(caught, 'Planänderungen konnten nicht geprüft werden.'));
-    } finally {
-      setCheckingCompletion(false);
-    }
-  };
+  // ── finishing ──────────────────────────────────────────────────
+  const loadPlanChanges = useCallback(async () => {
+    const id = sessionRef.current?.id;
+    if (!id) return null;
+    const changes = await getForgeSessionPlanChanges(id);
+    if (sessionRef.current) setPlanCheck({ structure: structureOf(sessionRef.current), changes });
+    return changes;
+  }, []);
 
-  const complete = async (applyPlanChanges: boolean) => {
+  // Asked ahead whenever the workout moves away from the plan, so the closing page is complete when it opens.
+  const running = session?.status === 'active' && !loading;
+  const structure = session ? structureOf(session) : '';
+  const closing = session !== null && activeIndex >= session.exercises.length;
+  useEffect(() => {
+    if (!running) return;
+    const timer = setTimeout(() => {
+      (closing ? flushAll() : mutationQueue.current).then(loadPlanChanges).catch(() => undefined);
+    }, closing ? 0 : 700);
+    return () => clearTimeout(timer);
+  }, [running, structure, closing, flushAll, loadPlanChanges]);
+
+  const finish = async () => {
     const current = sessionRef.current;
-    if (!current) return;
-    setCompleting(true); setConfirm(null);
+    if (!current || finishing) return;
+    setFinishing(true);
+    setToast(null);
+    haptic([20, 60, 20, 60, 40]);
+    let changes = planCheck?.structure === structureOf(current) ? planCheck.changes : null;
+    if (!changes) {
+      try {
+        await flushAll();
+        changes = await loadPlanChanges();
+      } catch (caught: unknown) {
+        showToast(errorMessage(caught, 'Der Vergleich mit dem Plan hat nicht geklappt.'));
+        setFinishing(false);
+        return;
+      }
+      // The question about the plan was not on the page yet: it has to be seen before the workout ends.
+      if (changes?.has_changes) { setFinishing(false); return; }
+    }
+    const takeOver = Boolean(changes?.has_changes && changes.can_apply && intoPlan);
+    saved.current = false; leaveOnceSaved.current = false;
+    completion.current = flushAll().then(() => enqueue(() => completeForgeSession(current.id, takeOver), 'Das Training konnte nicht beendet werden.'));
+    setStory({ from: finishButton.current?.getBoundingClientRect() ?? null });
     try {
-      await flushAll();
-      const server = await enqueue(() => completeForgeSession(current.id, applyPlanChanges), 'Session konnte nicht abgeschlossen werden.');
-      commitSession(server);
-      setCompletionChanges(null);
+      await completion.current;
+      saved.current = true;
       refreshNavStatus();
-      haptic([20, 60, 20, 60, 40]);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setStoryOpen(true);
-    } catch { /* toast already shown */ } finally {
-      setCompleting(false);
+      warm('/dashboard');
+      if (leaveOnceSaved.current) navigate('/dashboard', { replace: true });
+    } catch {
+      // Nothing is lost: back on the page, with the reason in a toast.
+      setStory(null);
+      setFinishing(false);
     }
   };
 
@@ -843,15 +901,16 @@ export default function ForgeSessionPage() {
       await mutationQueue.current;
       await deleteForgeSession(current.id);
       sessionRef.current = null;
-      navigate('/dashboard');
+      refreshNavStatus();
+      navigate('/dashboard', { replace: true });
     } catch (caught: unknown) {
-      showToast(errorMessage(caught, 'Session konnte nicht verworfen werden.'));
+      showToast(errorMessage(caught, 'Das Training konnte nicht verworfen werden.'));
     }
   };
 
-  const leave = async () => {
-    await flushAll();
-    navigate('/dashboard');
+  const leave = () => {
+    void flushAll();
+    goBack();
   };
 
   const toggleEditing = async () => {
@@ -867,10 +926,10 @@ export default function ForgeSessionPage() {
   };
 
   // ── render ─────────────────────────────────────────────────────
-  if (loading) return <ForgeSessionLoader preparing={preparing} progress={coachingProgress} name={session?.name} />;
-  if (!session) return <div className="card-forge p-6 text-center text-[13px]" style={{ color: '#fca5a5' }}>{toast || 'Session nicht gefunden.'}</div>;
+  if (loading && (preparing || starting)) return <ForgeSessionLoader preparing={preparing} progress={coachingProgress} name={session?.name} />;
+  if (loading || !session) return <PageLoad id="session" data={undefined} error={loading ? null : loadError} onRetry={() => setAttempt((value) => value + 1)} cards={FIRST_CARDS}>{() => null}</PageLoad>;
 
-  const active = session.status === 'active';
+  const active = session.status === 'active' || finishing;
   const editable = active || editing;
   const allSets = session.exercises.flatMap((exercise) => exercise.sets);
   const completedSets = allSets.filter((set) => set.completed).length;
@@ -894,44 +953,46 @@ export default function ForgeSessionPage() {
   const canPickProfile = Boolean(activeExercise?.source_exercise_id && (activeExercise.equipment === 'machine' || activeExercise.equipment === 'cable'));
   const nextIndex = nextExerciseIndex(session.exercises, activeIndex);
   const nextExercise = session.exercises[nextIndex];
-  const onWrapUp = session.exercises.length > 0 && activeIndex >= session.exercises.length;
+  const onWrapUp = activeIndex >= session.exercises.length;
+  const allDone = allSets.length > 0 && completedSets === allSets.length;
   const isLastExercise = activeIndex === session.exercises.length - 1;
   const replaceTarget = session.exercises.find((exercise) => exercise.id === replaceForId) ?? null;
   const setLabels = activeExercise
     ? activeExercise.sets.map((_set, index) => String(activeExercise.sets.slice(0, index + 1).filter((item) => item.set_type === 'working').length || ''))
     : [];
 
-  return <div className="space-y-4 pb-24">
+  return <PageLoad id="session" data={session.id} cards={FIRST_CARDS}>{() => <div className="space-y-4 pb-24">
     {/* ── header ── */}
     <header className={entrance === 'idle' ? 'forge-anim' : 'forge-entrance-header'}>
       <div className="flex items-center gap-3">
-        <button type="button" onClick={() => void leave()} aria-label="Zurück zum Dashboard" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><ArrowLeft size={19} /></button>
+        <button type="button" onClick={leave} aria-label="Zurück" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><ArrowLeft size={19} /></button>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: ACCENT }}>{active ? 'Live Session' : editing ? 'Abgeschlossen · Bearbeiten' : 'Abgeschlossen'}</p>
+          <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: ACCENT }}>{active ? 'Live Session' : editing ? 'Wird automatisch gespeichert' : new Date(session.started_at).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1 className="recap-display mt-1.5 truncate text-[30px] leading-[1.12]" style={{ color: active ? heatColor(0.75 + progress * 0.25) : TEXT, transition: 'color 0.8s' }}>{session.name}</h1>
           {session.description && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug" style={{ color: DIM }}>{session.description}</p>}
         </div>
-        <div className="text-right">
+        {active && <div className="text-right">
           <p className="text-[18px] font-semibold tabular-nums" style={{ color: TEXT }} aria-label="Trainingsdauer">{formatClock(session.started_at, session.completed_at, now)}</p>
           <p className="text-[11px] tabular-nums" style={{ color: DIM }}>{completedSets}/{allSets.length} Sätze</p>
+        </div>}
+      </div>
+      {/* The bar runs towards the flag: the way to the closing page, glowing once every set is in. */}
+      {active && <div className="mt-2 flex items-center gap-3">
+        <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full" style={{ background: 'rgba(255,247,235,0.07)' }} role="progressbar" aria-valuemin={0} aria-valuemax={allSets.length} aria-valuenow={completedSets} aria-label="Fortschritt">
+          <div className="h-full rounded-full" style={{ width: `${progress * 100}%`, background: `linear-gradient(90deg, ${heatColor(0.2)}, ${heatColor(0.15 + progress * 0.85)})`, boxShadow: `0 0 ${4 + progress * 12}px ${heatColor(progress, 0.2 + progress * 0.45)}`, transition: 'width 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.5s' }} />
         </div>
-      </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ background: 'rgba(255,247,235,0.07)' }} role="progressbar" aria-valuemin={0} aria-valuemax={allSets.length} aria-valuenow={completedSets} aria-label="Fortschritt">
-        <div className="h-full rounded-full" style={active
-          ? { width: `${progress * 100}%`, background: `linear-gradient(90deg, ${heatColor(0.2)}, ${heatColor(0.15 + progress * 0.85)})`, boxShadow: `0 0 ${4 + progress * 12}px ${heatColor(progress, 0.2 + progress * 0.45)}`, transition: 'width 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.5s' }
-          : { width: `${progress * 100}%`, background: `linear-gradient(90deg, ${ACCENT}, #ffd38f)`, transition: 'width 0.5s cubic-bezier(0.22, 1, 0.36, 1)' }} />
-      </div>
-      {active && <div className="mt-3 flex gap-2">
-        <button type="button" onClick={() => setConfirm('discard')} className="tap h-11 rounded-xl px-4 text-[13px]" style={{ color: DIM, border: `1px solid ${BORDER}` }}>Verwerfen</button>
-        <button type="button" onClick={() => void startCompletion()} disabled={checkingCompletion || completing} className="tap flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-[13px] font-semibold disabled:opacity-60" style={FORGE_BUTTON}>{(checkingCompletion || completing) && <Loader2 size={15} className="animate-spin" />}Training beenden</button>
+        <button type="button" onClick={() => goTo(session.exercises.length)} aria-current={onWrapUp || undefined} className="tap hit relative session-flag" data-lit={allDone && !onWrapUp || undefined}><Flag size={13} />Beenden</button>
       </div>}
-      {!active && <div className="mt-3">
-        <button type="button" onClick={() => void toggleEditing()} className="tap flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[13px] font-semibold" style={editing ? { color: '#16130f', background: ACCENT } : { color: ACCENT, border: `1px solid ${ACCENT}55` }}>{editing ? <><Check size={15} />Fertig</> : <><Pencil size={15} />Gewichte & Wiederholungen bearbeiten</>}</button>
-        {editing && <p className="mt-1.5 text-center text-[10.5px]" style={{ color: 'rgba(242,236,226,0.32)' }}>Änderungen werden automatisch gespeichert · Coach-Ziele passen sich an</p>}
+      {!active && <div className="mt-4 px-1">
+        <SessionFacts session={session} now={now} />
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={(event) => setStory({ from: event.currentTarget.getBoundingClientRect() })} className="tap session-action"><Hammer size={15} />Story ansehen</button>
+          <button type="button" onClick={() => void toggleEditing()} className="tap session-action" data-on={editing || undefined}>
+            <SwapLabel id={editing ? 'done' : 'edit'} text={editing ? 'Fertig' : 'Bearbeiten'} icon={editing ? <Check size={16} strokeWidth={2.6} /> : <Pencil size={14} />} />
+          </button>
+        </div>
       </div>}
     </header>
-
-    {!active && !editing && <CompletionSummary session={session} onDone={() => navigate('/dashboard')} onStory={() => setStoryOpen(true)} />}
 
     {active && startCoachingError && !session.start_coaching && <div className="forge-msg-in flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.25)' }}>
       <p className="flex-1 text-[12px]" style={{ color: '#fca5a5' }}>{startCoachingError}</p>
@@ -939,30 +1000,35 @@ export default function ForgeSessionPage() {
     </div>}
 
     {/* ── exercise navigation ── */}
-    {activeExercise || onWrapUp ? <>
       <nav className="flex items-center gap-2" aria-label="Übungen">
         <button type="button" onClick={() => goTo(activeIndex - 1)} disabled={activeIndex === 0} aria-label="Vorherige Übung" className="tap flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-25" style={{ color: ACCENT, background: 'rgba(255,247,235,0.05)' }}><ChevronLeft size={22} /></button>
         <button type="button" onClick={() => setOverviewOpen(true)} className="tap flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-[13px]" style={{ color: TEXT, background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}>
-          {onWrapUp ? <><Flag size={15} style={{ color: ACCENT }} />Abschluss</> : <><ListOrdered size={15} style={{ color: ACCENT }} />Übung {activeIndex + 1} von {session.exercises.length}</>}
+          {onWrapUp ? <><Flag size={15} style={{ color: ACCENT }} />{active ? 'Abschluss' : 'Notiz'}</> : <><ListOrdered size={15} style={{ color: ACCENT }} />Übung {activeIndex + 1} von {session.exercises.length}</>}
           <span className="ml-1 flex items-center gap-1" aria-hidden="true">
             {session.exercises.map((exercise, index) => <span key={exercise.id} className="h-1.5 rounded-full" style={{ width: index === activeIndex ? 14 : 6, background: exerciseDone(exercise) ? (active ? heatColor(0.35 + (0.65 * (index + 1)) / session.exercises.length) : ACCENT) : index === activeIndex ? 'rgba(255,160,77,0.7)' : 'rgba(255,247,235,0.15)', transition: 'all 0.25s' }} />)}
             <span className="h-1.5 rounded-sm" style={{ width: onWrapUp ? 14 : 6, background: onWrapUp ? 'rgba(255,160,77,0.7)' : session.training_note || session.cardio_done ? ACCENT : 'transparent', border: `1px solid ${onWrapUp || session.training_note || session.cardio_done ? 'transparent' : 'rgba(255,247,235,0.25)'}`, transition: 'all 0.25s' }} />
           </span>
         </button>
-        <button type="button" onClick={() => goTo(activeIndex + 1)} disabled={activeIndex >= session.exercises.length} aria-label={isLastExercise ? 'Zum Abschluss' : 'Nächste Übung'} className="tap flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-25" style={{ color: ACCENT, background: 'rgba(255,247,235,0.05)' }}><ChevronRight size={22} /></button>
+        <button type="button" onClick={() => goTo(activeIndex + 1)} disabled={activeIndex >= session.exercises.length} aria-label={isLastExercise ? (active ? 'Zum Abschluss' : 'Zur Notiz') : 'Nächste Übung'} className="tap flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-25" style={{ color: ACCENT, background: 'rgba(255,247,235,0.05)' }}><ChevronRight size={22} /></button>
       </nav>
 
       {onWrapUp && <div key="wrap-up" className={slide === 'left' ? 'forge-slide-left' : 'forge-anim'}>
         <SessionWrapUp
           session={session}
           now={now}
+          active={active}
           editable={editable}
-          canComplete={active}
-          completing={checkingCompletion || completing}
+          finishing={finishing}
+          changes={planCheck?.structure === structure || finishing ? planCheck?.changes ?? null : null}
+          intoPlan={intoPlan}
+          finishButton={finishButton}
+          onIntoPlan={setIntoPlan}
+          onJump={goTo}
           onNoteChange={onTrainingNoteChange}
           onNoteBlur={() => { if (trainingNoteTimer.current) void flushSessionMeta(); }}
           onCardio={onCardio}
-          onComplete={() => void startCompletion()}
+          onFinish={() => void finish()}
+          onDiscard={() => setConfirm('discard')}
         />
       </div>}
 
@@ -971,7 +1037,7 @@ export default function ForgeSessionPage() {
         <div className="flex items-start gap-3 p-4 pb-4">
           <div className="min-w-0 flex-1">
             <h2 className="recap-display pt-1 text-[30px] leading-[1.02]" style={{ color: TEXT }}>{activeExercise.name}</h2>
-            {canPickProfile ? <button type="button" disabled={!active || exerciseBusy} onClick={() => setProfileSheetOpen(true)} className="tap mt-2.5 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium disabled:opacity-60" style={{ color: ACCENT, background: 'rgba(255,160,77,0.08)', border: `1px solid ${ACCENT}33` }}>
+            {canPickProfile && (active || activeExercise.machine_profile_name) ? <button type="button" disabled={!active || exerciseBusy} onClick={() => setProfileSheetOpen(true)} className="tap mt-2.5 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium disabled:opacity-60" style={{ color: ACCENT, background: 'rgba(255,160,77,0.08)', border: `1px solid ${ACCENT}33` }}>
               {exerciseBusy && <Loader2 size={12} className="animate-spin" />}{activeExercise.machine_profile_name ?? (profileOptions.length ? 'Gerät wählen' : 'Kein Geräteprofil')}<ChevronDown size={13} />
             </button> : <p className="mt-2 text-[12px]" style={{ color: DIM }}>{muscleLabel(activeExercise.primary_muscle_group)}</p>}
           </div>
@@ -1029,7 +1095,7 @@ export default function ForgeSessionPage() {
         </div>}
 
         {active && exerciseDone(activeExercise) && <div className="forge-msg-in px-3 pb-1 pt-3">
-          <button type="button" onClick={() => goTo(nextIndex)} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={FORGE_BUTTON}>{nextExercise ? `Weiter: ${nextExercise.name}` : 'Weiter: Abschluss & Notiz'}<ArrowRight size={17} /></button>
+          <button type="button" onClick={() => goTo(nextIndex)} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={FORGE_BUTTON}>{nextExercise ? `Weiter: ${nextExercise.name}` : 'Zum Abschluss'}<ArrowRight size={17} /></button>
         </div>}
 
         {activeExercise.source_exercise_id && <div className="px-3 pb-3 pt-3">
@@ -1053,12 +1119,11 @@ export default function ForgeSessionPage() {
           <p className="mt-1 text-[10.5px]" style={{ color: 'rgba(242,236,226,0.32)' }}>Der Coach sieht diese Notiz bei künftigen Vorschlägen.</p>
         </div>
       </section>}
-    </> : <div className="card-forge p-6 text-center text-[13px]" style={{ color: DIM }}>Diese Session hat noch keine Übungen.</div>}
 
-    {active && <button type="button" onClick={openAdd} className="card-forge tap flex h-12 w-full items-center justify-center gap-2 text-[13px] font-medium" style={{ color: ACCENT }}><CirclePlus size={16} />Übung hinzufügen</button>}
+    {active && (!onWrapUp || session.exercises.length === 0) && <button type="button" onClick={openAdd} className="card-forge tap flex h-12 w-full items-center justify-center gap-2 text-[13px] font-medium" style={{ color: ACCENT }}><CirclePlus size={16} />Übung hinzufügen</button>}
 
     {/* ── floating coach ── */}
-    {active && <button type="button" onClick={() => setChatOpen(true)} className="forge-fab tap fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] right-4 z-30 flex h-14 items-center gap-2 rounded-full pl-4 pr-5 text-[14px] font-semibold" style={{ color: ACCENT, background: 'rgba(30,24,18,0.94)', border: '1px solid rgba(255,160,77,0.38)', backdropFilter: 'blur(12px)', boxShadow: '0 10px 30px -8px rgba(0,0,0,0.7), 0 0 22px -8px rgba(255,140,40,0.5)' }} aria-label="Session-Coach öffnen">
+    {active && !onWrapUp && <button type="button" onClick={() => setChatOpen(true)} className="forge-fab tap fixed bottom-[calc(84px+env(safe-area-inset-bottom,0px))] right-4 z-30 flex h-14 items-center gap-2 rounded-full pl-4 pr-5 text-[14px] font-semibold" style={{ color: ACCENT, background: 'rgba(30,24,18,0.94)', border: '1px solid rgba(255,160,77,0.38)', backdropFilter: 'blur(12px)', boxShadow: '0 10px 30px -8px rgba(0,0,0,0.7), 0 0 22px -8px rgba(255,140,40,0.5)' }} aria-label="Session-Coach öffnen">
       {chatSending ? <Loader2 size={18} className="animate-spin" /> : <CoachIcon active size={20} />}Coach
     </button>}
 
@@ -1079,7 +1144,7 @@ export default function ForgeSessionPage() {
 
     {record && <RecordStrike key={record.id} record={record} />}
 
-    {storyOpen && session.status === 'completed' && <SessionStoryPlayer cover={storyCover(session)} load={loadStory} loadTexts={loadStoryTexts} onClose={closeStory} />}
+    {story && (finishing || session.status === 'completed') && <SessionStoryPlayer from={story.from} cover={storyCover(session)} load={loadStory} loadTexts={loadStoryTexts} onClose={closeStory} />}
 
     {menuOpen && activeExercise && <ForgeSheet label="Übungsoptionen" onClose={() => setMenuOpen(false)}>
       <p className="px-1 pb-3 text-[15px] font-semibold" style={{ color: TEXT }}>{activeExercise.name}</p>
@@ -1144,30 +1209,14 @@ export default function ForgeSessionPage() {
 
     {chatOpen && <SessionCoachSheet session={session} sending={chatSending} applyingId={applyingId} context={activeExercise?.name ?? null} onSend={sendChat} onApply={applyAction} onDismiss={dismissAction} onClose={() => setChatOpen(false)} />}
 
-    {completionChanges && <ForgeSheet label="Änderungen prüfen" closeOnBackdrop={false} onClose={() => { if (!completing) setCompletionChanges(null); }}>
-      <div className="p-1">
-        <div className="flex items-start justify-between gap-3">
-          <div><p className="text-[10px] uppercase tracking-[0.17em]" style={{ color: ACCENT }}>Vor dem Abschluss</p><h2 className="mt-1 text-[20px] font-semibold" style={{ color: TEXT }}>Plan anpassen?</h2><p className="mt-1 text-[12px] leading-relaxed" style={{ color: DIM }}>Diese Strukturänderungen kannst du in den Plan übernehmen. Gewichte und Wiederholungen bleiben in deiner Historie.</p></div>
-          <button type="button" onClick={() => setCompletionChanges(null)} disabled={completing} className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: DIM }} aria-label="Prüfung schließen"><X size={17} /></button>
-        </div>
-        <div className="mt-4 space-y-2">{completionChanges.changes.map((change, index) => <article key={`${change.kind}-${index}`} className="rounded-2xl p-3" style={{ background: 'rgba(255,247,235,0.035)', border: `1px solid ${BORDER}` }}><p className="text-[13px] font-medium" style={{ color: TEXT }}>{change.label}</p><p className="mt-1 text-[11px] leading-relaxed" style={{ color: DIM }}>{change.detail}</p></article>)}</div>
-        <div className="mt-5 space-y-2">
-          <button type="button" onClick={() => void complete(true)} disabled={completing || !completionChanges.can_apply} className="btn-forge h-12 w-full disabled:opacity-40">Training speichern & Plan anpassen</button>
-          <button type="button" onClick={() => void complete(false)} disabled={completing} className="tap h-12 w-full rounded-xl text-[13px] font-medium" style={{ color: TEXT, border: `1px solid ${BORDER}` }}>{completing ? 'Speichert…' : 'Nur Training speichern'}</button>
-          {!completionChanges.can_apply && <p className="text-center text-[11px]" style={{ color: DIM }}>Diese Änderungen können gerade nicht automatisch übernommen werden.</p>}
-        </div>
-      </div>
-    </ForgeSheet>}
-
     <ConfirmDialog
       open={confirm !== null}
-      busy={completing}
-      destructive={confirm !== 'complete'}
-      title={confirm === 'complete' ? 'Training abschließen?' : confirm === 'remove-exercise' ? 'Übung entfernen?' : 'Session verwerfen?'}
-      description={confirm === 'complete' ? 'Alle Eingaben sind gespeichert. Danach schreibt dir dein Coach ein kurzes Fazit.' : confirm === 'remove-exercise' ? `${activeExercise?.name ?? 'Die Übung'} und ihre eingetragenen Sätze werden aus dieser Session entfernt.` : 'Bereits eingetragene Sätze gehen verloren und können nicht wiederhergestellt werden.'}
-      confirmLabel={confirm === 'complete' ? 'Abschließen' : confirm === 'remove-exercise' ? 'Entfernen' : 'Verwerfen'}
+      destructive
+      title={confirm === 'remove-exercise' ? 'Übung entfernen?' : 'Training verwerfen?'}
+      description={confirm === 'remove-exercise' ? `${activeExercise?.name ?? 'Die Übung'} und ihre eingetragenen Sätze werden aus dieser Session entfernt.` : 'Bereits eingetragene Sätze gehen verloren und können nicht wiederhergestellt werden.'}
+      confirmLabel={confirm === 'remove-exercise' ? 'Entfernen' : 'Verwerfen'}
       onCancel={() => setConfirm(null)}
-      onConfirm={() => { if (confirm === 'complete') void complete(false); else if (confirm === 'remove-exercise') removeExercise(); else void discard(); }}
+      onConfirm={() => { if (confirm === 'remove-exercise') removeExercise(); else void discard(); }}
     />
-  </div>;
+  </div>}</PageLoad>;
 }

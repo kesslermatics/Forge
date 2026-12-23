@@ -426,6 +426,17 @@ def _serialize_exercise(
     }
 
 
+def plan_image_facts(plan: ForgeTrainingPlan) -> dict:
+    """What a page needs to keep the picture's place before it is loaded, and to know a new one."""
+    has_image = bool(plan.image_storage_key)
+    sized = has_image and plan.image_width and plan.image_height
+    return {
+        "has_image": has_image,
+        "image_ratio": round(plan.image_width / plan.image_height, 3) if sized else None,
+        "image_version": (plan.image_sha256 or "")[:12] or None if has_image else None,
+    }
+
+
 def _serialize_plan(
     plan: ForgeTrainingPlan,
     db: Session,
@@ -447,7 +458,7 @@ def _serialize_plan(
         "plan_type": plan.plan_type,
         "default_duration_minutes": plan.default_duration_minutes,
         "position": plan.position,
-        "has_image": bool(plan.image_storage_key),
+        **plan_image_facts(plan),
         "exercises": [
             {
                 "id": plan_exercise.id,
@@ -1003,6 +1014,7 @@ async def replace_plan_image(
 @router.get("/plans/{plan_id}/image")
 async def get_plan_image(
     plan_id: UUID,
+    v: str | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -1016,10 +1028,12 @@ async def get_plan_image(
         raise storage_unavailable_error(error)
     except FileNotFoundError:
         raise _not_found("Training plan image not found")
+    # The address names the picture's version, so the device may keep it: a new picture has a new address.
+    cache = "private, max-age=31536000, immutable" if v and v == (plan.image_sha256 or "")[:12] else "private, no-store, max-age=0"
     return Response(
         content=image_bytes,
         media_type=plan.image_content_type or "image/webp",
-        headers={"Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff"},
+        headers={"Cache-Control": cache, "Vary": "Authorization", "X-Content-Type-Options": "nosniff"},
     )
 
 

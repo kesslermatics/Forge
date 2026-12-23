@@ -1,103 +1,131 @@
-import { useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
-import ForgeSheet from '../ForgeSheet';
-import ConfirmDialog from '../ConfirmDialog';
+import { useRef, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import { createMealSlot, deleteMealSlot, renameMealSlot, reorderMealSlots, type MealSlot } from '../../api/api';
+import ConfirmDialog from '../ConfirmDialog';
+import FormSheet from '../form/FormSheet';
+import { Group } from '../form/fields';
+import SortableList, { DragHandle } from '../forge/SortableList';
+import { haptic } from '../navigation';
+import Collapse from './Collapse';
+import { useRowGlide } from './glide';
 import { SlotIcon } from './shared';
-import { BORDER, DIM, GOLD_METAL, ON_GOLD, SAND, SLOT_SUGGESTIONS, TEXT } from './trackUtils';
+import { DIM, FAINT, SAND, SLOT_SUGGESTIONS, TEXT } from './trackUtils';
 
 interface Props {
   slots: MealSlot[];
   onChange: (slots: MealSlot[]) => void;
+  /** A change has arrived on the server. */
+  onStored: () => void;
   onClose: () => void;
 }
 
-/** Create, rename, reorder and delete the user's own tracking slots. */
-export default function MealSlotsSheet({ slots, onChange, onClose }: Props) {
+/** How the day is divided: every name is a field, the grip sorts, a tap on a suggestion adds. All of it counts at once. */
+export default function MealSlotsSheet({ slots, onChange, onStored, onClose }: Props) {
   const [name, setName] = useState('');
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<MealSlot | null>(null);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const glide = useRowGlide(list);
+  // One after another, so a quick second change never overtakes the first.
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
 
   const taken = new Set(slots.map((slot) => slot.name.toLowerCase()));
   const suggestions = SLOT_SUGGESTIONS.filter((item) => !taken.has(item.toLowerCase()));
 
-  const run = async (key: string, action: () => Promise<void>) => {
-    setBusy(key); setError(null);
-    try { await action(); }
-    catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Das hat nicht geklappt.'); }
-    finally { setBusy(null); }
+  /** Shown already; stored in the background and put back if that fails. */
+  const store = (request: () => Promise<unknown>, before: MealSlot[]) => {
+    setError(null);
+    waiting.current += 1;
+    chain.current = chain.current.then(request).then(() => {
+      waiting.current -= 1;
+      if (!waiting.current) onStored();
+    }, (caught: unknown) => {
+      waiting.current -= 1;
+      haptic('warning');
+      onChange(before);
+      setError(caught instanceof Error ? caught.message : 'Das hat nicht geklappt.');
+    });
   };
 
-  const add = (value: string) => run('add', async () => {
+  const add = async (value: string) => {
     const trimmed = value.trim();
-    if (!trimmed) return;
-    const created = await createMealSlot(trimmed);
-    onChange([...slots, created]);
-    setName('');
-  });
+    if (!trimmed || adding) return;
+    setAdding(trimmed); setError(null);
+    try {
+      const created = await createMealSlot(trimmed);
+      haptic('success');
+      setFresh(created.id);
+      onChange([...slots, created]);
+      setName('');
+      onStored();
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : 'Das hat nicht geklappt.');
+    } finally { setAdding(null); }
+  };
 
-  const saveRename = (slot: MealSlot) => run(`rename-${slot.id}`, async () => {
-    const trimmed = editName.trim();
-    if (!trimmed || trimmed === slot.name) { setEditingId(null); return; }
-    const updated = await renameMealSlot(slot.id, trimmed);
-    onChange(slots.map((item) => item.id === slot.id ? updated : item));
-    setEditingId(null);
-  });
+  const rename = (slot: MealSlot, value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === slot.name) return;
+    onChange(slots.map((item) => (item.id === slot.id ? { ...item, name: trimmed } : item)));
+    store(() => renameMealSlot(slot.id, trimmed), slots);
+  };
 
-  const move = (index: number, delta: number) => run(`move-${index}`, async () => {
-    const target = index + delta;
-    if (target < 0 || target >= slots.length) return;
+  const reorder = (from: number, to: number) => {
     const next = [...slots];
-    [next[index], next[target]] = [next[target], next[index]];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
     onChange(next.map((slot, position) => ({ ...slot, position })));
-    await reorderMealSlots(next.map((slot) => slot.id));
-  });
+    store(() => reorderMealSlots(next.map((slot) => slot.id)), slots);
+  };
 
-  const remove = (slot: MealSlot) => run(`delete-${slot.id}`, async () => {
-    await deleteMealSlot(slot.id);
+  const remove = (slot: MealSlot) => {
+    haptic('delete');
+    glide();
     onChange(slots.filter((item) => item.id !== slot.id));
-  });
+    store(() => deleteMealSlot(slot.id), slots);
+  };
 
-  return <ForgeSheet tone="fuel" label="Mahlzeiten bearbeiten" onClose={onClose}>
-    <div className="p-1">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>Deine Struktur</p>
-          <h2 className="mt-1 text-[20px] font-semibold" style={{ color: TEXT }}>Mahlzeiten</h2>
-          <p className="mt-1 text-[11px]" style={{ color: DIM }}>Lege an, wie du deinen Tag einteilst. Einträge bleiben beim Löschen erhalten.</p>
+  return <>
+    <FormSheet tone="fuel" label="Mahlzeiten bearbeiten" title="Mahlzeiten" onClose={onClose} feedback={error ? { type: 'error', text: error } : null}>
+      <div>
+        <div ref={list} className="relative">
+          <SortableList className="space-y-2" items={slots} getKey={(slot) => slot.id} onReorder={reorder}
+            renderItem={(slot) => <div className={`flex items-center rounded-2xl pl-3.5 pr-1 ${slot.id === fresh ? 'forge-row-enter' : ''}`} style={{ background: '#211c14', boxShadow: 'inset 0 0 0 1px rgba(239,192,98,0.14)' }}>
+              <span className="shrink-0" style={{ color: SAND }}><SlotIcon name={slot.name} size={17} /></span>
+              <NameField key={slot.name} slot={slot} onSave={(value) => rename(slot, value)} />
+              <button type="button" data-nodrag onClick={() => setToDelete(slot)} aria-label={`${slot.name} löschen`} className="tap hit relative flex h-11 w-9 shrink-0 items-center justify-center rounded-xl" style={{ color: FAINT }}><Trash2 size={16} /></button>
+              {slots.length > 1 && <DragHandle label={slot.name} />}
+            </div>} />
         </div>
-        <button type="button" onClick={onClose} aria-label="Schließen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }}><X size={18} /></button>
+        {!slots.length && <p className="py-3 text-center text-[13px]" style={{ color: DIM }}>Womit teilst du deinen Tag ein?</p>}
+        <p className="mt-2.5 px-1 text-[12px] leading-relaxed" style={{ color: FAINT }}>Tipp auf einen Namen, um ihn zu ändern{slots.length > 1 ? ', und zieh am Griff für die Reihenfolge' : ''}.</p>
       </div>
 
-      <div className="mt-4 space-y-1.5">
-        {slots.map((slot, index) => <div key={slot.id} className="flex items-center gap-2 rounded-2xl p-2 pl-3" style={{ background: 'rgba(255,247,235,0.03)', border: `1px solid ${BORDER}` }}>
-          <span className="shrink-0" style={{ color: SAND }}><SlotIcon name={slot.name} size={16} /></span>
-          {editingId === slot.id
-            ? <form className="flex min-w-0 flex-1 items-center gap-1.5" onSubmit={(event) => { event.preventDefault(); void saveRename(slot); }}>
-              <input autoFocus value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={60} className="input-forge !py-2 text-[14px]" aria-label="Neuer Name" />
-              <button type="submit" aria-label="Namen speichern" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full relative hit" style={{ color: ON_GOLD, background: GOLD_METAL }}>{busy === `rename-${slot.id}` ? <Loader2 size={15} className="animate-spin" /> : <Check size={16} />}</button>
-            </form>
-            : <span className="min-w-0 flex-1 truncate text-[14px] font-medium" style={{ color: TEXT }}>{slot.name}</span>}
-          {editingId !== slot.id && <div className="flex shrink-0 items-center">
-            <button type="button" disabled={index === 0 || busy !== null} onClick={() => void move(index, -1)} aria-label={`${slot.name} nach oben`} className="tap flex h-9 w-9 items-center justify-center rounded-full disabled:opacity-25 relative hit" style={{ color: DIM }}><ArrowUp size={15} /></button>
-            <button type="button" disabled={index === slots.length - 1 || busy !== null} onClick={() => void move(index, 1)} aria-label={`${slot.name} nach unten`} className="tap flex h-9 w-9 items-center justify-center rounded-full disabled:opacity-25 relative hit" style={{ color: DIM }}><ArrowDown size={15} /></button>
-            <button type="button" onClick={() => { setEditingId(slot.id); setEditName(slot.name); }} aria-label={`${slot.name} umbenennen`} className="tap flex h-9 w-9 items-center justify-center rounded-full relative hit" style={{ color: SAND }}><Pencil size={14} /></button>
-            <button type="button" onClick={() => setToDelete(slot)} aria-label={`${slot.name} löschen`} className="tap flex h-9 w-9 items-center justify-center rounded-full relative hit" style={{ color: DIM }}><Trash2 size={14} /></button>
-          </div>}
-        </div>)}
-        {!slots.length && <p className="rounded-2xl px-4 py-5 text-center text-[12px]" style={{ color: DIM, border: `1px dashed ${BORDER}` }}>Noch keine Mahlzeiten angelegt.</p>}
+      <div>
+        <Group title="Neue Mahlzeit">
+          <div className="form-line pr-1.5">
+            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="z. B. Pre-Workout" aria-label="Name der neuen Mahlzeit" enterKeyHint="done" autoComplete="off"
+              className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[rgba(242,236,226,0.28)]" style={{ color: TEXT }}
+              onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void add(name); } }} />
+            <button type="button" onClick={() => void add(name)} disabled={!name.trim() || adding !== null} aria-label="Mahlzeit anlegen" className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40" style={{ color: SAND, background: 'rgba(239,192,98,0.12)', transition: 'opacity 0.2s ease-out, transform 0.16s cubic-bezier(0.23, 1, 0.32, 1)' }}><Plus size={18} /></button>
+          </div>
+        </Group>
+        <Collapse open={suggestions.length > 0}><div className="flex flex-wrap gap-2 pt-3">{suggestions.map((item) => <button key={item} type="button" disabled={adding !== null} onClick={() => void add(item)} className="tap hit relative flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px]"
+          style={{ color: TEXT, background: 'rgba(255,247,235,0.05)', opacity: adding === item ? 0.45 : 1 }}><Plus size={13} style={{ color: SAND }} />{item}</button>)}</div></Collapse>
       </div>
+    </FormSheet>
+    <ConfirmDialog open={toDelete !== null} destructive title={`„${toDelete?.name ?? ''}“ löschen?`} description="Was du darin getrackt hast, bleibt im Tagebuch und steht dann unter „Ohne Mahlzeit“." confirmLabel="Löschen" onCancel={() => setToDelete(null)} onConfirm={() => { const slot = toDelete; setToDelete(null); if (slot) remove(slot); }} />
+  </>;
+}
 
-      <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void add(name); }}>
-        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Neue Mahlzeit, z. B. Pre-Workout" className="input-forge text-[14px]" aria-label="Name der neuen Mahlzeit" />
-        <button type="submit" disabled={!name.trim() || busy !== null} className="btn-forge h-12 shrink-0 !px-4 disabled:opacity-40" aria-label="Mahlzeit anlegen">{busy === 'add' ? <Loader2 size={16} className="animate-spin" /> : <Plus size={17} />}</button>
-      </form>
-      {suggestions.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{suggestions.map((item) => <button key={item} type="button" disabled={busy !== null} onClick={() => void add(item)} className="tap flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] disabled:opacity-50 relative hit" style={{ color: TEXT, background: 'rgba(255,247,235,0.05)', border: `1px solid ${BORDER}` }}><Plus size={12} style={{ color: SAND }} />{item}</button>)}</div>}
-      {error && <p className="mt-3 rounded-xl px-3 py-2.5 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>}
-    </div>
-    <ConfirmDialog open={toDelete !== null} busy={busy !== null} destructive title={`„${toDelete?.name ?? ''}“ löschen?`} description="Bereits getrackte Lebensmittel bleiben im Tagebuch und erscheinen unter „Ohne Mahlzeit“." confirmLabel="Löschen" onCancel={() => setToDelete(null)} onConfirm={() => { const slot = toDelete; setToDelete(null); if (slot) void remove(slot); }} />
-  </ForgeSheet>;
+/** The name itself is the field; it is stored on leaving it. */
+function NameField({ slot, onSave }: { slot: MealSlot; onSave: (name: string) => void }) {
+  const [value, setValue] = useState(slot.name);
+  return <input data-nodrag value={value} onChange={(event) => setValue(event.target.value)} maxLength={60} aria-label={`Name von ${slot.name}`} enterKeyHint="done" autoComplete="off"
+    onBlur={() => { if (value.trim()) onSave(value); else setValue(slot.name); }}
+    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
+    className="h-[54px] min-w-0 flex-1 select-text bg-transparent pl-3 text-[16px] font-medium outline-none" style={{ color: TEXT, caretColor: SAND }} />;
 }

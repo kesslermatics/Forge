@@ -42,11 +42,13 @@ function buildSlides(cover: StoryCover, story: SessionStory | null, state: 'load
  * fetched while the story already plays. Without numbers (offline, server error) the cover leads straight
  * to the closing slide; without texts the story plays with the plain ones.
  */
-export default function SessionStoryPlayer({ cover, load, loadTexts, onClose }: {
+export default function SessionStoryPlayer({ cover, load, loadTexts, onClose, from }: {
   cover: StoryCover;
   load: () => Promise<SessionStory>;
   loadTexts?: () => Promise<SessionStoryTexts>;
   onClose: () => void;
+  /** The button it grows out of. */
+  from?: DOMRect | null;
 }) {
   // The phone's back button closes the story instead of leaving the page underneath.
   useBackDismiss(onClose);
@@ -107,5 +109,5 @@ export default function SessionStoryPlayer({ cover, load, loadTexts, onClose }: 
     story, state, onClose, strike, rankUps,
   ), [shownCover, story, state, onClose, arrivedAfter, textsAfter, strike, rankUps]);
 
-  return <StoryPlayer slides={slides} title={`Trainings-Story ${cover.name}`} onClose={onClose} />;
+  return <StoryPlayer slides={slides} title={`Trainings-Story ${cover.name}`} onClose={onClose} from={from} />;
 }

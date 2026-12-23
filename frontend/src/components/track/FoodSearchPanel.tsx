@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Clock3, History, Leaf, ListPlus, Loader2, Plus, Search, Sparkles, X } from 'lucide-react';
-import { getRecentFoods, searchFoods, type FoodSummary, type RecentFoods, type TrackContext } from '../../api/api';
+import { Check, Clock3, History, Leaf, ListPlus, Plus, Search, Sparkles, X } from 'lucide-react';
+import { searchFoods, type FoodSummary, type RecentFoods, type TrackContext } from '../../api/api';
+import { recentFoods } from '../../loading/pages';
+import { peekFresh } from '../../loading/fresh';
+import { loadPage } from '../../loading/usePageData';
 import { haptic } from '../navigation';
 import { useSwipe } from '../forge/useSwipe';
 import { ATTRIBUTION, BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, cacheSearch, cachedSearch, fmt, fmtAmount, foodKey, scaled } from './trackUtils';
@@ -133,7 +136,6 @@ function FoodRow({ item, state, onOpen, onQuickAdd, onSwipeAdd }: {
   </li>;
 }
 
-const recentCache = new Map<string, RecentFoods>();
 const scopeOf = (context: TrackContext) => `${context.slotId ?? 'unassigned'}|${context.date}`;
 
 /** Inline live search: this meal's habits and recent foods while empty, hybrid catalog search while typing. */
@@ -142,15 +144,16 @@ export default function FoodSearchPanel({ query, onQueryChange, onQuickAdd, onOp
   const searchable = trimmed.length >= 2;
   const scope = scopeOf(context);
   const [fetched, setFetched] = useState<{ q: string; items?: FoodSummary[]; error?: string } | null>(null);
-  const [recent, setRecent] = useState<RecentFoods | null>(() => recentCache.get(scope) ?? null);
+  const [recent, setRecent] = useState<RecentFoods | null>(() => peekFresh<RecentFoods>(recentFoods(context.slotId, context.date).key) ?? null);
   const [added, setAdded] = useState<Record<string, AddState>>({});
   const timers = useRef<Record<string, number>>({});
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let active = true;
-    getRecentFoods(context)
-      .then((data) => { recentCache.set(scope, data); if (active) setRecent(data); })
+    // What is on the screen stays: the list never changes under the finger.
+    loadPage(recentFoods(context.slotId, context.date))
+      .then((data) => { if (active) setRecent((current) => current ?? data); })
       .catch(() => { if (active) setRecent((current) => current ?? { items: [], basis: null }); });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,7 +214,7 @@ export default function FoodSearchPanel({ query, onQueryChange, onQuickAdd, onOp
     <p className="mt-1 text-[12px]" style={{ color: DIM }}>{text}</p>
   </div>;
 
-  const skeleton = <div className="space-y-2">{[0, 1, 2, 3].map((item) => <div key={item} className="forge-skeleton h-14 rounded-2xl" />)}</div>;
+  const skeleton = <div aria-hidden="true" className="space-y-2 pt-1">{[0, 1, 2, 3, 4].map((item) => <div key={item} className="page-breath h-[60px] rounded-2xl" style={{ animationDelay: `${item * 90}ms`, opacity: 1 - item * 0.16 }} />)}</div>;
 
   const idle = () => {
     if (recent == null) return skeleton;
@@ -230,9 +233,9 @@ export default function FoodSearchPanel({ query, onQueryChange, onQuickAdd, onOp
     </div>;
   };
 
-  return <section ref={sectionRef} className="forge-anim forge-d3 scroll-mt-[68px]" aria-label="Lebensmittel suchen">
-    <label className="flex h-[52px] items-center gap-2.5 rounded-2xl px-4" style={{ background: 'rgba(255,247,235,0.05)', border: `1px solid ${query ? `${SAND}66` : BORDER}`, transition: 'border-color 0.2s' }}>
-      {searching ? <Loader2 size={18} className="shrink-0 animate-spin" style={{ color: SAND }} /> : <Search size={18} className="shrink-0" style={{ color: query ? SAND : DIM }} />}
+  return <section ref={sectionRef} className="scroll-mt-[68px]" aria-label="Lebensmittel suchen">
+    <label className="track-search flex h-[52px] items-center gap-2.5 rounded-2xl px-4" data-searching={searching || undefined} style={{ background: 'rgba(255,247,235,0.05)', border: `1px solid ${query ? `${SAND}66` : BORDER}`, transition: 'border-color 0.2s' }}>
+      <Search size={18} className="shrink-0" style={{ color: query ? SAND : DIM, transition: 'color 0.2s ease-out' }} />
       <input ref={inputRef} value={query} onChange={(event) => onQueryChange(event.target.value)} onFocus={liftIntoView}
         type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
         placeholder="Lebensmittel oder Marke suchen" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none" style={{ color: TEXT }} aria-label="Lebensmittel suchen" />

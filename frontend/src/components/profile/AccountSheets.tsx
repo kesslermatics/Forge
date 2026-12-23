@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { KeyRound, Loader2, Plus, Trash2, Unplug } from 'lucide-react';
+import { KeyRound, Plus, Trash2, Unplug } from 'lucide-react';
 import { createPersonalApiKey, disconnectGoogleHealth, revokePersonalApiKey, startGoogleHealthConnection, updateUserProfile } from '../../api/api';
 import type { GoogleHealthStatus, PersonalApiKey, UserInfo } from '../../api/api';
 import ApiKeyCreatedDialog from '../ApiKeyCreatedDialog';
 import ConfirmDialog from '../ConfirmDialog';
-import { DIM, EMBER, EMBER_BG, FAINT, TEXT } from '../forge/workshop';
-import { EditSheet, Field, INPUT, INPUT_STYLE, LINE } from './ui';
+import FormSheet from '../form/FormSheet';
+import type { Feedback } from '../form/FormSheet';
+import { Group, NumberLine, TextLine } from '../form/fields';
+import { DIM, EMBER, FAINT, HOT, TEXT } from '../forge/workshop';
 import { parseNumber } from './format';
-import type { Feedback } from './ui';
 
 /** Name and height: the name greets you, the height feeds the energy estimates. */
 export function PersonSheet({ user, onSaved, onClose }: { user: UserInfo; onSaved: () => Promise<unknown>; onClose: () => void }) {
@@ -24,10 +25,12 @@ export function PersonSheet({ user, onSaved, onClose }: { user: UserInfo; onSave
     catch (caught: unknown) { setFeedback({ type: 'error', text: caught instanceof Error ? caught.message : 'Profil konnte nicht gespeichert werden.' }); setSaving(false); }
   };
 
-  return <EditSheet label="Über dich" title="Über dich" onClose={onClose} onSave={() => void submit()} saving={saving} feedback={feedback}>
-    <Field label="Vorname"><input value={firstName} maxLength={100} onChange={(event) => setFirstName(event.target.value)} placeholder="Wie soll dich Forge nennen?" className={INPUT} style={INPUT_STYLE} /></Field>
-    <Field label="Größe" unit="cm" hint="Für den Kalorienbedarf."><input inputMode="decimal" value={height} onChange={(event) => setHeight(event.target.value)} placeholder="z. B. 180" className={INPUT} style={INPUT_STYLE} /></Field>
-  </EditSheet>;
+  return <FormSheet title="Über dich" onClose={onClose} onSave={() => void submit()} saving={saving} feedback={feedback}>
+    <Group hint="Die Größe zählt für deinen Kalorienbedarf.">
+      <TextLine label="Vorname" value={firstName} onChange={setFirstName} maxLength={100} placeholder="Wie heißt du?" autoComplete="given-name" />
+      <NumberLine label="Größe" unit="cm" value={height} onChange={setHeight} placeholder="180" />
+    </Group>
+  </FormSheet>;
 }
 
 /** Recipes from Crave arrive in the Forge account with the same e-mail; this links one whose username is no e-mail. */
@@ -43,15 +46,14 @@ export function CraveSheet({ user, onSaved, onClose }: { user: UserInfo; onSaved
     catch (caught: unknown) { setFeedback({ type: 'error', text: caught instanceof Error ? caught.message : 'Die E-Mail konnte nicht gespeichert werden.' }); setSaving(false); }
   };
 
-  return <EditSheet label="Crave" title="Crave" onClose={onClose} onSave={() => void submit()} saving={saving} feedback={feedback}
+  return <FormSheet title="Crave" onClose={onClose} onSave={() => void submit()} saving={saving} feedback={feedback}
     intro={'In Crave gibt es bei jedem Rezept unter „Zutaten kopieren“ den Button „An Forge senden“. Das Rezept wartet dann hier auf Home, bis du es trackst.'}>
-    <Field label="E-Mail deines Crave-Kontos" hint={viaUsername
+    <Group title="Dein Crave-Konto" hint={viaUsername
       ? `Leer lassen, wenn es ${user.username} ist: Dann passt es schon.`
       : 'Nur nötig, weil dein Forge-Benutzername keine E-Mail ist.'}>
-      <input type="email" inputMode="email" autoComplete="email" value={email} maxLength={320} onChange={(event) => setEmail(event.target.value)}
-        placeholder={viaUsername ? user.username : 'name@beispiel.de'} className={INPUT} style={INPUT_STYLE} />
-    </Field>
-  </EditSheet>;
+      <TextLine label="E-Mail" type="email" inputMode="email" autoComplete="email" value={email} maxLength={320} onChange={setEmail} placeholder={viaUsername ? user.username : 'name@beispiel.de'} />
+    </Group>
+  </FormSheet>;
 }
 
 /** Finished workouts go to Google Health on their own once connected. */
@@ -72,8 +74,8 @@ export function GoogleHealthSheet({ status, onChanged, onClose }: { status: Goog
   };
 
   const reauth = status.status === 'reauthorization_required';
-  return <EditSheet label="Google Health" title="Google Health" onClose={onClose} feedback={feedback}
-    onSave={!status.configured ? undefined : status.connected ? undefined : () => void connect()} saving={busy} saveLabel={reauth ? 'Erneut verbinden' : 'Mit Google verbinden'}
+  return <FormSheet title="Google Health" onClose={onClose} feedback={feedback}
+    onSave={!status.configured ? undefined : status.connected ? undefined : () => void connect()} saving={busy} saveLabel={reauth ? 'Erneut verbinden' : 'Mit Google verbinden'} savingLabel="Öffnet Google …"
     intro={!status.configured
       ? 'Im Backend fehlen noch die OAuth-Zugangsdaten für Google.'
       : status.connected ? 'Abgeschlossene Workouts werden automatisch als Training in Google Health eingetragen.' : 'Verbinde dein Google-Konto, dann landen abgeschlossene Workouts automatisch in Google Health.'}>
@@ -83,9 +85,9 @@ export function GoogleHealthSheet({ status, onChanged, onClose }: { status: Goog
     </div>}
     {reauth && <p className="text-[12.5px]" style={{ color: '#fbbf24' }}>{status.last_error ?? 'Die Google-Freigabe muss erneuert werden.'}</p>}
     {status.connected && <button type="button" onClick={() => void disconnect()} disabled={busy} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold disabled:opacity-60" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.08)' }}>
-      {busy ? <Loader2 size={16} className="animate-spin" /> : <Unplug size={16} />}Trennen
+      <Unplug size={16} />{busy ? 'Trennt …' : 'Trennen'}
     </button>}
-  </EditSheet>;
+  </FormSheet>;
 }
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
@@ -118,28 +120,24 @@ export function ApiKeysSheet({ keys, onKeys, onClose }: { keys: PersonalApiKey[]
   const live = keys.filter((key) => !key.revoked_at);
   const revoked = keys.filter((key) => key.revoked_at);
   return <>
-    <EditSheet label="API-Schlüssel" title="API-Schlüssel" onClose={onClose} feedback={feedback}
+    <FormSheet title="API-Schlüssel" onClose={onClose} feedback={feedback}
       intro="Für MCP-Clients und andere Agenten. Ein Schlüssel hat vollen Zugriff auf deine Daten und läuft nicht ab.">
-      <div className="flex gap-2">
-        <input value={name} maxLength={100} onChange={(event) => setName(event.target.value)} placeholder="Name, z. B. Claude Desktop" aria-label="Name des Schlüssels" className={`${INPUT} min-w-0 flex-1`} style={INPUT_STYLE}
+      <div className="form-card"><div className="form-line">
+        <input value={name} maxLength={100} onChange={(event) => setName(event.target.value)} placeholder="Neuer Schlüssel, z. B. Claude Desktop" aria-label="Name des Schlüssels" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[rgba(242,236,226,0.28)]" style={{ color: TEXT }}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void create(); } }} />
-        <button type="button" onClick={() => void create()} disabled={creating || !name.trim()} aria-label="Schlüssel erstellen" className="tap flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl disabled:opacity-40" style={{ color: EMBER, background: EMBER_BG }}>
-          {creating ? <Loader2 size={17} className="animate-spin" /> : <Plus size={18} />}
-        </button>
-      </div>
-      {keys.length > 0 && <div className="overflow-hidden rounded-2xl" style={{ border: `1px solid ${LINE}` }}>
-        {[...live, ...revoked].map((key, index) => <div key={key.id} className="flex items-center gap-3 px-3.5 py-3" style={{ borderTop: index ? `1px solid ${LINE}` : 'none', opacity: key.revoked_at ? 0.5 : 1 }}>
+        <button type="button" onClick={() => void create()} disabled={creating || !name.trim()} aria-label="Schlüssel erstellen" className="tap hit relative -mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full disabled:opacity-45" style={{ color: HOT, background: 'rgba(255,154,60,0.14)' }}><Plus size={18} /></button>
+      </div></div>
+      {keys.length > 0 && <div className="form-card">
+        {[...live, ...revoked].map((key) => <div key={key.id} className="form-line" style={{ opacity: key.revoked_at || busyId === key.id ? 0.5 : 1, transition: 'opacity 0.2s ease-out' }}>
           <KeyRound size={16} className="shrink-0" style={{ color: key.revoked_at ? FAINT : EMBER }} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px]" style={{ color: TEXT }}>{key.name}</p>
             <p className="truncate text-[11.5px]" style={{ color: FAINT }}><span className="font-mono">{key.prefix}…</span> · {key.revoked_at ? 'widerrufen' : key.last_used_at ? `zuletzt ${when(key.last_used_at)}` : 'noch nie benutzt'}</p>
           </div>
-          {!key.revoked_at && <button type="button" onClick={() => setRevoking(key)} disabled={busyId === key.id} aria-label={`${key.name} widerrufen`} className="tap flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-40 relative hit" style={{ color: '#fca5a5' }}>
-            {busyId === key.id ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
-          </button>}
+          {!key.revoked_at && <button type="button" onClick={() => setRevoking(key)} disabled={busyId === key.id} aria-label={`${key.name} widerrufen`} className="tap hit relative -mr-1.5 flex h-10 w-10 items-center justify-center rounded-full" style={{ color: '#fca5a5' }}><Trash2 size={15} /></button>}
         </div>)}
       </div>}
-    </EditSheet>
+    </FormSheet>
     <ApiKeyCreatedDialog apiKey={created} onClose={() => setCreated(null)} />
     <ConfirmDialog open={revoking !== null} destructive busy={busyId !== null} title="Schlüssel widerrufen?" confirmLabel="Widerrufen"
       description={revoking ? `„${revoking.name}“ funktioniert danach sofort nicht mehr.` : ''}

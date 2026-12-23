@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Loader2, Minus, Pencil, Plus, Scale, Trash2 } from 'lucide-react';
-import { deleteWeight, getWeightClothing, saveWeight, type ClothingItem, type WeightMeasurement } from '../api/api';
+import { Minus, Pencil, Plus, Scale, Trash2 } from 'lucide-react';
+import { deleteWeight, saveWeight, type ClothingItem, type WeightMeasurement } from '../api/api';
 import { haptic } from './navigation';
 import { berlinToday } from './track/trackUtils';
+import { DrawnCheck } from './track/ActionButton';
+import Collapse from './track/Collapse';
+import SwapLabel from './track/SwapLabel';
 import ClothingIcon from './ClothingIcon';
 import ClothingEditorSheet from './ClothingEditorSheet';
 
@@ -12,8 +15,7 @@ const FAINT = 'rgba(242,236,226,0.32)';
 /** Forge colours: ember for the controls, hot metal for a value that is about to be saved. */
 const EMBER = '#ffb35c';
 const HOT = '#ffd38f';
-const EMBER_BG = 'rgba(255,154,60,0.09)';
-const EMBER_BORDER = 'rgba(255,154,60,0.22)';
+const HAIRLINE = 'rgba(255,247,235,0.07)';
 
 const AUTOSAVE_MS = 5_000;
 const PENDING_KEY = 'forge.pendingWeight';
@@ -33,13 +35,11 @@ const writePending = (value: Pending | null) => {
 };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
+/** As wide as its digits, so the unit stands right behind them. */
+const fieldWidth = (text: string) => `${Math.max(1, text.replace(/[.,]/g, '').length) * 0.655 + (/[.,]/.test(text) ? 0.32 : 0) + 0.04}em`;
 const format = (value: number) => value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 type Status = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
-
-// One request per page load, also under StrictMode's double effects; updated after editing.
-let clothingRequest: Promise<{ items: ClothingItem[] }> | null = null;
-const loadClothing = () => clothingRequest ??= getWeightClothing().catch((caught: unknown) => { clothingRequest = null; throw caught; });
 
 interface Props {
   /** Newest stored weighing (any day), or null when nothing was ever entered. */
@@ -48,6 +48,9 @@ interface Props {
   today: WeightMeasurement[];
   onSaved: (entry: WeightMeasurement) => void;
   onDeleted: () => void;
+  /** What can be subtracted from the reading; null hides the row. */
+  clothing: ClothingItem[] | null;
+  onClothing: (items: ClothingItem[]) => void;
   /** First thing in the morning: a heading asks for the weigh-in. */
   morning?: boolean;
 }
@@ -64,7 +67,7 @@ interface Props {
  * Below the stepper sit the user's clothing tiles (shorts, phone, ...). Once a weight was entered, a
  * tap subtracts that item from the value, a second tap adds it back; after saving all reset.
  */
-export default function WeightEntryCard({ latest, today: todayEntries, onSaved, onDeleted, morning = false }: Props) {
+export default function WeightEntryCard({ latest, today: todayEntries, onSaved, onDeleted, clothing, onClothing, morning = false }: Props) {
   const today = berlinToday();
   const savedToday = latest?.date === today;
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -74,8 +77,6 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
   const [text, setText] = useState<string | null>(null); // raw text while the field is being edited
   const [status, setStatus] = useState<Status>('idle');
   const [changeCount, setChangeCount] = useState(0);
-  const [clothing, setClothing] = useState<ClothingItem[] | null>(null);
-  const [clothingFailed, setClothingFailed] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [editorOpen, setEditorOpen] = useState(false);
   const value = draft ?? latest?.weight_kg ?? FALLBACK_KG;
@@ -153,12 +154,6 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
     haptic('tap');
   }
 
-  useEffect(() => {
-    let active = true;
-    loadClothing().then((result) => { if (active) setClothing(result.items); }).catch(() => { if (active) setClothingFailed(true); });
-    return () => { active = false; };
-  }, []);
-
   // A previous session may have ended before saving: send what is still pending.
   useEffect(() => {
     const pending = readPending();
@@ -227,10 +222,9 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
       onContextMenu={(event) => event.preventDefault()}
       onKeyDown={onKeyStep(direction)}
       aria-label={direction === 1 ? '0,1 Kilogramm mehr' : '0,1 Kilogramm weniger'}
-      className="tap flex h-14 w-14 shrink-0 select-none items-center justify-center rounded-2xl"
-      style={{ color: EMBER, background: EMBER_BG, border: `1px solid ${EMBER_BORDER}`, touchAction: 'none' }}
+      className="weight-step shrink-0"
     >
-      {direction === 1 ? <Plus size={22} /> : <Minus size={22} />}
+      {direction === 1 ? <Plus size={22} strokeWidth={2.2} /> : <Minus size={22} strokeWidth={2.2} />}
     </button>
   );
 
@@ -254,29 +248,25 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
   }
 
   const offsetKg = (clothing ?? []).filter((item) => selected.has(item.id)).reduce((sum, item) => sum + item.weight_g, 0) / 1000;
+  /** A new value is waiting to be saved: the card is hot and clothes can be taken off it. */
   const canPick = draft !== null;
 
-  const hint = (() => {
-    if (status === 'saving') return <><Loader2 size={11} className="animate-spin" />Speichert…</>;
-    if (status === 'error') return <span style={{ color: '#fca5a5' }}>Nicht gespeichert · neuer Versuch folgt</span>;
-    if (status === 'dirty') return <>Speichert automatisch{offsetKg > 0 ? ` · −${offsetKg.toLocaleString('de-DE', { maximumFractionDigits: 2 })} kg Kleidung` : ''}</>;
-    if (status === 'saved' || savedToday) return <><Check size={11} style={{ color: HOT }} />Heute gespeichert{todayEntries.length > 1 ? ` · ${todayEntries.length} Messungen` : ''}</>;
-    if (latest) {
-      const label = new Date(`${latest.date}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-      return <>Zuletzt gewogen am {label}</>;
-    }
-    return <>Trag dein erstes Gewicht ein</>;
+  const hint = ((): { id: string; text: string; icon?: React.ReactNode; color?: string } => {
+    if (status === 'saving') return { id: 'saving', text: 'Speichert…' };
+    if (status === 'error') return { id: 'error', text: 'Nicht gespeichert · neuer Versuch folgt', color: '#fca5a5' };
+    if (status === 'dirty') return { id: 'dirty', text: offsetKg > 0 ? `ohne ${offsetKg.toLocaleString('de-DE', { maximumFractionDigits: 2 })} kg Kleidung` : 'Speichert gleich von selbst' };
+    if (status === 'saved' || savedToday) return { id: 'saved', text: `Heute gespeichert${todayEntries.length > 1 ? ` · ${todayEntries.length} Messungen` : ''}`, icon: <span className="-mr-0.5 flex" style={{ color: HOT }}><DrawnCheck size={12} /></span> };
+    if (latest) return { id: 'latest', text: `Zuletzt gewogen am ${new Date(`${latest.date}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}` };
+    return { id: 'first', text: 'Trag dein erstes Gewicht ein' };
   })();
 
   return (
     <section className="forge-anim forge-d2" aria-label="Gewicht eintragen">
-      <div className="card-forge relative overflow-hidden p-2.5" style={status === 'dirty'
-        ? { borderColor: 'rgba(255,154,60,0.55)', boxShadow: '0 0 22px -8px rgba(255,122,26,0.55)' }
-        : morning ? { borderColor: 'rgba(255,154,60,0.3)' } : undefined}>
-        {morning && <p className="flex items-center gap-1.5 px-1.5 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: EMBER }}>
+      <div className="weight-card card-forge relative overflow-hidden px-3 pb-3 pt-4" data-hot={canPick} data-morning={morning}>
+        {morning && <p className="flex items-center justify-center gap-1.5 pb-2.5 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: EMBER }}>
           <Scale size={12} />Erst die Waage
         </p>}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {stepButton(-1)}
           <div className="min-w-0 flex-1 text-center">
             <div className="flex items-baseline justify-center gap-1">
@@ -289,41 +279,40 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
                 inputMode="decimal"
                 enterKeyHint="done"
                 aria-label="Gewicht in Kilogramm"
-                className="track-amount-input forge-number w-[118px] bg-transparent text-center text-[36px] outline-none"
-                style={{ color: draft !== null ? HOT : latest ? TEXT : FAINT, textShadow: draft !== null ? '0 0 14px rgba(255,170,60,0.45)' : 'none', transition: 'color 0.3s, text-shadow 0.3s' }}
+                className="track-amount-input forge-number box-content bg-transparent px-1 text-center text-[44px] leading-none outline-none"
+                style={{ width: fieldWidth(text ?? format(value)), color: canPick ? HOT : latest ? TEXT : FAINT, textShadow: canPick ? '0 0 18px rgba(255,170,60,0.5)' : 'none', transition: 'color 0.3s ease-out, text-shadow 0.3s ease-out' }}
               />
               <span className="text-[13px]" style={{ color: DIM }}>kg</span>
             </div>
-            <p className="mt-1.5 flex h-3.5 items-center justify-center gap-1 text-[10.5px]" style={{ color: DIM }} aria-live="polite">{hint}</p>
+            <div className="mt-1.5 h-4 text-[11.5px] leading-4 [&_.smart-swap>span]:gap-1.5" style={{ color: hint.color ?? DIM, transition: 'color 0.2s ease-out' }} aria-live="polite">
+              <SwapLabel id={hint.id} text={hint.text} icon={hint.icon} />
+            </div>
           </div>
           {stepButton(1)}
         </div>
-        {todayEntries.length > 0 && <div className="mt-2 flex flex-wrap justify-center gap-1.5" role="group" aria-label="Messungen heute">
-          {todayEntries.map((entry) => {
-            const armed = confirmId === entry.id;
-            return <button key={entry.id} type="button" onClick={() => void pressMeasurement(entry)}
-              aria-label={armed ? 'Messung löschen' : `Messung ${entry.time ?? ''} ${format(entry.weight_kg)} Kilogramm, zum Löschen zweimal tippen`}
-              className="tap flex h-8 items-center gap-1.5 rounded-full px-3 text-[11.5px] tabular-nums relative hit"
-              style={armed ? { color: '#fca5a5', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.35)' } : { color: DIM, background: EMBER_BG, border: `1px solid ${EMBER_BORDER}` }}>
-              {armed ? <><Trash2 size={12} />Löschen?</> : <>{entry.time && <span style={{ color: FAINT }}>{entry.time}</span>}<span style={{ color: TEXT }}>{format(entry.weight_kg)} kg</span></>}
-            </button>;
-          })}
-        </div>}
-        {!clothingFailed && <div className="mt-2.5 flex items-center gap-1.5">
-          {clothing === null ? <div className="forge-skeleton h-11 flex-1 rounded-xl" aria-hidden="true" /> : <>
-            <div className="flex min-w-0 flex-1 gap-1.5" role="group" aria-label="Kleidung abziehen">
-              {clothing.map((item) => {
-                const active = selected.has(item.id);
-                return <button key={item.id} type="button" onClick={() => toggleClothing(item)} disabled={!canPick} aria-pressed={active}
-                  aria-label={`${item.name}, ${item.weight_g} g abziehen`} title={`${item.name} · ${item.weight_g} g`}
-                  className="tap flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl disabled:opacity-35"
-                  style={active ? { color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' } : { color: EMBER, background: EMBER_BG, border: `1px solid ${EMBER_BORDER}` }}>
-                  <ClothingIcon icon={item.icon} size={19} />
-                </button>;
-              })}
-            </div>
-            <button type="button" onClick={() => setEditorOpen(true)} aria-label="Kleidung bearbeiten" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ color: DIM }}><Pencil size={16} /></button>
-          </>}
+
+        <Collapse open={todayEntries.length > 0}>
+          <div className="flex flex-wrap justify-center gap-1.5 pt-3" role="group" aria-label="Messungen heute">
+            {todayEntries.map((entry) => {
+              const armed = confirmId === entry.id;
+              return <button key={entry.id} type="button" onClick={() => void pressMeasurement(entry)}
+                aria-label={armed ? 'Messung löschen' : `Messung ${entry.time ?? ''} ${format(entry.weight_kg)} Kilogramm, zum Löschen zweimal tippen`}
+                className="weight-chip tap hit relative h-8 rounded-full px-3 text-[12px] tabular-nums" data-armed={armed}>
+                <SwapLabel id={armed ? 'armed' : 'value'} text={armed ? 'Löschen?' : `${format(entry.weight_kg)} kg`}
+                  icon={armed ? <Trash2 size={12} /> : entry.time ? <span style={{ color: FAINT }}>{entry.time}</span> : undefined} />
+              </button>;
+            })}
+          </div>
+        </Collapse>
+
+        {clothing && <div className="mt-3.5 flex items-center gap-1 pt-3" style={{ borderTop: `1px solid ${HAIRLINE}` }}>
+          <div className="flex min-w-0 flex-1 justify-around" role="group" aria-label="Kleidung abziehen">
+            {clothing.map((item) => <button key={item.id} type="button" onClick={() => toggleClothing(item)} disabled={!canPick} aria-pressed={selected.has(item.id)}
+              aria-label={`${item.name}, ${item.weight_g} g abziehen`} title={`${item.name} · ${item.weight_g} g`} className="weight-cloth">
+              <span><ClothingIcon icon={item.icon} size={21} /></span>
+            </button>)}
+          </div>
+          <button type="button" onClick={() => setEditorOpen(true)} aria-label="Kleidung bearbeiten" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: FAINT }}><Pencil size={16} /></button>
         </div>}
         {/* Countdown to the automatic save; restarts with every change. */}
         {status === 'dirty' && <span key={changeCount} className="weight-countdown absolute bottom-0 left-0 h-[3px]" style={{ background: 'linear-gradient(90deg, #ff7a1a, #ffd38f)', boxShadow: '0 0 8px rgba(255,140,40,0.7)', animationDuration: `${AUTOSAVE_MS}ms` }} aria-hidden="true" />}
@@ -331,8 +320,7 @@ export default function WeightEntryCard({ latest, today: todayEntries, onSaved, 
       {editorOpen && clothing && <ClothingEditorSheet
         items={clothing}
         onSaved={(items) => {
-          clothingRequest = Promise.resolve({ items });
-          setClothing(items);
+          onClothing(items);
           setSelected((current) => new Set(items.filter((item) => current.has(item.id)).map((item) => item.id)));
         }}
         onClose={() => setEditorOpen(false)}

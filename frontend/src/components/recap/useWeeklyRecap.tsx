@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Hammer } from 'lucide-react';
-import { decideRecapProposal, getLatestRecap, getRecap, markRecapSeen } from '../../api/api';
+import { decideRecapProposal, getRecap, markRecapSeen } from '../../api/api';
 import type { StoredRecap } from '../../api/api';
 import { BackDismiss } from '../navigation';
 import RecapPlayer from './RecapPlayer';
@@ -12,21 +12,24 @@ import { refreshNavStatus } from '../nav/useNavStatus';
  * Weekly and monthly recaps on the home screen: a glowing card while the newest one is unseen, afterwards
  * only the header button (`RecapHeaderButton`) that opens the archive. Playing a recap marks it seen.
  */
-export function useWeeklyRecap(onGoalsChanged?: () => void) {
-  const [latest, setLatest] = useState<StoredRecap | null>(null);
+export function useWeeklyRecap(newest: StoredRecap | null, onGoalsChanged?: () => void) {
+  // What was changed here (seen, decided) counts until the page itself brings a newer state.
+  const [changed, setChanged] = useState<{ from: StoredRecap | null; now: StoredRecap } | null>(null);
+  const latest = changed && changed.from === newest ? changed.now : newest;
+  const setLatest = useCallback((stored: StoredRecap) => {
+    if (newest?.id === stored.id) setChanged({ from: newest, now: stored });
+  }, [newest]);
   const [playing, setPlaying] = useState<StoredRecap | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [opening, setOpening] = useState(false);
   const [changedGoals, setChangedGoals] = useState(false);
 
-  useEffect(() => { getLatestRecap().then(setLatest).catch(() => { }); }, []);
-
   const play = useCallback((stored: StoredRecap) => {
     setPlaying(stored);
     if (!stored.seen) {
-      markRecapSeen(stored.id).then((seen) => { setLatest((current) => (current?.id === seen.id ? seen : current)); refreshNavStatus(); }).catch(() => { });
+      markRecapSeen(stored.id).then((seen) => { setLatest(seen); refreshNavStatus(); }).catch(() => { });
     }
-  }, []);
+  }, [setLatest]);
 
   const openById = useCallback(async (id: string) => {
     setOpening(true);
@@ -40,9 +43,9 @@ export function useWeeklyRecap(onGoalsChanged?: () => void) {
   const onDecision = useCallback(async (proposal: RecapProposal, accepted: boolean) => {
     if (!playing) return;
     const stored = await decideRecapProposal(playing.id, proposal.id, accepted);
-    setLatest((current) => (current?.id === stored.id ? stored : current));
+    setLatest(stored);
     if (accepted) setChangedGoals(true);
-  }, [playing]);
+  }, [playing, setLatest]);
 
   const close = useCallback(() => {
     setPlaying(null);

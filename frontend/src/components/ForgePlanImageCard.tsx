@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { ImagePlus, Loader2, Trash2, Upload } from 'lucide-react';
-import { deleteForgePlanImage, fetchForgePlanImage, uploadForgePlanImage } from '../api/api';
+import { deleteForgePlanImage, uploadForgePlanImage } from '../api/api';
 import type { ForgePlan } from '../api/api';
-import { forgetPlanImage } from './forge/planImageCache';
+import { cachedPlanImage, loadPlanImage } from './forge/planImageCache';
 
 const ACCENT = '#ff9a3c';
 const TEXT = '#f2ece0';
@@ -18,22 +18,20 @@ const validateImage = (file: File) => {
 
 export default function ForgePlanImageCard({ plan, onUpdated }: { plan: ForgePlan; onUpdated: (plan: ForgePlan) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [fetched, setFetched] = useState<{ of: string; url: string } | null>(null);
+  const version = `${plan.id}:${plan.image_version ?? ''}`;
+  const imageUrl = plan.has_image ? (fetched?.of === version ? fetched.url : cachedPlanImage(plan)) : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!plan.has_image) { setImageUrl(null); return; }
+    if (!plan.has_image) return;
     let active = true;
-    let objectUrl: string | null = null;
-    void fetchForgePlanImage(plan.id).then((blob) => {
-      objectUrl = URL.createObjectURL(blob);
-      if (active) setImageUrl(objectUrl);
-    }).catch((caught: unknown) => {
-      if (active) setError(caught instanceof Error ? caught.message : 'Bild konnte nicht geladen werden.');
-    });
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [plan.id, plan.has_image]);
+    loadPlanImage(plan).then((url) => { if (active) setFetched({ of: version, url }); })
+      .catch((caught: unknown) => { if (active) setError(caught instanceof Error ? caught.message : 'Bild konnte nicht geladen werden.'); });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` names the picture
+  }, [version, plan.has_image]);
 
   const selectImage = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.target;
@@ -44,9 +42,7 @@ export default function ForgePlanImageCard({ plan, onUpdated }: { plan: ForgePla
     try {
       validateImage(image);
       const form = new FormData(); form.append('image', image);
-      const updated = await uploadForgePlanImage(plan.id, form);
-      forgetPlanImage(plan.id);
-      onUpdated(updated);
+      onUpdated(await uploadForgePlanImage(plan.id, form));
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Bild konnte nicht gespeichert werden.');
     } finally { setBusy(false); }
@@ -54,7 +50,7 @@ export default function ForgePlanImageCard({ plan, onUpdated }: { plan: ForgePla
 
   const removeImage = async () => {
     setBusy(true); setError(null);
-    try { const updated = await deleteForgePlanImage(plan.id); forgetPlanImage(plan.id); onUpdated(updated); }
+    try { onUpdated(await deleteForgePlanImage(plan.id)); }
     catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Bild konnte nicht entfernt werden.'); }
     finally { setBusy(false); }
   };

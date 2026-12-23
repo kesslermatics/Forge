@@ -1,15 +1,12 @@
-import { useEffect, useState } from 'react';
-import { getRanks } from '../../api/api';
+import { useState } from 'react';
 import type { RankOverview } from '../../api/api';
 import Emblem from '../ranks/Emblem';
 import RanksSheet from '../ranks/RanksSheet';
 import { TIER_COLOR } from '../ranks/rankMath';
 
 /** The average rank on Home, between the name and the streak; a tap shows every rank. */
-export default function HomeRank() {
-  const [data, setData] = useState<RankOverview | null>(null);
+export default function HomeRank({ data }: { data: RankOverview | null }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => { getRanks().then(setData).catch(() => undefined); }, []);
   const overall = data?.enabled !== false ? data?.overall : null;
   if (!data || !overall) return null;
   return <>

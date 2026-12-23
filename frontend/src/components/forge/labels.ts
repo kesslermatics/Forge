@@ -70,7 +70,8 @@ export const relativeDays = (iso: string | null | undefined) => {
   if (days <= 0) return 'heute';
   if (days === 1) return 'gestern';
   if (days < 7) return `vor ${days} Tagen`;
-  if (days < 60) return `vor ${Math.round(days / 7)} Wochen`;
+  const weeks = Math.round(days / 7);
+  if (days < 60) return weeks === 1 ? 'vor 1 Woche' : `vor ${weeks} Wochen`;
   return `vor ${Math.round(days / 30)} Monaten`;
 };
 

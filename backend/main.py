@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.database import engine, Base
 from app.routes import auth, user
@@ -15,6 +16,7 @@ from app.routes import briefing as briefing_router
 from app.routes import forge as forge_router
 from app.routes import nutrition_tracking as nutrition_tracking_router
 from app.routes import goals as goals_router
+from app.routes import home as home_router
 from app.routes import recaps as recaps_router
 from app.routes import preferences as preferences_router
 from app.routes import ragnarok as ragnarok_router
@@ -191,6 +193,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Training plans and histories are large, repetitive JSON: about a tenth of the size on the way to the phone.
+# Event streams (coach, recognition, session preparation) are left alone by the middleware.
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
 # Remote Streamable HTTP MCP endpoint. The mounted app authenticates every
 # request with a personal Forge API key sent as Authorization: Bearer <key>.
@@ -204,6 +209,7 @@ app.include_router(briefing_router.router)
 app.include_router(forge_router.router)
 app.include_router(nutrition_tracking_router.router)
 app.include_router(goals_router.router)
+app.include_router(home_router.router)
 app.include_router(recaps_router.router)
 app.include_router(preferences_router.router)
 app.include_router(ragnarok_router.router)

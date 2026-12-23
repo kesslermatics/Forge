@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { UserRound } from 'lucide-react';
-import type { ConsistencyData, ForgeHome, ForgePlan, ForgeSession, TrackDay, WeightHistoryData, WeightHistoryEntry } from '../api/api';
+import type { ConsistencyData, ForgeHome, ForgeSession, HomePlan, TrackDay, WeightHistoryData, WeightHistoryEntry } from '../api/api';
 import ConsistencyDots from '../components/home/ConsistencyDots';
 import TrainingHero from '../components/home/TrainingHero';
 import NutritionToday from '../components/home/NutritionToday';
@@ -15,10 +15,10 @@ const day = (offset: number) => {
   return date.toISOString().slice(0, 10);
 };
 
-const ROUTINE = {
+const ROUTINE: HomePlan = {
   id: 'plan-push', name: 'Push A', description: 'Brust, Schultern, Trizeps. Schwer starten, sauber halten.', plan_type: 'workout',
-  default_duration_minutes: 70, position: 0, has_image: false, exercises: Array.from({ length: 5 }, (_, index) => ({ id: `e${index}` })),
-} as unknown as ForgePlan;
+  default_duration_minutes: 70, has_image: false, exercise_count: 5,
+};
 
 const ACTIVE = {
   id: 's-live', name: 'Push A', status: 'active',
@@ -41,7 +41,7 @@ const RECOVERY: ForgeHome['recovery'] = [
 type TrainingState = 'morning' | 'active' | 'done' | 'rest';
 type WeightState = 'on_track' | 'behind' | 'almost';
 
-const TRAINING: Record<TrainingState, { label: string; home: ForgeHome; routine: ForgePlan | null; active: ForgeSession | null; kcal: number }> = {
+const TRAINING: Record<TrainingState, { label: string; home: ForgeHome; routine: HomePlan | null; active: ForgeSession | null; kcal: number }> = {
   morning: { label: 'Morgens, Trainingstag', home: { today: TODAY, done_today: [], recovery: RECOVERY }, routine: ROUTINE, active: null, kcal: 420 },
   active: { label: 'Training läuft', home: { today: TODAY, done_today: [], recovery: RECOVERY }, routine: ROUTINE, active: ACTIVE, kcal: 1180 },
   done: { label: 'Nach dem Training', home: { today: TODAY, done_today: [{ id: 's-done', name: 'Push A', volume_kg: 8460, sets: 17, minutes: 71, records: 2 }], recovery: RECOVERY }, routine: ROUTINE, active: null, kcal: 1730 },

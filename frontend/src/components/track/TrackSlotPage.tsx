@@ -3,10 +3,16 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { ArrowLeft, Camera, Check, ChevronRight, MessageSquareText, ScanBarcode, Search, Trash2, Undo2 } from 'lucide-react';
 import ForgeToast, { ToastArea } from '../ForgeToast';
 import {
-  createTrackEntry, deleteTrackEntry, getMealSlots, getTrackDay, getTrackEntries, removeNutritionInbox, updateTrackEntry,
+  createTrackEntry, deleteTrackEntry, removeNutritionInbox, updateTrackEntry,
   type FoodDetail, type FoodSummary, type MealSlot, type NutritionGoals, type SmartTrackOption, type TrackEntry, type TrackFood, type TrackMacros,
 } from '../../api/api';
+import { putFresh } from '../../loading/fresh';
+import PageLoad from '../../loading/PageLoad';
+import { foodDayPage, foodPage } from '../../loading/pages';
+import type { FoodDay } from '../../loading/pages';
+import { usePageData } from '../../loading/usePageData';
 import { haptic, useGoBack } from '../navigation';
+import { useRowGlide } from './glide';
 import FoodSearchPanel from './FoodSearchPanel';
 import BarcodeScannerSheet from './BarcodeScannerSheet';
 import EntryEditSheet from './EntryEditSheet';
@@ -38,18 +44,17 @@ function minus(a: TrackMacros, b: TrackMacros): TrackMacros {
     sugar: a.sugar - b.sugar, fiber: a.fiber - b.fiber, saturated: a.saturated - b.saturated, salt: a.salt - b.salt };
 }
 
-async function fetchSlot(date: string, slotId: string | null): Promise<{ slot: MealSlot; entries: TrackEntry[]; day: DayBase | null } | { error: string }> {
-  try {
-    // The budget is a bonus: without the day summary the page still works.
-    const [slotData, entryData, dayData] = await Promise.all([getMealSlots(), getTrackEntries(date, slotId), getTrackDay(date).catch(() => null)]);
-    const slot = slotId ? slotData.items.find((item) => item.id === slotId) ?? null : { id: 'unassigned', name: 'Ohne Mahlzeit', position: -1 };
-    if (!slot) return { error: 'Diese Mahlzeit gibt es nicht mehr.' };
-    const mealAtLoad = dayData ? (slotId ? dayData.slots.find((item) => item.id === slotId)?.totals : dayData.unassigned.totals) : undefined;
-    const day = dayData ? { others: mealAtLoad ? minus(dayData.totals, mealAtLoad) : dayData.totals, goals: dayData.goals } : null;
-    return { slot, entries: entryData.items, day };
-  } catch (caught: unknown) {
-    return { error: caught instanceof Error ? caught.message : 'Einträge konnten nicht geladen werden.' };
-  }
+interface Meal { slot: MealSlot; entries: TrackEntry[]; day: DayBase }
+
+/** One meal out of the day; null when it no longer exists. */
+function mealFrom(food: FoodDay, slotId: string | null): Meal | null {
+  const slot = slotId ? food.slots.find((item) => item.id === slotId) : { id: 'unassigned', name: 'Ohne Mahlzeit', position: -1 };
+  if (!slot) return null;
+  const atLoad = slotId ? food.day.slots.find((item) => item.id === slotId)?.totals : food.day.unassigned.totals;
+  return {
+    slot, entries: food.entries.filter((entry) => (entry.slot_id ?? null) === slotId),
+    day: { others: atLoad ? minus(food.day.totals, atLoad) : food.day.totals, goals: food.day.goals },
+  };
 }
 
 type UndoText = { title: string; detail: string };
@@ -66,21 +71,36 @@ const pause = (ms: number) => new Promise<void>((resolve) => window.setTimeout(r
 interface MealSheetState { stage: 'input' | 'list'; kind: 'text' | 'photo'; photo: string | null; draft?: string }
 const addedText = (entry: TrackEntry): UndoText => ({ title: entry.name, detail: `${fmtAmount(entry.amount)} ${entry.unit} · ${fmt(entry.kcal)} kcal` });
 
+/** One meal: what is in it, and every way to add to it. The day page has loaded all of it already. */
 export default function TrackSlotPage() {
+  const { slotId = '' } = useParams();
+  const [params] = useSearchParams();
+  const date = isValidIsoDate(params.get('date')) ? params.get('date')! : berlinToday();
+  const goBack = useGoBack(`/nutrition/track${date === berlinToday() ? '' : `?date=${date}`}`);
+  const page = usePageData(foodDayPage(date));
+  const realSlotId = slotId === 'unassigned' ? null : slotId;
+  const gone = page.data !== undefined && !mealFrom(page.data, realSlotId);
+  return <div className="fuel relative">
+    <button type="button" onClick={goBack} aria-label="Zurück zur Tagesübersicht" className="tap absolute left-0 top-0 z-10 flex h-11 w-11 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
+    <PageLoad key={`${slotId}|${date}`} id="meal" data={gone ? undefined : page.data} error={gone ? 'Diese Mahlzeit gibt es nicht mehr.' : page.error} onRetry={gone ? undefined : page.retry} cards={[44, 104, 150, 66, 52, 300]}>
+      {(food) => <MealPage slotId={slotId} date={date} initial={mealFrom(food, realSlotId)!} reload={page.reload} food={food} />}
+    </PageLoad>
+  </div>;
+}
+
+function MealPage({ slotId, date, initial, food, reload }: { slotId: string; date: string; initial: Meal; food: FoodDay; reload: () => Promise<void> }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { slotId = '' } = useParams();
   const [params, setParams] = useSearchParams();
-  const date = isValidIsoDate(params.get('date')) ? params.get('date')! : berlinToday();
   const realSlotId = slotId === 'unassigned' ? null : slotId;
-  const dateQuery = date === berlinToday() ? '' : `?date=${date}`;
-  const goBack = useGoBack(`/nutrition/track${dateQuery}`);
   // The query lives in the URL, so coming back from a product restores the result list.
   const query = params.get('q') ?? '';
 
-  const [slot, setSlot] = useState<MealSlot | null>(null);
-  const [entries, setEntries] = useState<TrackEntry[] | null>(null);
-  const [dayBase, setDayBase] = useState<DayBase | null>(null);
+  const { slot, day: dayBase } = initial;
+  const [entries, setEntries] = useState<TrackEntry[]>(initial.entries);
+  // Asked again after something failed: what the server has counts.
+  const [seen, setSeen] = useState(food);
+  if (seen !== food) { setSeen(food); setEntries(initial.entries); }
   const [error, setError] = useState<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   // A recipe from Crave (banner on Home): its ingredients are recognised as soon as the page opens.
@@ -121,20 +141,9 @@ export default function TrackSlotPage() {
   // so the food list (and its + buttons) stays put under the finger for repeated adds.
   const panelRef = useRef<HTMLDivElement>(null);
   const panelTop = useRef<number | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const glide = useRowGlide(listRef);
   const holdPanel = () => { panelTop.current = panelRef.current?.getBoundingClientRect().top ?? null; };
-
-  const applyLoaded = useCallback((result: Awaited<ReturnType<typeof fetchSlot>>) => {
-    if ('error' in result) { setError(result.error); setEntries((current) => current ?? []); return; }
-    setError(null); setSlot(result.slot); setEntries(result.entries); setDayBase(result.day);
-  }, []);
-
-  const load = useCallback(() => fetchSlot(date, realSlotId).then(applyLoaded), [date, realSlotId, applyLoaded]);
-
-  useEffect(() => {
-    let active = true;
-    fetchSlot(date, realSlotId).then((result) => { if (active) applyLoaded(result); });
-    return () => { active = false; };
-  }, [date, realSlotId, applyLoaded]);
 
   useLayoutEffect(() => {
     const before = panelTop.current;
@@ -180,7 +189,7 @@ export default function TrackSlotPage() {
   const addEntry = async (food: TrackFood) => {
     const entry = await createTrackEntry({ date, slot_id: realSlotId, ...food });
     holdPanel();
-    setEntries((current) => [...(current ?? []), entry]);
+    setEntries((current) => [...current, entry]);
     markFresh(entry.id);
     return entry;
   };
@@ -192,8 +201,8 @@ export default function TrackSlotPage() {
 
   const removeEntry = async (entry: TrackEntry, offerUndo: boolean) => {
     setEditing(null);
-    holdPanel();
-    setEntries((current) => (current ?? []).filter((item) => item.id !== entry.id));
+    holdPanel(); glide();
+    setEntries((current) => current.filter((item) => item.id !== entry.id));
     try {
       await deleteTrackEntry(entry.id);
       haptic('delete');
@@ -201,7 +210,7 @@ export default function TrackSlotPage() {
       else setUndo(null);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Löschen fehlgeschlagen.');
-      void load();
+      void reload();
     }
   };
 
@@ -288,7 +297,7 @@ export default function TrackSlotPage() {
     const melt = inSheet && !failure && !unresolved.length && card != null && card.bottom > 0;
     if (melt) { if (card.top < 72) window.scrollBy({ top: card.top - 72, behavior: 'instant' }); } else holdPanel();
     if (done.length) {
-      setEntries((current) => [...(current ?? []), ...done]);
+      setEntries((current) => [...current, ...done]);
       markFresh(...done.map((entry) => entry.id));
       heldUndo.current.push(...done);
     }
@@ -359,11 +368,11 @@ export default function TrackSlotPage() {
     }
   };
 
-  const totals = sum(entries ?? []);
+  const totals = sum(entries);
   // The whole day, live: the other meals as loaded plus this meal as it changes.
-  const dayTotals = dayBase ? { kcal: dayBase.others.kcal + totals.kcal, protein: dayBase.others.protein + totals.protein,
-    carbs: dayBase.others.carbs + totals.carbs, fat: dayBase.others.fat + totals.fat } : null;
-  const stamp = useGoalStamps(date, dayTotals, dayBase?.goals ?? null, addedOnProduct);
+  const dayTotals = { kcal: dayBase.others.kcal + totals.kcal, protein: dayBase.others.protein + totals.protein,
+    carbs: dayBase.others.carbs + totals.carbs, fat: dayBase.others.fat + totals.fat };
+  const stamp = useGoalStamps(date, dayTotals, dayBase.goals, addedOnProduct);
   const tiles = [
     { key: 'search', icon: <Search size={19} />, label: 'Suche', active: true, disabled: false },
     { key: 'barcode', icon: <ScanBarcode size={19} />, label: 'Barcode', active: false, disabled: false },
@@ -374,18 +383,17 @@ export default function TrackSlotPage() {
   // Native scroll anchoring is off here; the layout effect above does it consistently (incl. iOS Safari).
   const listed = batch ?? basket.items;
   const basketShown = listed.length > 0;
-  const freshOrder = (entries ?? []).filter((entry) => fresh.has(entry.id)).map((entry) => entry.id);
-  return <div className={`fuel space-y-4 ${basketShown ? 'pb-24' : 'pb-10'}`} style={{ overflowAnchor: 'none' }}>
-    <header className="forge-anim flex items-center gap-3">
-      <button type="button" onClick={goBack} aria-label="Zurück zur Tagesübersicht" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
+  const freshOrder = entries.filter((entry) => fresh.has(entry.id)).map((entry) => entry.id);
+  return <div className={`space-y-4 ${basketShown ? 'pb-24' : 'pb-10'}`} style={{ overflowAnchor: 'none' }}>
+    <header className="flex min-h-11 items-center gap-3 pl-14">
       <div className="min-w-0 flex-1">
         <p className="text-[10px] uppercase tracking-[0.16em]" style={{ color: SAND }}>{date === berlinToday() ? 'Heute' : shortDate(date)}</p>
         <h1 className="flex items-center gap-2 truncate text-[23px] font-semibold leading-tight tracking-tight" style={{ color: TEXT }}>
-          <span className="shrink-0" style={{ color: SAND }}><SlotIcon name={slot?.name ?? ''} size={19} /></span><span className="truncate">{slot?.name ?? ' '}</span>
+          <span className="shrink-0" style={{ color: SAND }}><SlotIcon name={slot.name} size={19} /></span><span className="truncate">{slot.name}</span>
         </h1>
       </div>
       {/* With goals the strip below names this meal's kcal; without them it is shown here. */}
-      {!dayBase?.goals && <div className="shrink-0 text-right">
+      {!dayBase.goals && <div className="shrink-0 text-right">
         <p key={totals.kcal} className="track-number text-[22px] font-semibold leading-none tabular-nums" style={{ color: TEXT }}>{fmt(totals.kcal)}</p>
         <p className="mt-1 text-[10px]" style={{ color: DIM }}>kcal</p>
       </div>}
@@ -393,17 +401,16 @@ export default function TrackSlotPage() {
 
     {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
 
-    <section className="forge-anim forge-d1">
-      <MealBudgetStrip date={date} day={dayTotals ?? totals} meal={totals} goals={dayBase?.goals ?? null} mealName={slot?.name ?? 'Diese Mahlzeit'} />
+    <section>
+      <MealBudgetStrip date={date} day={dayTotals} meal={totals} goals={dayBase.goals} mealName={slot.name} />
     </section>
 
-    <section ref={trackedRef} className="card-forge forge-anim forge-d1 overflow-hidden">
+    <section ref={trackedRef} className="card-forge overflow-hidden">
       <div className="flex items-center justify-between px-4 pb-1 pt-3.5">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: DIM }}>Getrackt</h2>
-        {entries && entries.length > 0 && <span className="text-[11px]" style={{ color: FAINT }}>{entries.length}</span>}
+        {entries.length > 0 && <span className="text-[11px]" style={{ color: FAINT }}>{entries.length}</span>}
       </div>
-      {entries === null ? <div className="space-y-2 p-3">{[0, 1].map((item) => <div key={item} className="forge-skeleton h-12 rounded-xl" />)}</div>
-        : entries.length ? <ul className="pb-1.5">{entries.map((entry) => <li key={entry.id} className={fresh.has(entry.id) ? 'track-row-fresh' : 'forge-row-enter'} style={fresh.has(entry.id) ? { animationDelay: `${freshOrder.indexOf(entry.id) * FRESH_STAGGER_MS}ms` } : undefined}>
+      {entries.length ? <ul ref={listRef} className="relative pb-1.5">{entries.map((entry) => <li key={entry.id} data-row={entry.id} className={fresh.has(entry.id) ? 'track-row-fresh' : undefined} style={fresh.has(entry.id) ? { animationDelay: `${freshOrder.indexOf(entry.id) * FRESH_STAGGER_MS}ms` } : undefined}>
           <button type="button" onClick={() => { haptic('tap'); setEditing(entry); }} className="tap flex w-full items-center gap-3 px-4 py-2.5 text-left">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-medium" style={{ color: TEXT }}>{entry.name}</span>
@@ -413,10 +420,10 @@ export default function TrackSlotPage() {
             <ChevronRight size={15} className="shrink-0" style={{ color: FAINT }} />
           </button>
         </li>)}</ul>
-          : <p className="px-4 pb-4 pt-1 text-[12.5px] leading-relaxed" style={{ color: DIM }}>Noch nichts in {slot?.name ?? 'dieser Mahlzeit'}. Such unten ein Lebensmittel oder scanne einen Barcode.</p>}
+        : <p className="px-4 pb-4 pt-1 text-[12.5px] leading-relaxed" style={{ color: DIM }}>Noch nichts in {slot.name}. Such unten ein Lebensmittel oder scanne einen Barcode.</p>}
     </section>
 
-    <section className="forge-anim forge-d2 grid grid-cols-4 gap-2" aria-label="Wie möchtest du tracken?">
+    <section className="grid grid-cols-4 gap-2" aria-label="Wie möchtest du tracken?">
       {tiles.map((tile) => <button key={tile.key} ref={tile.key === 'voice' ? textTile : tile.key === 'camera' ? cameraTile : undefined} type="button" onClick={() => onTile(tile.key)} aria-disabled={tile.disabled || undefined}
         className="tap relative flex h-[66px] flex-col items-center justify-center gap-1.5 rounded-2xl"
         style={tile.active
@@ -431,7 +438,7 @@ export default function TrackSlotPage() {
     <input ref={cameraRef} type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onPhoto(file); }} aria-hidden="true" tabIndex={-1} />
 
     <div ref={panelRef}>
-      {slot && <FoodSearchPanel
+      <FoodSearchPanel
         context={{ slotId: realSlotId, date }}
         slotName={slot.name}
         inputRef={searchRef}
@@ -441,7 +448,7 @@ export default function TrackSlotPage() {
         onOpenFood={(item) => openFood(item.source, item.source_id)}
         onSwipeAdd={swipeAdd}
         swipeHint={!basketShown}
-      />}
+      />
     </div>
 
     {basketShown && <MealBasketBar ref={barRef} items={listed} bump={basketBump} busy={batch != null}
@@ -461,7 +468,7 @@ export default function TrackSlotPage() {
 
     {scanOpen && <BarcodeScannerSheet
       slotId={realSlotId}
-      onFound={(food: FoodDetail) => { setScanOpen(false); openFood(food.source, food.source_id, { state: { food }, replace: true }); }}
+      onFound={(found: FoodDetail) => { setScanOpen(false); const known = foodPage(found.source, found.source_id, realSlotId); putFresh(known.key, found, known); openFood(found.source, found.source_id, { replace: true }); }}
       onOpenSearch={() => { setScanOpen(false); window.setTimeout(() => searchRef.current?.focus(), 320); }}
       onClose={() => setScanOpen(false)}
     />}
@@ -475,8 +482,8 @@ export default function TrackSlotPage() {
       items={listed}
       leftovers={leftovers}
       minKcal={minKcal}
-      slotName={slot?.name ?? 'Diese Mahlzeit'}
-      remainingKcal={dayBase?.goals && dayTotals ? dayBase.goals.kcal - dayTotals.kcal : null}
+      slotName={slot.name}
+      remainingKcal={dayBase.goals ? dayBase.goals.kcal - dayTotals.kcal : null}
       progress={tracked ? 'tracked' : batch ? 'tracking' : 'open'}
       error={basketError}
       anchor={sheetAnchor}
@@ -502,7 +509,7 @@ export default function TrackSlotPage() {
       onSave={async (amount) => {
         const updated = await updateTrackEntry(editing.id, amount);
         haptic('success');
-        setEntries((current) => (current ?? []).map((item) => item.id === updated.id ? updated : item));
+        setEntries((current) => current.map((item) => item.id === updated.id ? updated : item));
         markFresh(updated.id);
         setEditing(null);
       }}

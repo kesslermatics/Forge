@@ -14,6 +14,9 @@
   -webkit-touch-callout: none;
 }
 
+/* The colour of the button the story grows out of; it burns off while the first page takes over. */
+.recap-flash { position: absolute; inset: 0; z-index: 10; pointer-events: none; opacity: 0; background: linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f); }
+
 .recap-stage {
   position: relative;
   width: 100%;

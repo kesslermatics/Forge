@@ -1,5 +1,5 @@
-import { Dumbbell, Flame, Hammer, Loader2, Moon } from 'lucide-react';
-import type { ForgeHome, ForgePlan, ForgeSession } from '../../api/api';
+import { Check, Flame, Hammer, Moon, Play } from 'lucide-react';
+import type { ForgeHome, ForgeSession, HomePlan } from '../../api/api';
 import ForgePlanImagePreview from '../ForgePlanImagePreview';
 import { heatColor } from '../forgeSession/heat';
 import { FORGE_BUTTON } from '../forgeSession/shared';
@@ -30,7 +30,7 @@ function ActiveCard({ session, onContinue, onDiscard, busy }: { session: ForgeSe
     </div>
     <p className="mt-2 text-[12px] tabular-nums" style={{ color: DIM }}>{done}/{sets.length} Sätze · sicher gespeichert</p>
     <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
-      <button type="button" onClick={onContinue} className="tap flex h-12 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={FORGE_BUTTON}><Dumbbell size={16} />Fortsetzen</button>
+      <button type="button" onClick={onContinue} className="tap flex h-12 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={FORGE_BUTTON}><Play size={15} fill="currentColor" />Fortsetzen</button>
       <button type="button" onClick={onDiscard} disabled={busy} className="tap h-12 rounded-xl px-4 text-[12px] font-medium disabled:opacity-50" style={{ color: DIM, border: `1px solid ${BORDER}` }}>Verwerfen</button>
     </div>
   </section>;
@@ -38,12 +38,12 @@ function ActiveCard({ session, onContinue, onDiscard, busy }: { session: ForgeSe
 
 /** Today's routine: name, what it is, and the start. */
 function PlannedCard({ routine, label, starting, onStart, onAlternative }: {
-  routine: ForgePlan; label: string; starting: boolean; onStart: () => void; onAlternative: () => void;
+  routine: HomePlan; label: string; starting: boolean; onStart: () => void; onAlternative: () => void;
 }) {
   const course = routine.plan_type === 'course';
   const meta = course
     ? `Kurs · ${routine.default_duration_minutes} Min. · ohne Tracking`
-    : `${routine.exercises.length} Übungen${routine.default_duration_minutes ? ` · ca. ${routine.default_duration_minutes} Min.` : ''}`;
+    : `${routine.exercise_count} ${routine.exercise_count === 1 ? 'Übung' : 'Übungen'}${routine.default_duration_minutes ? ` · ca. ${routine.default_duration_minutes} Min.` : ''}`;
   return <section className="card-forge forge-anim forge-d1 relative overflow-hidden p-5" aria-label="Training heute" style={{ borderColor: 'rgba(255,154,60,0.28)' }}>
     <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full" style={{ background: 'radial-gradient(closest-side, rgba(255,122,26,0.16), transparent)' }} />
     <div className="relative flex items-start gap-3">
@@ -56,15 +56,15 @@ function PlannedCard({ routine, label, starting, onStart, onAlternative }: {
       {routine.has_image && <ForgePlanImagePreview plan={routine} className="h-16 w-16 shrink-0 rounded-xl" />}
     </div>
 
-    <button type="button" onClick={onStart} disabled={starting} className="tap relative mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold disabled:opacity-70" style={FORGE_BUTTON}>
-      {starting ? <Loader2 size={16} className="animate-spin" /> : <Dumbbell size={16} />}{course ? 'Kurs als erledigt markieren' : 'Training starten'}
+    <button type="button" onClick={onStart} aria-busy={starting || undefined} className="tap forge-start relative mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={FORGE_BUTTON}>
+      {course ? <Check size={17} strokeWidth={2.6} /> : <Play size={15} fill="currentColor" />}{course ? 'Kurs als erledigt markieren' : 'Training starten'}
     </button>
     <button type="button" onClick={onAlternative} disabled={starting} className="tap relative mt-1.5 w-full rounded-xl py-2.5 text-[11.5px] font-medium" style={{ color: DIM, border: `1px solid ${BORDER}` }}>Alternatives Training</button>
   </section>;
 }
 
 /** After training: what was forged today and the way back into its story. */
-function DoneCard({ done, onStory, onAlternative }: { done: ForgeHome['done_today']; onStory: (id: string) => void; onAlternative: () => void }) {
+function DoneCard({ done, onStory, onAlternative }: { done: ForgeHome['done_today']; onStory: (id: string, from: DOMRect) => void; onAlternative: () => void }) {
   const last = done[done.length - 1];
   const volume = done.reduce((sum, item) => sum + item.volume_kg, 0);
   const records = done.reduce((sum, item) => sum + item.records, 0);
@@ -76,7 +76,7 @@ function DoneCard({ done, onStory, onAlternative }: { done: ForgeHome['done_toda
       {facts.map(([value, label]) => <div key={label} className="flex items-baseline gap-1.5"><dd className="forge-number text-[20px]" style={{ color: HOT }}>{value}</dd><dt className="text-[12px]" style={{ color: DIM }}>{label}</dt></div>)}
       {records > 0 && <div className="flex items-baseline gap-1.5"><dd className="forge-number text-[20px]" style={{ color: '#ffb35c', textShadow: '0 0 12px rgba(255,140,40,0.6)' }}>{records}</dd><dt className="text-[12px]" style={{ color: '#ffb35c' }}>{records === 1 ? 'Rekord' : 'Rekorde'}</dt></div>}
     </dl>
-    <button type="button" onClick={() => onStory(last.id)} className="tap mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={{ color: HOT, background: 'linear-gradient(160deg, #3a1d0c, #1d120a)', border: '1px solid rgba(255,170,80,0.4)' }}><Hammer size={16} />Trainings-Story ansehen</button>
+    <button type="button" onClick={(event) => onStory(last.id, event.currentTarget.getBoundingClientRect())} className="tap mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold" style={{ color: HOT, background: 'linear-gradient(160deg, #3a1d0c, #1d120a)', border: '1px solid rgba(255,170,80,0.4)' }}><Hammer size={16} />Trainings-Story ansehen</button>
     <button type="button" onClick={onAlternative} className="tap mt-1.5 w-full rounded-xl py-2.5 text-[11.5px] font-medium" style={{ color: DIM, border: `1px solid ${BORDER}` }}>Noch ein Training</button>
   </section>;
 }
@@ -130,17 +130,17 @@ function RestCard({ recovery, onAlternative }: { recovery: ForgeHome['recovery']
  * there is to beat, what was forged today, or a rest day with the recovery of the muscles.
  */
 export default function TrainingHero({ routine, rotation, active, home, starting, onStart, onAlternative, onContinue, onDiscard, onStory }: {
-  routine: ForgePlan | null;
+  routine: HomePlan | null;
   /** In rotation mode the routine is "next", not "today". */
   rotation: boolean;
   active: ForgeSession | null;
   home: ForgeHome | null;
   starting: boolean;
-  onStart: (routine: ForgePlan) => void;
+  onStart: (routine: HomePlan) => void;
   onAlternative: () => void;
   onContinue: () => void;
   onDiscard: () => void;
-  onStory: (sessionId: string) => void;
+  onStory: (sessionId: string, from: DOMRect) => void;
 }) {
   if (active) return <ActiveCard session={active} onContinue={onContinue} onDiscard={onDiscard} busy={starting} />;
   if (home?.done_today.length) return <DoneCard done={home.done_today} onStory={onStory} onAlternative={onAlternative} />;

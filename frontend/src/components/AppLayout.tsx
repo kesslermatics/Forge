@@ -1,15 +1,13 @@
-import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { getMe, logoutUser, isAuthenticated, ApiError } from '../api/api';
 import type { UserInfo } from '../api/api';
-import { Loader2 } from 'lucide-react';
 import { LanguageContext } from '../i18n';
 import type { Lang } from '../i18n';
 import BottomNav from './nav/BottomNav';
 import { isTabSwitch } from './nav/tabs';
 import { fetchPagesAhead } from '../lazyPage';
-
-const EMBER = '#ff9a3c';
+import { fromHome, warm } from '../loading/pages';
 
 const NAV_HEIGHT = 64;
 /** The tab bar plus the home-indicator strip of phones without a home button (0 on most Androids). */
@@ -46,8 +44,9 @@ function TabSwitchMarker() {
 
 /** New screens start at the top; going back restores where you were, like a native app. */
 function ScrollManager() {
-    const { key } = useLocation();
+    const { key, pathname } = useLocation();
     const navigationType = useNavigationType();
+    const shownPath = useRef(pathname);
 
     useEffect(() => {
         if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
@@ -61,7 +60,9 @@ function ScrollManager() {
     }, [key]);
 
     useLayoutEffect(() => {
-        if (navigationType === 'REPLACE') return; // query/date changes on the same screen keep their position
+        const sameScreen = shownPath.current === pathname;
+        shownPath.current = pathname;
+        if (navigationType === 'REPLACE' && sameScreen) return; // query/date changes keep their position
         const target = navigationType === 'POP' ? scrollPositions.get(key) ?? 0 : 0;
         if (target <= 0) { window.scrollTo(0, 0); return; }
         // Content may still be loading: retry for a moment until the page is tall enough.
@@ -73,7 +74,7 @@ function ScrollManager() {
         };
         attempt();
         return () => cancelAnimationFrame(frame);
-    }, [key, navigationType]);
+    }, [key, pathname, navigationType]);
 
     return null;
 }
@@ -105,56 +106,63 @@ function useKeyboardInset() {
     return keyboardOpen;
 }
 
+/** The name from the last visit: the greeting stands before the account has been asked for. */
+const NAME_KEY = 'forge.name';
+const nameOf = (user: UserInfo | null) => user?.first_name || user?.username || '';
+
 export default function AppLayout() {
     const navigate = useNavigate();
     const [user, setUser] = useState<UserInfo | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [rememberedName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
     const [loadFailed, setLoadFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [lang, setLang] = useState<Lang>('de');
     const keyboardOpen = useKeyboardInset();
-    const { pathname } = useLocation();
 
     // The other tabs' code follows once the first screen had the line to itself.
     useEffect(() => {
-        const timer = window.setTimeout(() => void fetchPagesAhead(), 2500);
+        const timer = window.setTimeout(() => {
+            // Then the two tabs used most have their data too, so the first tap opens them complete.
+            void fetchPagesAhead().then(() => ['/forge', '/nutrition/track'].forEach(warm));
+        }, 2500);
         return () => window.clearTimeout(timer);
     }, []);
 
     const refreshUser = async () => {
         const u = await getMe();
+        takeUser(u);
+        return u;
+    };
+    const takeUser = (u: UserInfo) => {
         setUser(u);
         setLang(u.language || 'de');
-        return u;
+        try { localStorage.setItem(NAME_KEY, nameOf(u)); } catch { /* storage unavailable */ }
     };
 
     useEffect(() => {
         if (!isAuthenticated()) { navigate('/login'); return; }
-        refreshUser()
-            .then(u => { setUser(u); setLoadFailed(false); })
+        // Home brings the account along with everything else.
+        fromHome((home) => home.me, getMe)
+            .then(u => { takeUser(u); setLoadFailed(false); })
             .catch((error: unknown) => {
                 // Nur bei ungültigem/abgelaufenem Token ausloggen, nicht bei Netzwerk-/Serverfehlern.
                 if (error instanceof ApiError && error.status === 401) { logoutUser(); navigate('/login'); }
                 else setLoadFailed(true);
-            })
-            .finally(() => setLoading(false));
+            });
     }, [attempt]); // eslint-disable-line
 
     if (loadFailed && !user) return <div className="min-h-dvh flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: '#16130f' }}>
         <p className="text-sm" style={{ color: 'rgba(255,247,235,0.6)' }}>Verbindung zum Server fehlgeschlagen.</p>
-        <button className="tap px-5 py-2.5 rounded-xl text-sm font-semibold" style={{ background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)', color: '#1d0f03' }} onClick={() => { setLoadFailed(false); setLoading(true); setAttempt(a => a + 1); }}>Erneut versuchen</button>
+        <button className="tap px-5 py-2.5 rounded-xl text-sm font-semibold" style={{ background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)', color: '#1d0f03' }} onClick={() => { setLoadFailed(false); setAttempt(a => a + 1); }}>Erneut versuchen</button>
     </div>;
 
     if (!isAuthenticated()) return <Navigate to="/login" replace />;
-
-    // Pages load their own data at once, side by side with the account. Only the settings show the account itself.
-    if (loading && pathname.startsWith('/settings')) return <div className="min-h-dvh flex items-center justify-center" style={{ background: '#16130f' }}><Loader2 className="w-7 h-7 animate-spin" style={{ color: EMBER }} /></div>;
 
     return <LanguageContext.Provider value={lang}>
         <ScrollManager />
         <TabSwitchMarker />
         <div className="min-h-dvh flex flex-col" style={{ background: '#16130f' }}>
-            <main className="flex-1 w-full max-w-2xl mx-auto px-4" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(7rem + env(safe-area-inset-bottom, 0px))' }}><Suspense fallback={null}><Outlet context={{ user, refreshUser }} /></Suspense></main>
+            <main className="flex-1 w-full max-w-2xl mx-auto px-4" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(7rem + env(safe-area-inset-bottom, 0px))' }}><Suspense fallback={null}><Outlet context={{ user, refreshUser, name: nameOf(user) || rememberedName }} /></Suspense></main>
             <BottomNav hidden={keyboardOpen} />
         </div>
     </LanguageContext.Provider>;

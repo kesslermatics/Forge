@@ -10,6 +10,7 @@ import { TABS, markTabSwitch, rememberPath, rememberedPath, tabOf } from './tabs
 import type { TabDef, TabId } from './tabs';
 import { useNavStatus } from './useNavStatus';
 import { ragnarokOn, usePreferences } from '../uiPreferences';
+import { warm } from '../../loading/pages';
 
 const LONG_PRESS_MS = 420;
 const MOVE_TOLERANCE_PX = 10;
@@ -68,6 +69,7 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
     if (target !== tab.root) navigate(tab.root);
     navigate(target);
   };
+  const prepare = (tab: TabDef) => { if (current?.id !== tab.id) warm(tab.id === 'home' && status.session ? tab.root : rememberedPath(tab)); };
   const press = (tab: TabDef) => {
     if (hasLeaveGuard()) requestLeave(() => open(tab));
     else open(tab);
@@ -99,7 +101,7 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
           return <TabButton key={tab.id} tab={tab} active={active} live={live} color={color} dot={dot}
             label={live && status.session ? <LiveClock startedAt={status.session.startedAt} /> : tab.label}
             ariaLabel={`${live ? 'Home, Training läuft' : tab.label}${dot ? ', neu' : ''}`}
-            onPress={() => press(tab)} onLongPress={(x) => { haptic('basket'); setMenu({ tab, x }); }} />;
+            onTouch={() => prepare(tab)} onPress={() => press(tab)} onLongPress={(x) => { haptic('basket'); setMenu({ tab, x }); }} />;
         })}
       </div>
     </nav>
@@ -108,9 +110,12 @@ export default function BottomNav({ hidden }: { hidden: boolean }) {
   </>;
 }
 
-function TabButton({ tab, active, live, color, dot, label, ariaLabel, onPress, onLongPress }: {
+function TabButton({ tab, active, live, color, dot, label, ariaLabel, onTouch, onPress, onLongPress }: {
   tab: TabDef; active: boolean; live: boolean; color: string; dot: boolean;
-  label: React.ReactNode; ariaLabel: string; onPress: () => void; onLongPress: (x: number) => void;
+  label: React.ReactNode; ariaLabel: string;
+  /** The finger went down: the page can already be asked for. */
+  onTouch: () => void;
+  onPress: () => void; onLongPress: (x: number) => void;
 }) {
   const timer = useRef<number | undefined>(undefined);
   const origin = useRef<{ x: number; y: number } | null>(null);
@@ -123,6 +128,7 @@ function TabButton({ tab, active, live, color, dot, label, ariaLabel, onPress, o
   const fire = () => { if (fired.current) return; fired.current = true; onLongPress(centre()); };
   const cancel = () => { window.clearTimeout(timer.current); origin.current = null; };
   const down = (event: ReactPointerEvent) => {
+    onTouch();
     fired.current = false;
     origin.current = { x: event.clientX, y: event.clientY };
     timer.current = window.setTimeout(fire, LONG_PRESS_MS);

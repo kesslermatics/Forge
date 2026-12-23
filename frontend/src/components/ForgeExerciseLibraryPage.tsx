@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Loader2, Plus, Search, Settings2, Trophy, X } from 'lucide-react';
-import { getForgeExercises, getForgeMachineProfiles, getForgePlanOverview, getForgePlans } from '../api/api';
+import { ChevronRight, Plus, Search, Settings2, Trophy, X } from 'lucide-react';
+import type { ForgeBestSet, ForgeExercise } from '../api/api';
+import PageLoad from '../loading/PageLoad';
+import { libraryPage, warmOn } from '../loading/pages';
+import type { LibraryData } from '../loading/pages';
+import { usePageData } from '../loading/usePageData';
 import { useGoBack } from './navigation';
-import type { ForgeBestSet, ForgeExercise, ForgePlan, ForgePlanOverview } from '../api/api';
 import ExerciseFormSheet from './forge/ExerciseFormSheet';
 import MuscleGlyph from './forge/MuscleGlyph';
+import PageHead from './forge/PageHead';
+import Collapse from './track/Collapse';
 import { FilterButton, FilterPanel, FilterSummary } from './forge/ExerciseFilter';
 import { EQUIPMENT, equipmentLabel, muscleGroupOf, muscleLabel, muscleOrder, relativeDays } from './forge/labels';
 import { DIM, EMBER, EMBER_BORDER, FAINT, HOT, TEXT } from './forge/workshop';
@@ -18,28 +23,28 @@ const setLabel = (best: ForgeBestSet) => (best.weight_kg ? `${kg(best.weight_kg)
  * map, when it was last trained and its record. The machine profiles live at the end of the list.
  */
 export default function ForgeExerciseLibraryPage() {
-  const navigate = useNavigate();
   const goBack = useGoBack('/forge');
-  const [exercises, setExercises] = useState<ForgeExercise[]>([]);
-  const [plans, setPlans] = useState<ForgePlan[]>([]);
-  const [overview, setOverview] = useState<ForgePlanOverview | null>(null);
-  const [profileCount, setProfileCount] = useState<number | null>(null);
+  const page = usePageData(libraryPage);
+  const [creating, setCreating] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const open = (exercise: ForgeExercise) => { setCreating(null); navigate(`/forge/exercises/${exercise.id}/history`); };
+  return <div className="space-y-4">
+    <PageHead title="Übungen" onBack={goBack}>
+      <button type="button" onClick={() => setCreating('')} disabled={!page.data} className="tap flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold" style={{ color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' }}><Plus size={16} />Neu</button>
+    </PageHead>
+    <PageLoad id="library" data={page.data} error={page.error} onRetry={page.retry} cards={[60, 230, 160, 230]} className="space-y-4">
+      {(data) => <Library data={data} onCreate={setCreating} />}
+    </PageLoad>
+    {creating !== null && page.data && <ExerciseFormSheet initialName={creating} library={page.data.exercises} onClose={() => setCreating(null)} onSaved={open} onUseExisting={open} />}
+  </div>;
+}
+
+function Library({ data: { exercises, plans, overview, profiles }, onCreate }: { data: LibraryData; onCreate: (name: string) => void }) {
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('');
   const [equipment, setEquipment] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-
-  useEffect(() => {
-    Promise.all([getForgeExercises(), getForgePlans()])
-      .then(([loadedExercises, loadedPlans]) => { setExercises(loadedExercises); setPlans(loadedPlans); })
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Übungen konnten nicht geladen werden.'))
-      .finally(() => setLoading(false));
-    getForgePlanOverview().then(setOverview).catch(() => undefined);
-    getForgeMachineProfiles().then((profiles) => setProfileCount(profiles.length)).catch(() => undefined);
-  }, []);
 
   const planUsage = useMemo(() => {
     const usage = new Map<string, number>();
@@ -61,16 +66,7 @@ export default function ForgeExerciseLibraryPage() {
   const matchCount = groups.reduce((sum, group) => sum + group.items.length, 0);
   const filterParts = [muscle && muscleLabel(muscle), equipment && equipmentLabel(equipment)].filter(Boolean) as string[];
 
-  if (loading) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" style={{ color: EMBER }} /></div>;
-
-  return <div className="space-y-4 forge-anim">
-    <header className="flex items-center gap-3">
-      <button type="button" onClick={goBack} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label="Zurück" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }}><ArrowLeft size={19} /></button>
-      <div className="min-w-0 flex-1"><h1 className="forge-display text-[34px]" style={{ color: TEXT }}>Übungen</h1></div>
-      <button type="button" onClick={() => setCreating(true)} className="tap flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold" style={{ color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' }}><Plus size={16} />Neu</button>
-    </header>
-    {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
-
+  return <>
     <div className="sticky top-[env(safe-area-inset-top,0px)] z-20 -mx-4 space-y-2 px-4 pb-2 pt-1" style={{ background: 'rgba(22,19,15,0.94)', backdropFilter: 'blur(12px)' }}>
       <div className="flex gap-2">
         <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3.5" style={{ background: 'rgba(255,247,235,0.04)', border: `1px solid ${EMBER_BORDER}` }}>
@@ -80,8 +76,7 @@ export default function ForgeExerciseLibraryPage() {
         </label>
         <FilterButton open={filterOpen} active={filterParts.length > 0} onClick={() => setFilterOpen(!filterOpen)} />
       </div>
-      {filterOpen && <FilterPanel muscles={muscles} equipment={equipmentOptions} muscle={muscle} equipmentValue={equipment}
-        onMuscle={(value) => setMuscle(value)} onEquipment={(value) => setEquipment(value)} />}
+      <Collapse open={filterOpen}><FilterPanel muscles={muscles} equipment={equipmentOptions} muscle={muscle} equipmentValue={equipment} onMuscle={setMuscle} onEquipment={setEquipment} /></Collapse>
       <FilterSummary parts={filterParts} count={matchCount} onClear={() => { setMuscle(''); setEquipment(''); }} />
     </div>
 
@@ -93,7 +88,7 @@ export default function ForgeExerciseLibraryPage() {
           const last = relativeDays(exercise.last_performance?.completed_at);
           const record = overview?.exercises[exercise.id]?.record ?? null;
           const meta = [equipmentLabel(exercise.equipment), last ? `zuletzt ${last}` : 'noch nie trainiert', usedIn ? `in ${usedIn} ${usedIn === 1 ? 'Tag' : 'Tagen'}` : null].filter(Boolean).join(' · ');
-          return <button key={exercise.id} type="button" onClick={() => navigate(`/forge/exercises/${exercise.id}/history`)} className="tap cv-auto flex w-full items-center gap-3 px-3 py-3 text-left" style={{ borderTop: index ? `1px solid ${EMBER_BORDER}` : 'none' }}>
+          return <button key={exercise.id} type="button" onClick={() => navigate(`/forge/exercises/${exercise.id}/history`)} {...warmOn(`/forge/exercises/${exercise.id}/history`)} className="tap flex w-full items-center gap-3 px-3 py-3 text-left" style={{ borderTop: index ? `1px solid ${EMBER_BORDER}` : 'none' }}>
             <MuscleGlyph primary={exercise.primary_muscle_group} secondary={exercise.secondary_muscle_groups} size={44} />
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 text-[14.5px] font-medium leading-snug" style={{ color: TEXT }}>{exercise.name}</span>
@@ -108,25 +103,17 @@ export default function ForgeExerciseLibraryPage() {
 
     {!matchCount && <div className="card-forge p-7 text-center">
       <p className="text-[13px]" style={{ color: DIM }}>{exercises.length ? 'Keine passende Übung.' : 'Noch keine Übungen angelegt.'}</p>
-      <button type="button" onClick={() => setCreating(true)} className="tap mt-3 inline-flex h-11 items-center gap-2 rounded-xl px-4 text-[13px] font-semibold" style={{ color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' }}><Plus size={15} />{query.trim() ? `„${query.trim()}“ anlegen` : 'Übung anlegen'}</button>
+      <button type="button" onClick={() => onCreate(query.trim())} className="tap mt-3 inline-flex h-11 items-center gap-2 rounded-xl px-4 text-[13px] font-semibold" style={{ color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' }}><Plus size={15} />{query.trim() ? `„${query.trim()}“ anlegen` : 'Übung anlegen'}</button>
     </div>}
 
     {/* Machines belong to the exercises: their weight steps are what the coach plans with. */}
-    <button type="button" onClick={() => navigate('/forge/machine-profiles')} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${EMBER_BORDER}` }}>
+    <button type="button" onClick={() => navigate('/forge/machine-profiles')} {...warmOn('/forge/machine-profiles')} className="tap flex w-full items-center gap-3 rounded-2xl p-3.5 text-left" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${EMBER_BORDER}` }}>
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ color: EMBER, background: 'rgba(255,154,60,0.1)' }}><Settings2 size={19} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14.5px] font-medium" style={{ color: TEXT }}>Geräteprofile{profileCount != null ? ` · ${profileCount}` : ''}</span>
+        <span className="block text-[14.5px] font-medium" style={{ color: TEXT }}>Geräteprofile{profiles != null ? ` · ${profiles}` : ''}</span>
         <span className="block text-[11.5px]" style={{ color: DIM }}>Gewichtsstufen deiner Maschinen und Kabelzüge</span>
       </span>
       <ChevronRight size={17} style={{ color: FAINT }} />
     </button>
-
-    {creating && <ExerciseFormSheet
-      initialName={matchCount ? '' : query.trim()}
-      library={exercises}
-      onClose={() => setCreating(false)}
-      onSaved={(saved) => { setCreating(false); navigate(`/forge/exercises/${saved.id}/history`); }}
-      onUseExisting={(existing) => { setCreating(false); navigate(`/forge/exercises/${existing.id}/history`); }}
-    />}
-  </div>;
+  </>;
 }

@@ -1,16 +1,30 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getRagnarokSummary } from '../../api/api';
+import { getHomeRagnarok } from '../../api/api';
 import type { RagnarokSummary } from '../../api/api';
 import { NIGHT, fmt, picture } from '../ragnarok/theme';
 
 const BLOOD = '#e0573a';
 
-/** Ragnarök on Home: the creature of the week, and a line only when something waits in the city. */
-export default function RagnarokCard() {
+/** Usual height of the card, held free while its answer is still on its way. */
+const PLACE_PX = 162;
+
+/**
+ * Ragnarök on Home: the creature of the week, and a line only when something waits in the city. It usually comes with
+ * the page; when it is late (`summary` undefined) its place stays free until it is there.
+ */
+export default function RagnarokCard({ summary: given }: { summary: RagnarokSummary | null | undefined }) {
   const navigate = useNavigate();
-  const [summary, setSummary] = useState<RagnarokSummary | null>(null);
-  useEffect(() => { getRagnarokSummary().then(setSummary).catch(() => undefined); }, []);
+  const [own, setOwn] = useState<RagnarokSummary | null | undefined>(undefined);
+  const late = given === undefined;
+  useEffect(() => {
+    if (!late) return;
+    let active = true;
+    getHomeRagnarok().then((value) => { if (active) setOwn(value); }).catch(() => { if (active) setOwn(null); });
+    return () => { active = false; };
+  }, [late]);
+  const summary = late ? own : given;
+  if (summary === undefined) return <div data-skeleton aria-hidden="true" className="page-ghost-line rounded-[24px]" style={{ height: PLACE_PX }} />;
   const beast = summary?.access ? summary.beast : null;
   if (!summary?.access || !beast || summary.pause) return null;          // a pause leaves Home alone
 
@@ -27,7 +41,7 @@ export default function RagnarokCard() {
 
   return <button type="button" onClick={() => navigate('/ragnarok')} aria-label={`Ragnarök: ${name}, ${fallen ? 'besiegt' : `noch ${fmt(left)} Leben`}`}
     className="tap forge-anim relative block w-full overflow-hidden rounded-[24px] px-5 py-4 text-left"
-    style={{ background: `radial-gradient(120% 90% at 85% 0%, rgba(224,87,58,0.16), transparent 60%), linear-gradient(180deg, ${NIGHT.raised}, ${NIGHT.base})`,
+    style={{ minHeight: PLACE_PX, background: `radial-gradient(120% 90% at 85% 0%, rgba(224,87,58,0.16), transparent 60%), linear-gradient(180deg, ${NIGHT.raised}, ${NIGHT.base})`,
       border: `1px solid ${NIGHT.line}`, color: NIGHT.text }}>
     {beast.image && <img src={picture(beast.image)} alt="" aria-hidden="true" className="pointer-events-none absolute -right-3 bottom-0 h-[118%] w-auto object-contain"
       style={{ opacity: fallen ? 0.3 : 0.85, filter: fallen ? 'grayscale(1)' : undefined, maskImage: 'linear-gradient(90deg, transparent, #000 35%)', WebkitMaskImage: 'linear-gradient(90deg, transparent, #000 35%)' }} />}

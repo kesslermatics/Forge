@@ -9,10 +9,10 @@ export function DrawnCheck({ size = 18 }: { size?: number }) {
 }
 
 /**
- * The one button of the tracking sheet. It stays in its place through every step and shows it: pressed, its gold drains
+ * The one button of a sheet (`ember` in the training area). It stays in its place through every step and shows it: pressed, its gold drains
  * and fills up again with each recognised food until it is the button for the next step.
  */
-export default function ActionButton({ ref, id, label, icon, progress = 1, working = false, disabled = false, onClick }: {
+export default function ActionButton({ ref, id, label, icon, progress = 1, working = false, disabled = false, type = 'button', tone, onClick }: {
   ref?: Ref<HTMLButtonElement>;
   /** Changes with the step; the label crossfades then. */
   id: string;
@@ -22,10 +22,12 @@ export default function ActionButton({ ref, id, label, icon, progress = 1, worki
   progress?: number;
   working?: boolean;
   disabled?: boolean;
-  onClick: () => void;
+  type?: 'button' | 'submit';
+  tone?: 'ember';
+  onClick?: () => void;
 }) {
   const face = <SwapLabel id={id} text={label} icon={icon} />;
-  return <button ref={ref} type="button" onClick={() => { if (!working) onClick(); }} disabled={disabled} aria-disabled={working || undefined} aria-busy={working || undefined} className="smart-action">
+  return <button ref={ref} type={type} data-tone={tone} onClick={(event) => { if (working) event.preventDefault(); else onClick?.(); }} disabled={disabled} aria-disabled={working || undefined} aria-busy={working || undefined} className="smart-action">
     <span className="smart-action-face">{face}</span>
     <span className="smart-action-face smart-action-gold" aria-hidden="true" style={{ clipPath: `inset(0 ${((1 - progress) * 100).toFixed(1)}% 0 0)` }}>{face}</span>
     {working && <span className="smart-action-sheen" aria-hidden="true" />}

@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Check, ChevronUp, ListPlus, Loader2 } from 'lucide-react';
+import { Check, ChevronUp, ListPlus } from 'lucide-react';
 import { haptic } from '../navigation';
 import { basketTotals, type BasketItem } from './basketStore';
 import { DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT, fmt } from './trackUtils';
@@ -33,8 +33,8 @@ export default function MealBasketBar({ ref, items, bump, busy, onOpen, onTrack 
           </span>
           <ChevronUp size={16} className="shrink-0" style={{ color: FAINT }} />
         </button>
-        <button type="button" onClick={onTrack} disabled={busy} className="tap flex h-11 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-[13.5px] font-semibold disabled:opacity-60" style={{ color: ON_GOLD, background: GOLD_METAL }}>
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={2.6} />}Tracken
+        <button type="button" onClick={() => { if (!busy) onTrack(); }} aria-busy={busy || undefined} className="tap forge-start flex h-11 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-[13.5px] font-semibold" style={{ color: ON_GOLD, background: GOLD_METAL }}>
+          <Check size={16} strokeWidth={2.6} />Tracken
         </button>
       </div>
     </div>

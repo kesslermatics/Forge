@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, Settings2 } from 'lucide-react';
 import {
-  createMealSlot, deleteTrackEntry, getMealSlots, getTrackDay, getTrackDayEntries, updateTrackEntry,
-  type MealSlot, type TrackDay, type TrackEntry,
+  createMealSlot, deleteTrackEntry, updateTrackEntry,
+  type MealSlot, type TrackEntry,
 } from '../../api/api';
+import PageLoad from '../../loading/PageLoad';
+import { foodDayPage, warmOn } from '../../loading/pages';
+import type { FoodDay } from '../../loading/pages';
+import { loadPage, usePageData } from '../../loading/usePageData';
 import { haptic } from '../navigation';
 import MealSlotsSheet from './MealSlotsSheet';
 import EntryEditSheet from './EntryEditSheet';
 import { DayBudgetCard } from './Budget';
 import { MacroPills, SlotIcon } from './shared';
+import Collapse from './Collapse';
 import CraveInboxBanner from './CraveInboxBanner';
 import { BORDER, CARBS, DIM, FAINT, FAT, GOLD_METAL, ON_GOLD, PROTEIN, SAND, SLOT_SUGGESTIONS, TEXT, berlinToday, clearTrackFlash, dayLabel, fmt, fmtAmount, isValidIsoDate, shiftDate, timeLabel } from './trackUtils';
 
@@ -53,13 +58,47 @@ function StatsLink({ onClick }: { onClick: () => void }) {
   </button>;
 }
 
+/** The shape of the page before it was ever open: the budget, then the meals. */
+const FIRST_CARDS = [176, 98, 98, 98];
+
 export default function TrackDayPage() {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const date = isValidIsoDate(params.get('date')) ? params.get('date')! : berlinToday();
-  const [day, setDay] = useState<TrackDay | null>(null);
-  const [slots, setSlots] = useState<MealSlot[] | null>(null);
-  const [entries, setEntries] = useState<TrackEntry[] | null>(null);
+  const page = usePageData(foodDayPage(date));
+  // A product added from this page's edit sheet has no meal page to show its toast.
+  useEffect(() => { clearTrackFlash(); }, []);
+  // The day before is the one looked at next: it is there before the arrow is pressed.
+  const shown = page.data?.day.date === date;
+  useEffect(() => {
+    if (!shown) return;
+    const timer = window.setTimeout(() => { void loadPage(foodDayPage(shiftDate(date, -1))).catch(() => undefined); }, 800);
+    return () => window.clearTimeout(timer);
+  }, [shown, date]);
+
+  const setDate = (value: string) => { haptic('tap'); setParams(value === berlinToday() ? {} : { date: value }, { replace: true }); };
+
+  return <div className="fuel space-y-4 pb-6">
+    <header className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-[12px] font-semibold" style={{ color: SAND }}>Ernährung</p>
+        <h1 className="forge-display truncate text-[32px]" style={{ color: TEXT }}>{dayLabel(date)}</h1>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <button type="button" onClick={() => setDate(shiftDate(date, -1))} aria-label="Vorheriger Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronLeft size={19} /></button>
+        <button type="button" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= berlinToday()} aria-label="Nächster Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-25 relative hit" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronRight size={19} /></button>
+      </div>
+    </header>
+    <Collapse open={date !== berlinToday()}><button type="button" onClick={() => setDate(berlinToday())} className="tap -mt-2 text-[12px] font-medium" style={{ color: SAND }}>Zu heute springen</button></Collapse>
+    <PageLoad id="food" data={page.data} error={page.error} onRetry={page.retry} cards={FIRST_CARDS}>
+      {(loaded) => <DayBody data={loaded} date={loaded.day.date} change={page.update} reload={page.reload} />}
+    </PageLoad>
+  </div>;
+}
+
+/** The budget of the day and its meals. */
+function DayBody({ data, date, change, reload }: { data: FoodDay; date: string; change: (next: (current: FoodDay) => FoodDay) => void; reload: () => Promise<void> }) {
+  const navigate = useNavigate();
+  const { day, slots, entries } = data;
   const [error, setError] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [creating, setCreating] = useState<string | null>(null);
@@ -70,22 +109,6 @@ export default function TrackDayPage() {
     haptic('tap');
     setUnfolded((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   };
-
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const [dayData, slotData, entryData] = await Promise.all([getTrackDay(date), getMealSlots(), getTrackDayEntries(date)]);
-      setDay(dayData); setSlots(slotData.items); setEntries(entryData.items);
-    } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'Der Tag konnte nicht geladen werden.');
-    }
-  }, [date]);
-
-  useEffect(() => { void load(); }, [load]);
-  // A product added from this page's edit sheet has no meal page to show its toast.
-  useEffect(() => { clearTrackFlash(); }, []);
-
-  const setDate = (value: string) => { haptic('tap'); setParams(value === berlinToday() ? {} : { date: value }, { replace: true }); };
   const slotUrl = (slotId: string) => `/nutrition/track/${slotId}${date === berlinToday() ? '' : `?date=${date}`}`;
   const openSlot = (slotId: string) => { haptic('tap'); navigate(slotUrl(slotId)); };
 
@@ -94,8 +117,8 @@ export default function TrackDayPage() {
     try {
       const created = await createMealSlot(name);
       haptic('success');
-      setSlots((current) => [...(current ?? []), created]);
-      void load();
+      change((current) => ({ ...current, slots: [...current.slots, created] }));
+      await reload();
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'Mahlzeit konnte nicht angelegt werden.');
     } finally { setCreating(null); }
@@ -103,42 +126,24 @@ export default function TrackDayPage() {
 
   const removeEntry = async (entry: TrackEntry) => {
     setEditing(null);
-    setEntries((current) => (current ?? []).filter((item) => item.id !== entry.id));
+    change((current) => ({ ...current, entries: current.entries.filter((item) => item.id !== entry.id) }));
     try { await deleteTrackEntry(entry.id); haptic('delete'); }
     catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Löschen fehlgeschlagen.'); }
-    void load();
+    void reload();
   };
 
-  const daySlots = day?.slots ?? [];
-  const loading = !day || !slots || !entries;
-  const groups = slots && entries ? feedGroups(slots, entries) : [];
+  const groups = feedGroups(slots, entries);
   const foodsOf = new Map(groups.map((group) => [group.id, group.entries]));
   // One card per meal, plus "Ohne Mahlzeit" when something was tracked without one.
   const meals = [
-    ...daySlots.map((slot) => ({ id: slot.id, name: slot.name, totals: slot.totals, count: slot.entry_count })),
-    ...(day && day.unassigned.entry_count > 0 ? [{ id: 'unassigned', name: 'Ohne Mahlzeit', totals: day.unassigned.totals, count: day.unassigned.entry_count }] : []),
+    ...day.slots.map((slot) => ({ id: slot.id, name: slot.name, totals: slot.totals, count: slot.entry_count })),
+    ...(day.unassigned.entry_count > 0 ? [{ id: 'unassigned', name: 'Ohne Mahlzeit', totals: day.unassigned.totals, count: day.unassigned.entry_count }] : []),
   ];
 
-  return <div className="fuel space-y-4 pb-6">
-    <header className="forge-anim flex items-center gap-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-semibold" style={{ color: SAND }}>Ernährung</p>
-        <h1 className="forge-display truncate text-[32px]" style={{ color: TEXT }}>{dayLabel(date)}</h1>
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <button type="button" onClick={() => setDate(shiftDate(date, -1))} aria-label="Vorheriger Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full relative hit" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronLeft size={19} /></button>
-        <button type="button" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= berlinToday()} aria-label="Nächster Tag" className="tap flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-25 relative hit" style={{ color: SAND, background: 'rgba(255,247,235,0.05)' }}><ChevronRight size={19} /></button>
-      </div>
-    </header>
-    <CraveInboxBanner />
-    {date !== berlinToday() && <button type="button" onClick={() => setDate(berlinToday())} className="tap -mt-2 text-[12px] font-medium" style={{ color: SAND }}>Zu heute springen</button>}
-
-    {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
-
-    {loading ? <div className="space-y-3">
-      <div className="forge-skeleton h-[132px] rounded-3xl" />
-      {[0, 1, 2].map((item) => <div key={item} className="forge-skeleton h-[72px] rounded-2xl" />)}
-    </div> : <>
+  return <>
+    <CraveInboxBanner initial={{ items: data.inbox, slots }} />
+    <Collapse open={Boolean(error)}><div className="pb-4"><p role="alert" className="rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p></div></Collapse>
+    <div className="space-y-4">
       <DayBudgetCard date={date} totals={day.totals} goals={day.goals} entryCount={day.entry_count} />
 
       {slots.length > 0 ? <section className="space-y-2">
@@ -146,7 +151,7 @@ export default function TrackDayPage() {
           const foods = foodsOf.get(meal.id) ?? [];
           const open = unfolded.has(meal.id);
           return <div key={meal.id} className="card-forge forge-anim overflow-hidden" style={{ animationDelay: `${0.08 + index * 0.04}s` }}>
-            <button type="button" onClick={() => openSlot(meal.id)} className="tap flex w-full items-center gap-3 p-3.5 text-left">
+            <button type="button" onClick={() => openSlot(meal.id)} {...warmOn(slotUrl(meal.id))} className="tap flex w-full items-center gap-3 p-3.5 text-left">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ color: SAND, background: 'rgba(239,192,98,0.1)' }}><SlotIcon name={meal.id === 'unassigned' ? '' : meal.name} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold" style={{ color: TEXT }}>{meal.name}</span>
@@ -166,7 +171,7 @@ export default function TrackDayPage() {
                 <ChevronDown size={14} style={{ color: SAND, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
               </button>
               {/* Timeline: a hairline links the foods of one meal. */}
-              {open && <ul className="forge-expand relative pb-2">
+              <Collapse open={open}><ul className="relative pb-2">
                 <span className="absolute bottom-4 left-[29px] top-1 w-px" style={{ background: `linear-gradient(${SAND}55, ${SAND}08)` }} aria-hidden="true" />
                 {foods.map((entry) => <li key={entry.id}>
                   <button type="button" onClick={() => { haptic('tap'); setEditing(entry); }} className="tap relative flex w-full items-start gap-3 py-2 pl-[25px] pr-4 text-left">
@@ -184,7 +189,7 @@ export default function TrackDayPage() {
                     </span>
                   </button>
                 </li>)}
-              </ul>}
+              </ul></Collapse>
             </>}
           </div>;
         })}
@@ -199,10 +204,9 @@ export default function TrackDayPage() {
         <button type="button" onClick={() => setManageOpen(true)} className="tap mt-3 text-[12px] font-medium" style={{ color: SAND }}>Eigene Mahlzeit anlegen</button>
       </section>}
       {slots.length === 0 && <StatsLink onClick={() => { haptic('tap'); navigate('/nutrition'); }} />}
+    </div>
 
-    </>}
-
-    {manageOpen && slots && <MealSlotsSheet slots={slots} onChange={(next) => { setSlots(next); void load(); }} onClose={() => setManageOpen(false)} />}
+    {manageOpen && <MealSlotsSheet slots={slots} onChange={(next) => change((current) => ({ ...current, slots: next }))} onStored={() => void reload()} onClose={() => setManageOpen(false)} />}
     {editing && <EntryEditSheet
       entry={editing}
       onClose={() => setEditing(null)}
@@ -214,10 +218,10 @@ export default function TrackDayPage() {
       onSave={async (amount) => {
         const updated = await updateTrackEntry(editing.id, amount);
         haptic('success');
-        setEntries((current) => (current ?? []).map((item) => item.id === updated.id ? updated : item));
+        change((current) => ({ ...current, entries: current.entries.map((item) => item.id === updated.id ? updated : item) }));
         setEditing(null);
-        void load();
+        void reload();
       }}
     />}
-  </div>;
+  </>;
 }

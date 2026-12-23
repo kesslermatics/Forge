@@ -9,9 +9,11 @@ import './index.css'
 import App from './App.tsx'
 import { cleanupLegacyBrowserState } from './legacyAppCleanup.ts'
 import { reloadOnMissingPage } from './lazyPage.ts'
+import { forgetOnReturn } from './loading/fresh.ts'
 
 void cleanupLegacyBrowserState()
 reloadOnMissingPage()
+forgetOnReturn()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

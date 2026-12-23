@@ -1,104 +1,102 @@
-import { Check, Flag, HeartPulse, Loader2 } from 'lucide-react';
-import type { ForgeSession } from '../../api/api';
-import { BORDER, DIM, FORGE_BUTTON, FAINT, ACCENT, TEXT, exerciseDone, formatClock, haptic } from './shared';
+import type { Ref } from 'react';
+import { Check, ChevronRight } from 'lucide-react';
+import type { ForgePlanChanges, ForgeSession } from '../../api/api';
+import { Area, Group, Segment, SwitchLine } from '../form/fields';
+import ActionButton from '../track/ActionButton';
+import Collapse from '../track/Collapse';
+import SessionFacts from './SessionFacts';
+import { DIM, FAINT, TEXT, exerciseDone } from './shared';
 
-const CARDIO_MINUTES = [10, 15, 20, 30, 45, 60];
+const CARDIO_MINUTES = ['10', '15', '20', '30', '45', '60'].map((value) => ({ value, label: value }));
+const PLAN_CHOICES = [{ value: 'today', label: 'Nur heute' }, { value: 'plan', label: 'Ab jetzt immer' }] as const;
 
 interface Props {
   session: ForgeSession;
   now: number;
+  /** A running workout, with everything that belongs to finishing it. */
+  active: boolean;
+  /** Note and cardio can be changed (running, or corrected afterwards). */
   editable: boolean;
-  /** Shows the finish button; only an active session can be completed. */
-  canComplete: boolean;
-  completing: boolean;
+  finishing: boolean;
+  /** What was done differently from the plan, once known. */
+  changes: ForgePlanChanges | null;
+  intoPlan: boolean;
+  finishButton: Ref<HTMLButtonElement>;
+  onIntoPlan: (intoPlan: boolean) => void;
+  onJump: (index: number) => void;
   onNoteChange: (value: string) => void;
   onNoteBlur: () => void;
   onCardio: (done: boolean, minutes: number | null) => void;
-  onComplete: () => void;
+  onFinish: () => void;
+  onDiscard: () => void;
 }
 
-/** The page after the last exercise: context for the whole workout, read by the coach and over MCP. */
-export default function SessionWrapUp({ session, now, editable, canComplete, completing, onNoteChange, onNoteBlur, onCardio, onComplete }: Props) {
+/**
+ * The page after the last exercise, and the only way a workout ends: what is still open, what else there is to say
+ * about it, whether the plan should follow, and one button. The story grows out of that button.
+ */
+export default function SessionWrapUp({ session, now, active, editable, finishing, changes, intoPlan, finishButton, onIntoPlan, onJump, onNoteChange, onNoteBlur, onCardio, onFinish, onDiscard }: Props) {
   const sets = session.exercises.flatMap((exercise) => exercise.sets);
   const openSets = sets.filter((set) => !set.completed).length;
-  const doneExercises = session.exercises.filter(exerciseDone).length;
+  const open = session.exercises.map((exercise, index) => ({ exercise, index })).filter(({ exercise }) => !exerciseDone(exercise));
   const cardio = Boolean(session.cardio_done);
   const minutes = session.cardio_minutes ?? null;
+  const note = session.training_note?.trim() ?? '';
 
-  return <section className="card-forge forge-anim overflow-hidden" style={{ borderColor: `${ACCENT}26` }}>
-    <div className="flex items-start gap-3 p-4 pb-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: ACCENT, background: 'rgba(255,160,77,0.1)' }}><Flag size={18} /></span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[21px] font-semibold leading-tight" style={{ color: TEXT }}>Abschluss</h2>
-        <p className="mt-1 text-[12px] tabular-nums" style={{ color: DIM }}>
-          {formatClock(session.started_at, session.completed_at, now)} · {doneExercises}/{session.exercises.length} Übungen · {sets.length - openSets}/{sets.length} Sätze
-        </p>
-      </div>
-    </div>
+  if (!editable) {
+    return <section className="card-forge px-5 py-4" aria-label="Notiz zum Training">
+      <h2 className="forge-display text-[26px]" style={{ color: TEXT }}>Notiz</h2>
+      <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed" style={{ color: note ? TEXT : DIM }}>{note || 'Zu diesem Training hast du nichts notiert.'}</p>
+      {cardio && <p className="mt-3 text-[13px]" style={{ color: DIM }}>Dazu {minutes ? `${minutes} Minuten Cardio` : 'Cardio'}.</p>}
+    </section>;
+  }
 
-    <div className="space-y-4 px-4 pb-4">
-      <div>
-        <p className="mb-2 text-[11px] font-medium" style={{ color: DIM }}>Zusätzlich gemacht</p>
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={cardio}
-          disabled={!editable}
-          onClick={() => { haptic(8); onCardio(!cardio, cardio ? null : minutes); }}
-          className="tap flex min-h-14 w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left disabled:opacity-60"
-          style={{ background: cardio ? 'rgba(255,160,77,0.09)' : 'rgba(255,247,235,0.03)', border: `1px solid ${cardio ? `${ACCENT}66` : BORDER}`, transition: 'background 0.2s, border-color 0.2s' }}
-        >
-          <HeartPulse size={18} style={{ color: cardio ? ACCENT : DIM }} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-medium" style={{ color: TEXT }}>Cardio</span>
-            <span className="mt-0.5 block text-[11px]" style={{ color: DIM }}>Laufband, Rad, Crosstrainer… erklärt eine längere Trainingszeit</span>
-          </span>
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style={{ background: cardio ? ACCENT : 'transparent', border: `1.5px solid ${cardio ? ACCENT : 'rgba(242,236,226,0.3)'}`, color: '#16130f', transition: 'all 0.2s' }}>
-            {cardio && <Check size={15} strokeWidth={3} />}
-          </span>
-        </button>
+  const headline = sets.length === 0 ? 'Noch keine Übung' : openSets === 0 ? 'Alle Sätze drin' : openSets === sets.length ? 'Noch kein Satz drin' : openSets === 1 ? 'Noch 1 Satz offen' : `Noch ${openSets} Sätze offen`;
 
-        {cardio && <div className="forge-expand mt-2.5">
-          <p className="mb-1.5 text-[10.5px]" style={{ color: FAINT }}>Wie lange? (optional)</p>
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Cardio-Dauer">
-            {CARDIO_MINUTES.map((value) => {
-              const selected = minutes === value;
-              return <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                disabled={!editable}
-                onClick={() => { haptic(6); onCardio(true, selected ? null : value); }}
-                className="tap h-9 min-w-[52px] rounded-full px-3 text-[12.5px] font-medium tabular-nums disabled:opacity-60 relative hit"
-                style={selected ? { color: '#16130f', background: ACCENT } : { color: TEXT, background: 'rgba(255,247,235,0.04)', border: `1px solid ${BORDER}` }}
-              >{value} min</button>;
-            })}
-          </div>
+  return <section className="space-y-7 px-1 pt-1" aria-label="Abschluss">
+    {active && <div>
+      <h2 className="forge-display text-[40px]" style={{ color: openSets === 0 && sets.length > 0 ? '#ffd38f' : TEXT }}>{headline}</h2>
+      <SessionFacts session={session} now={now} className="mt-3" />
+    </div>}
+
+    {active && open.length > 0 && <Group title="Noch offen" hint="Offene Sätze zählen nicht mit. Du kannst trotzdem beenden.">
+      {open.map(({ exercise, index }) => {
+        const done = exercise.sets.filter((set) => set.completed).length;
+        return <button key={exercise.id} type="button" onClick={() => onJump(index)} className="form-line w-full text-left">
+          <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px]" style={{ color: TEXT }}>{exercise.name}</span></span>
+          <span className="shrink-0 text-[13px] tabular-nums" style={{ color: DIM }}>{done} von {exercise.sets.length}</span>
+          <ChevronRight size={16} className="shrink-0" style={{ color: FAINT }} />
+        </button>;
+      })}
+    </Group>}
+
+    <Group title="Dazu gemacht">
+      <SwitchLine label="Cardio" hint="Laufband, Rad, Crosstrainer: erklärt dem Coach die längere Zeit." on={cardio} onChange={(on) => onCardio(on, on ? minutes : null)} />
+      <Collapse open={cardio}>
+        <div className="flex items-center gap-3 px-4 pb-4">
+          <div className="min-w-0 flex-1"><Segment small label="Dauer in Minuten" options={CARDIO_MINUTES} value={minutes === null ? null : String(minutes)} onChange={(value) => onCardio(true, minutes === Number(value) ? null : Number(value))} /></div>
+          <span className="shrink-0 text-[12.5px]" style={{ color: DIM }}>Min.</span>
+        </div>
+      </Collapse>
+    </Group>
+
+    <Group plain title="Notiz" hint="Dein Coach liest sie bei den nächsten Trainings mit.">
+      <Area label="Notiz zum Training" value={session.training_note ?? ''} onChange={onNoteChange} onBlur={onNoteBlur} maxLength={2000} placeholder="Wenig geschlafen, Studio voll, Schulter zwickt …" />
+    </Group>
+
+    {active && <div>
+      <Collapse open={Boolean(changes?.has_changes)}>
+        {changes && <div className="pb-7">
+          <Group title="Anders als im Plan" hint={!changes.can_apply ? 'Das lässt sich gerade nicht in den Plan übernehmen.' : intoPlan ? 'Übungen, Reihenfolge und Anzahl der Sätze gelten ab jetzt auch im Plan.' : 'Dein Plan bleibt, wie er ist.'}>
+            {changes.changes.map((change, index) => <div key={`${change.kind}-${index}`} className="form-line">
+              <span className="min-w-0 flex-1 py-1"><span className="block text-[14.5px] leading-snug" style={{ color: TEXT }}>{change.label}</span><span className="mt-0.5 block text-[12px] leading-snug" style={{ color: DIM }}>{change.detail}</span></span>
+            </div>)}
+            {changes.can_apply && <div className="px-3 pb-3 pt-1"><Segment label="Gilt das auch im Plan?" options={PLAN_CHOICES} value={intoPlan ? 'plan' : 'today'} onChange={(value) => onIntoPlan(value === 'plan')} /></div>}
+          </Group>
         </div>}
-      </div>
-
-      <label className="block">
-        <span className="mb-1.5 block text-[11px] font-medium" style={{ color: DIM }}>Trainingsnotiz</span>
-        <textarea
-          value={session.training_note ?? ''}
-          disabled={!editable}
-          rows={3}
-          maxLength={2000}
-          onChange={(event) => onNoteChange(event.target.value)}
-          onBlur={onNoteBlur}
-          placeholder="z. B. wenig geschlafen, Studio voll, danach 20 min Laufband…"
-          className="input-forge min-h-[88px] resize-y text-[13.5px] leading-relaxed"
-        />
-        <span className="mt-1 block text-[10.5px]" style={{ color: FAINT }}>Gilt für das ganze Training. Der Coach sieht die Notiz und das Cardio bei künftigen Auswertungen.</span>
-      </label>
-
-      {canComplete && <div className="pt-1">
-        {openSets > 0 && <p className="mb-2 text-center text-[11px]" style={{ color: DIM }}>{openSets === 1 ? '1 Satz ist' : `${openSets} Sätze sind`} noch nicht abgehakt.</p>}
-        <button type="button" onClick={onComplete} disabled={completing} className="tap flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-semibold disabled:opacity-60" style={FORGE_BUTTON}>
-          {completing && <Loader2 size={16} className="animate-spin" />}Training beenden
-        </button>
-      </div>}
-    </div>
+      </Collapse>
+      <ActionButton ref={finishButton} tone="ember" id={finishing ? 'finishing' : 'finish'} label={finishing ? 'Wird gespeichert …' : 'Training beenden'} icon={finishing ? undefined : <Check size={18} strokeWidth={2.6} />} working={finishing} onClick={onFinish} />
+      <button type="button" onClick={onDiscard} disabled={finishing} className="tap mx-auto mt-3 flex h-11 items-center justify-center rounded-full px-5 text-[13px] font-medium disabled:opacity-40" style={{ color: '#fca5a5' }}>Training verwerfen</button>
+    </div>}
   </section>;
 }

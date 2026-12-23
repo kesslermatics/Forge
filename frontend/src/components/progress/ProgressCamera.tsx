@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChangeEvent } from 'react';
-import { Camera, Ghost, ImageIcon, Loader2, SwitchCamera, Timer, X } from 'lucide-react';
+import { Camera, Ghost, ImageIcon, SwitchCamera, Timer, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ForgeProgressPhotoView } from '../../api/api';
 import { useBackDismiss } from '../navigation';
 import { captureFrame, prepareFile } from './encodeImage';
+import { Segment } from '../form/fields';
 import { DIM, EMBER, TEXT, VIEWS, shortDate } from './darkroom';
 
 type Facing = 'environment' | 'user';
 const TIMERS = [0, 3, 10] as const;
 const GHOST_OPACITY = 0.36;
+const VIEW_OPTIONS = VIEWS.map((item) => (item.value === 'other' ? { ...item, label: 'Sonst.' } : item));
 
 const vibrate = (pattern: number | number[]) => { try { navigator.vibrate?.(pattern); } catch { /* unsupported */ } };
 
@@ -104,15 +106,15 @@ export default function ProgressCamera({ initialView, ghost, busy, onCapture, on
   const shadow = ghostOn ? ghost(view) : null;
   const mirrored = facing === 'user';
 
-  return createPortal(<div className="fixed inset-0 z-[80] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Progress-Foto aufnehmen">
+  return createPortal(<div className="fixed inset-0 z-[80] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Foto aufnehmen">
     <input ref={nativeRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => void fromFile(event)} />
     <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={(event) => void fromFile(event)} />
 
     <div className="relative min-h-0 flex-1 overflow-hidden">
-      {!failed && <video ref={videoRef} playsInline muted onLoadedData={() => setReady(true)} className="absolute inset-0 h-full w-full object-cover" style={{ transform: mirrored ? 'scaleX(-1)' : undefined }} />}
+      {!failed && <video ref={videoRef} playsInline muted onLoadedData={() => setReady(true)} className="absolute inset-0 h-full w-full object-cover" style={{ opacity: ready ? 1 : 0, transform: mirrored ? 'scaleX(-1)' : undefined, transition: 'opacity 0.35s ease-out' }} />}
       {/* The ghost: the last photo of this view over the live image. */}
       {shadow && !failed && <img src={shadow.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover" style={{ opacity: GHOST_OPACITY, transform: mirrored ? 'scaleX(-1)' : undefined }} />}
-      {!ready && !failed && <Loader2 size={28} className="absolute inset-0 m-auto animate-spin" style={{ color: DIM }} />}
+      {!ready && !failed && <span aria-hidden="true" className="page-breath pointer-events-none absolute inset-0" />}
 
       {failed && <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center">
         <Camera size={30} style={{ color: DIM }} />
@@ -143,16 +145,12 @@ export default function ProgressCamera({ initialView, ghost, busy, onCapture, on
     </div>
 
     <div className="space-y-4 px-4 pt-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)', background: '#0b0b0b' }}>
-      <div className="grid grid-cols-4 gap-1 rounded-2xl p-1" role="radiogroup" aria-label="Ansicht" style={{ background: 'rgba(255,255,255,0.06)' }}>
-        {VIEWS.map((item) => <button key={item.value} type="button" role="radio" aria-checked={view === item.value} onClick={() => setView(item.value)}
-          className="tap h-9 rounded-xl text-[12.5px] font-semibold relative hit" style={view === item.value ? { color: '#111', background: TEXT } : { color: DIM }}>{item.value === 'other' ? 'Sonst.' : item.label}</button>)}
-      </div>
+      <Segment tone="steel" label="Ansicht" options={VIEW_OPTIONS} value={view} onChange={setView} />
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => galleryRef.current?.click()} aria-label="Aus der Galerie" className="tap flex h-12 w-12 items-center justify-center rounded-2xl" style={{ color: TEXT, background: 'rgba(255,255,255,0.08)' }}><ImageIcon size={20} /></button>
         <button type="button" onClick={press} disabled={busy || (!ready && !failed) || Boolean(failed)} aria-label="Foto aufnehmen"
           className="tap relative flex h-[78px] w-[78px] items-center justify-center rounded-full disabled:opacity-50" style={{ border: '4px solid rgba(255,255,255,0.9)' }}>
           <span className="h-[60px] w-[60px] rounded-full" style={{ background: count !== null ? 'linear-gradient(135deg, #ff7a1a, #ffd38f)' : '#fff', transition: 'background 0.2s' }} />
-          {busy && <Loader2 size={24} className="absolute animate-spin" style={{ color: '#111' }} />}
         </button>
         <button type="button" onClick={() => setFacing(facing === 'environment' ? 'user' : 'environment')} disabled={Boolean(failed)} aria-label="Kamera wechseln" className="tap flex h-12 w-12 items-center justify-center rounded-2xl disabled:opacity-40" style={{ color: TEXT, background: 'rgba(255,255,255,0.08)' }}><SwitchCamera size={20} /></button>
       </div>

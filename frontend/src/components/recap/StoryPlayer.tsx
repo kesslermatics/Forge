@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { THEMES } from './format';
 import type { ThemeName } from './format';
+import { SHEET_EASE, exitGhost, reducedMotion } from '../exitGhost';
 import './recap.css';
 
 /** Holding longer than this pauses instead of turning the page. */
@@ -12,6 +13,9 @@ const HOLD_MS = 220;
 const TAP_SLOP_PX = 10;
 /** Strong ease-out: the slide moves at once and settles softly. */
 const SLIDE_EASE = [0.23, 1, 0.32, 1] as const;
+
+/** The page underneath comes back while the story fades. */
+const playStoryExit = (ghost: HTMLElement) => [ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' })];
 
 /** One page of a story; `duration` null waits for the user (e.g. a decision or a closing button). */
 export type StorySlide = { id: string; label: string; theme: ThemeName; duration: number | null; node: ReactNode };
@@ -23,12 +27,16 @@ const isInteractive = (target: EventTarget | null) =>
  * Full-screen story: progress segments on top, a tap on the left third goes back, anywhere else forward,
  * holding pauses. Arrow keys and Escape work as well. Slides with a duration advance on their own.
  */
-export default function StoryPlayer({ slides, title, onClose, startAt = 0 }: {
+export default function StoryPlayer({ slides, title, onClose, startAt = 0, from = null }: {
   slides: StorySlide[];
   title: string;
   onClose: () => void;
   startAt?: number;
+  /** The button that opened the story: the story grows out of it. */
+  from?: DOMRect | null;
 }) {
+  const root = useRef<HTMLDivElement>(null);
+  const flash = useRef<HTMLSpanElement>(null);
   const [index, setIndex] = useState(() => Math.min(startAt, slides.length - 1));
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -61,6 +69,20 @@ export default function StoryPlayer({ slides, title, onClose, startAt = 0 }: {
     return () => { document.body.style.overflow = previousOverflow; };
   }, []);
 
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    if (from && !reducedMotion()) {
+      node.animate([
+        { clipPath: `inset(${from.top}px ${window.innerWidth - from.right}px ${window.innerHeight - from.bottom}px ${from.left}px round 16px)` },
+        { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
+      ], { duration: 520, easing: SHEET_EASE });
+      flash.current?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: 560, easing: 'ease-out' });
+    } else node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    return () => exitGhost(node, playStoryExit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- where it came from only matters when it opens
+  }, []);
+
   const onPointerDown = (event: React.PointerEvent) => {
     if (isInteractive(event.target)) return;
     const start = { x: event.clientX, y: event.clientY, holding: false, timer: 0 };
@@ -85,7 +107,7 @@ export default function StoryPlayer({ slides, title, onClose, startAt = 0 }: {
   } as CSSProperties;
 
   return <MotionConfig reducedMotion="user">
-    <div className="recap-root" role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={root} className="recap-root" role="dialog" aria-modal="true" aria-label={title}>
       <div className="recap-stage" style={style}
         onPointerDown={onPointerDown}
         onPointerUp={(event) => endPointer(event, false)}
@@ -121,6 +143,7 @@ export default function StoryPlayer({ slides, title, onClose, startAt = 0 }: {
           >{slide.node}</motion.div>
         </AnimatePresence>
       </div>
+      {from && <span ref={flash} aria-hidden="true" className="recap-flash" />}
     </div>
   </MotionConfig>;
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { ForgePlanOverview } from '../../api/api';
 import { ZONE_COLORS, partsText, rowFrom } from './muscles';
+import Collapse from '../track/Collapse';
 import VolumeCurve from './VolumeCurve';
 import { DIM, EMBER_BORDER, FAINT, OPTIMAL, TEXT, UNDER } from './workshop';
 
@@ -29,7 +30,7 @@ export default function ProgramCheck({ check, defaultOpen = false, title = 'Prog
       </span>
       <ChevronDown size={18} className="mt-0.5 shrink-0" style={{ color: DIM, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
     </button>
-    {open && <div className="forge-expand">
+    <Collapse open={open}>
     <p className="mt-3 text-[11.5px]" style={{ color: DIM }}>
       Sätze pro Woche laut Plan, {check.mode === 'weekly' ? `${sets(check.sessions_per_week)} Trainings pro Woche` : `bei deinen ${sets(check.sessions_per_week)} Trainings pro Woche`}
     </p>
@@ -46,6 +47,6 @@ export default function ProgramCheck({ check, defaultOpen = false, title = 'Prog
       Die Kurve flacht ab: die ersten Sätze bringen am meisten, ab etwa 16 pro Woche kaum noch etwas. Farbe:
       {' '}<span style={{ color: ZONE_COLORS.wenig }}>wenig</span> · <span style={{ color: ZONE_COLORS.wirksam }}>wirksam</span> · <span style={{ color: ZONE_COLORS.stark }}>stark</span> · <span style={{ color: ZONE_COLORS.gesättigt }}>gesättigt</span>
     </p>
-    </div>}
+    </Collapse>
   </section>;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { BackDismiss } from './navigation';
 import { exitGhost, playDialogExit } from './exitGhost';
+import SwapLabel from './track/SwapLabel';
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -56,19 +56,13 @@ export default function ConfirmDialog({ open, title, description, confirmLabel, 
     <button type="button" tabIndex={-1} aria-label="Dialog schließen" disabled={busy} onClick={onCancel} className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-sm" />
     <div ref={dialogRef} role="alertdialog" aria-modal="true" aria-labelledby="forge-confirm-title" aria-describedby="forge-confirm-description" className="forge-confirm-dialog relative z-10 w-full max-w-sm rounded-[24px] p-5"
       style={{ background: '#1d1916', border: `1px solid ${destructive ? 'rgba(248,113,113,0.22)' : 'rgba(255,154,60,0.22)'}`, boxShadow: '0 24px 60px -16px rgba(0,0,0,0.85)' }}>
-      <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: destructive ? '#fca5a5' : '#ff9a3c', background: destructive ? 'rgba(248,113,113,0.14)' : 'rgba(255,154,60,0.12)' }}><AlertTriangle size={18} /></div>
-        <div className="min-w-0 flex-1">
-          <h2 id="forge-confirm-title" className="text-[17px] font-semibold" style={{ color: '#f2ece0' }}>{title}</h2>
-          <p id="forge-confirm-description" className="mt-1.5 text-[13px] leading-relaxed" style={{ color: 'rgba(242,236,226,0.62)' }}>{description}</p>
-        </div>
-        <button type="button" onClick={onCancel} disabled={busy} className="tap -mr-1 -mt-1 p-1 disabled:opacity-40 relative hit" aria-label="Abbrechen" style={{ color: 'rgba(242,236,226,0.45)' }}><X size={17} /></button>
-      </div>
+      <h2 id="forge-confirm-title" className="forge-display text-[25px]" style={{ color: '#f2ece0' }}>{title}</h2>
+      <p id="forge-confirm-description" className="mt-1.5 text-[13.5px] leading-relaxed" style={{ color: 'rgba(242,236,226,0.65)' }}>{description}</p>
       <div className="mt-5 flex gap-2">
         <button ref={cancelRef} type="button" onClick={onCancel} disabled={busy} className="tap h-12 flex-1 rounded-2xl text-[14px] font-medium disabled:opacity-50" style={{ color: 'rgba(242,236,226,0.75)', background: 'rgba(255,247,235,0.06)' }}>Abbrechen</button>
-        <button type="button" onClick={onConfirm} disabled={busy} className="tap flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold disabled:opacity-50"
+        <button type="button" onClick={() => { if (!busy) onConfirm(); }} aria-busy={busy || undefined} className="tap forge-start h-12 min-w-0 flex-1 rounded-2xl px-3 text-[14px] font-semibold"
           style={destructive ? { color: '#fff1f2', background: 'rgba(220,38,38,0.85)' } : { color: '#1d0f03', background: 'linear-gradient(135deg, #ff7a1a, #ffb347 55%, #ffd38f)' }}>
-          {busy ? <><Loader2 size={15} className="animate-spin" />Einen Moment …</> : confirmLabel}
+          <SwapLabel id={busy ? 'busy' : 'ready'} text={busy ? 'Einen Moment …' : confirmLabel} />
         </button>
       </div>
     </div>

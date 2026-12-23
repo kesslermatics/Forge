@@ -18,20 +18,20 @@ const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(r
 const errorText = (caught: unknown, fallback: string) => caught instanceof Error ? caught.message : fallback;
 
 /** The user's settings for text and photo tracking. A change is saved shortly after the last one, one request at a time. */
-export function useSmartSettings() {
-  const [settings, setSettings] = useState<SmartTrackSettings | null>(null);
+export function useSmartSettings(known: SmartTrackSettings | null = null) {
+  const [settings, setSettings] = useState<SmartTrackSettings | null>(known);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<SmartTrackSettings | null>(null);
   const timer = useRef(0);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
-  const saved = useRef<SmartTrackSettings | null>(null);
+  const saved = useRef<SmartTrackSettings | null>(known);
   const closed = useRef(false);
 
   useEffect(() => {
     let active = true;
     // The cleanup also runs once in StrictMode, so the flag is reset on every mount.
     closed.current = false;
-    getSmartTrackSettings()
+    if (!saved.current) getSmartTrackSettings()
       .then((value) => { if (active) { saved.current = value; setSettings(value); } })
       .catch(() => { if (active) setSettings(DEFAULT_SETTINGS); });
     return () => {

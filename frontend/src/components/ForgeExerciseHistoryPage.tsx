@@ -1,15 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Dumbbell, Loader2, Pencil, Trash2, Trophy } from 'lucide-react';
+import { ArrowLeft, Dumbbell, Pencil, Trash2, Trophy } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import PageLoad from '../loading/PageLoad';
+import { exerciseHistoryPage } from '../loading/pages';
+import { usePageData } from '../loading/usePageData';
 import { useGoBack } from './navigation';
-import { deleteForgeExercise, getForgeExerciseHistory, getForgeExercises } from '../api/api';
+import { deleteForgeExercise, getForgeExercises } from '../api/api';
 import type { ForgeExercise, ForgeExerciseHistory, ForgeExerciseHistorySession, ForgeExerciseHistorySet } from '../api/api';
 import ConfirmDialog from './ConfirmDialog';
+import ChoiceChips from './forge/ChoiceChips';
 import ExerciseFormSheet from './forge/ExerciseFormSheet';
 import MuscleGlyph from './forge/MuscleGlyph';
 import { equipmentLabel, muscleLabel } from './forge/labels';
 import { DIM, EMBER, EMBER_BORDER, FAINT, HOT, OPTIMAL, TEXT, UNDER } from './forge/workshop';
+import Collapse from './track/Collapse';
 
 const AXIS_STYLE = { fill: 'rgba(242,236,226,0.5)', fontSize: 10.5 };
 
@@ -38,29 +43,53 @@ type Row = { session: ForgeExerciseHistorySession; sets: ForgeExerciseHistorySet
  * compact line (best estimated 1RM, change to the time before, record mark); a tap shows the single sets.
  */
 export default function ForgeExerciseHistoryPage() {
-  const { exerciseId } = useParams<{ exerciseId: string }>();
+  const { exerciseId = '' } = useParams<{ exerciseId: string }>();
   const navigate = useNavigate();
   const goBack = useGoBack('/forge/exercises');
-  const [history, setHistory] = useState<ForgeExerciseHistory | null>(null);
   const [machineProfileId, setMachineProfileId] = useState<string | null>(null);
-  const [profileOpen, setProfileOpen] = useState(false);
+  const page = usePageData(exerciseHistoryPage(exerciseId, machineProfileId));
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
   const [library, setLibrary] = useState<ForgeExercise[] | null>(null);
+  const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [openSession, setOpenSession] = useState<string | null>(null);
+  const exercise = page.data?.exercise;
 
-  useEffect(() => {
-    if (!exerciseId) return;
-    getForgeExerciseHistory(exerciseId, machineProfileId)
-      .then(setHistory)
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Übungshistorie konnte nicht geladen werden.'));
-  }, [exerciseId, machineProfileId]);
+  const openEditor = () => {
+    setEditing(true);
+    if (!library) getForgeExercises().then(setLibrary).catch(() => setLibrary([]));
+  };
+  const remove = async () => {
+    if (!exercise) return;
+    setDeleting(true); setError(null);
+    try { await deleteForgeExercise(exercise.id); navigate('/forge/exercises', { replace: true }); }
+    catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Die Übung wird noch verwendet und kann nicht gelöscht werden.'); setConfirmDelete(false); }
+    finally { setDeleting(false); }
+  };
+
+  return <div className="space-y-4">
+    <header className="flex items-center gap-2">
+      <button type="button" onClick={goBack} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }} aria-label="Zurück"><ArrowLeft size={19} /></button>
+      <span className="flex-1" />
+      <button type="button" onClick={openEditor} disabled={!exercise} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }} aria-label="Übung bearbeiten"><Pencil size={17} /></button>
+      <button type="button" onClick={() => setConfirmDelete(true)} disabled={!exercise} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }} aria-label="Übung löschen"><Trash2 size={17} /></button>
+    </header>
+    {error && <p role="alert" className="rounded-2xl px-4 py-3 text-[12.5px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>}
+    <PageLoad id="exercise" data={page.data} error={page.error} onRetry={page.retry} cards={[80, 104, 330, 24, 62, 62, 62]} className="space-y-4">
+      {(history) => <ExerciseHistory history={history} machine={machineProfileId} onMachine={setMachineProfileId} />}
+    </PageLoad>
+
+    {editing && library && exercise && <ExerciseFormSheet exercise={exercise} library={library} onClose={() => setEditing(false)} onSaved={(saved) => { setEditing(false); page.update((current) => ({ ...current, exercise: saved })); }} />}
+    <ConfirmDialog open={confirmDelete} busy={deleting} destructive title="Übung löschen?" description={`„${exercise?.name ?? ''}“ wird aus der Bibliothek entfernt. Übungen, die in Plänen oder Einheiten stecken, können nicht gelöscht werden.`} confirmLabel="Löschen" onCancel={() => setConfirmDelete(false)} onConfirm={() => void remove()} />
+  </div>;
+}
+
+function ExerciseHistory({ history, machine, onMachine }: { history: ForgeExerciseHistory; machine: string | null; onMachine: (id: string | null) => void }) {
+  const [openSession, setOpenSession] = useState<string | null>(null);
 
   // Oldest first for the running best; shown newest first.
   const rows = useMemo<Row[]>(() => {
-    const ordered = (history?.sessions ?? []).slice().sort((a, b) => day(a).localeCompare(day(b)));
+    const ordered = history.sessions.slice().sort((a, b) => day(a).localeCompare(day(b)));
     let runningBest = 0;
     let previous: number | null = null;
     const result = ordered.map((session) => {
@@ -97,38 +126,15 @@ export default function ForgeExerciseHistoryPage() {
     load: Math.max(...row.sets.map((set) => set.actual_weight_kg ?? 0)),
   })), [rows]);
 
-  if (!history && !error) return <div className="flex justify-center py-20"><Loader2 className="animate-spin" style={{ color: EMBER }} /></div>;
-  if (!history) return <div className="card-forge p-6 text-center text-[13px]" style={{ color: '#fca5a5' }}>{error}</div>;
-
   const { exercise } = history;
   const profiles = exercise.machine_profiles;
-  const profileName = profiles.find((profile) => profile.id === machineProfileId)?.name ?? 'Alle Geräte';
-
-  const openEditor = () => {
-    setEditing(true);
-    if (!library) getForgeExercises().then(setLibrary).catch(() => setLibrary([]));
-  };
-
-  const remove = async () => {
-    setDeleting(true);
-    try { await deleteForgeExercise(exercise.id); navigate('/forge/exercises', { replace: true }); }
-    catch (caught: unknown) { setError(caught instanceof Error ? caught.message : 'Die Übung wird noch verwendet und kann nicht gelöscht werden.'); setConfirmDelete(false); }
-    finally { setDeleting(false); }
-  };
 
   const tiles: { label: string; value: string; detail: string; date: string }[] = [];
   if (stats.topE1rm) tiles.push({ label: 'Geschätztes Maximum', value: `${kg(Math.round(stats.topE1rm.value * 10) / 10)} kg`, detail: `${kg(stats.topE1rm.set.actual_weight_kg!)} × ${stats.topE1rm.set.actual_reps}`, date: shortDate(stats.topE1rm.date) });
   if (stats.heaviest) tiles.push({ label: 'Schwerster Satz', value: `${kg(stats.heaviest.set.actual_weight_kg!)} kg`, detail: `× ${stats.heaviest.set.actual_reps}`, date: shortDate(stats.heaviest.date) });
   if (stats.mostReps) tiles.push({ label: 'Meiste Wiederholungen', value: `${stats.mostReps.set.actual_reps}`, detail: stats.mostReps.set.actual_weight_kg ? `mit ${kg(stats.mostReps.set.actual_weight_kg)} kg` : 'Körpergewicht', date: shortDate(stats.mostReps.date) });
 
-  return <div className="space-y-4 forge-anim">
-    <header className="flex items-center gap-2">
-      <button type="button" onClick={goBack} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }} aria-label="Zurück"><ArrowLeft size={19} /></button>
-      <span className="flex-1" />
-      <button type="button" onClick={openEditor} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: EMBER, background: 'rgba(255,154,60,0.08)' }} aria-label="Übung bearbeiten"><Pencil size={17} /></button>
-      <button type="button" onClick={() => setConfirmDelete(true)} className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: DIM, background: 'rgba(255,247,235,0.05)' }} aria-label="Übung löschen"><Trash2 size={17} /></button>
-    </header>
-
+  return <>
     <section className="flex items-center gap-4">
       <MuscleGlyph primary={exercise.primary_muscle_group} secondary={exercise.secondary_muscle_groups} size={76} />
       <div className="min-w-0 flex-1">
@@ -139,24 +145,8 @@ export default function ForgeExerciseHistoryPage() {
         <p className="text-[12.5px] tabular-nums" style={{ color: DIM }}>{rows.length} {rows.length === 1 ? 'Einheit' : 'Einheiten'}</p>
       </div>
     </section>
-    {error && <div className="rounded-2xl px-4 py-3 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</div>}
 
-    {profiles.length > 0 && <div className="rounded-2xl" style={{ border: `1px solid ${EMBER_BORDER}` }}>
-      <button type="button" onClick={() => setProfileOpen(!profileOpen)} aria-expanded={profileOpen} className="tap flex min-h-11 w-full items-center gap-2 px-4 text-left text-[13px]">
-        <span style={{ color: DIM }}>Gerät:</span><span className="min-w-0 flex-1 truncate font-medium" style={{ color: HOT }}>{profileName}</span>
-        <ChevronDown size={16} style={{ color: DIM, transform: profileOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-      </button>
-      {profileOpen && <div className="forge-expand pb-1.5" role="radiogroup" aria-label="Gerät">
-        {[{ id: null as string | null, name: 'Alle Geräte' }, ...profiles.map((profile) => ({ id: profile.id as string | null, name: profile.name }))].map((option) => {
-          const selected = machineProfileId === option.id;
-          return <button key={option.id ?? 'all'} type="button" role="radio" aria-checked={selected} onClick={() => { setMachineProfileId(option.id); setProfileOpen(false); }}
-            className="tap flex min-h-11 w-full items-center gap-3 px-4 text-left text-[13px]" style={{ color: selected ? HOT : TEXT }}>
-            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full" style={{ border: `1.5px solid ${selected ? EMBER : 'rgba(242,236,226,0.3)'}` }}>{selected && <span className="h-2 w-2 rounded-full" style={{ background: EMBER }} />}</span>
-            {option.name}
-          </button>;
-        })}
-      </div>}
-    </div>}
+    {profiles.length > 0 && <ChoiceChips label="Gerät" value={machine} onChange={onMachine} options={[{ id: null as string | null, name: 'Alle Geräte' }, ...profiles.map((profile) => ({ id: profile.id as string | null, name: profile.name }))]} />}
 
     {tiles.length > 0 && <section className="grid grid-cols-3 gap-2" aria-label="Rekorde">
       {tiles.map((tile, index) => <div key={tile.label} className="rounded-2xl p-3" style={{ background: index === 0 ? 'linear-gradient(160deg, rgba(255,122,26,0.14), rgba(255,247,235,0.02))' : 'rgba(255,247,235,0.03)', border: `1px solid ${EMBER_BORDER}` }}>
@@ -209,7 +199,7 @@ export default function ForgeExerciseHistoryPage() {
                 {row.change != null && Math.abs(row.change) >= 0.5 && <span className="block text-[11px] tabular-nums" style={{ color: row.change > 0 ? OPTIMAL : UNDER }}>{row.change > 0 ? '+' : '−'}{Math.abs(row.change).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %</span>}
               </span>
             </button>
-            {open && <div className="forge-expand px-4 pb-3">
+            <Collapse open={open}><div className="px-4 pb-3">
               {row.session.sets.map((set) => {
                 const value = e1rmOf(set);
                 return <div key={set.position} className="grid py-1.5 text-[12px] tabular-nums" style={{ gridTemplateColumns: '78px 1fr auto', color: DIM }}>
@@ -220,14 +210,11 @@ export default function ForgeExerciseHistoryPage() {
                 </div>;
               })}
               {row.session.session_note && <p className="mt-1.5 text-[12px] leading-snug" style={{ color: 'rgba(242,236,226,0.75)' }}>Notiz: {row.session.session_note}</p>}
-            </div>}
+            </div></Collapse>
           </li>;
         })}
       </ul> : <p className="rounded-2xl p-6 text-center text-[12.5px]" style={{ color: DIM, border: `1px dashed ${EMBER_BORDER}` }}>Noch nicht trainiert.</p>}
       <p className="mt-2 px-1 text-[10.5px] leading-relaxed" style={{ color: FAINT }}>Geschätztes Maximum nach Epley aus Gewicht und Wiederholungen: ein Fortschrittsmaß, kein gemessener Maximalversuch.</p>
     </section>
-
-    {editing && library && <ExerciseFormSheet exercise={exercise} library={library} onClose={() => setEditing(false)} onSaved={(saved) => { setEditing(false); setHistory({ ...history, exercise: saved }); }} />}
-    <ConfirmDialog open={confirmDelete} busy={deleting} destructive title="Übung löschen?" description={`„${exercise.name}“ wird aus der Bibliothek entfernt. Übungen, die in Plänen oder Einheiten stecken, können nicht gelöscht werden.`} confirmLabel="Löschen" onCancel={() => setConfirmDelete(false)} onConfirm={() => void remove()} />
-  </div>;
+  </>;
 }

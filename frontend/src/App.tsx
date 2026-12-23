@@ -5,21 +5,21 @@ import Dashboard from './components/Dashboard';
 import { isAuthenticated } from './api/api';
 import { lazyPage } from './lazyPage';
 
-// Home comes with the app itself; every other page brings its own code when it is needed.
+// Home comes with the app itself; every other page brings its own code, fetched ahead once Home stands.
 const LoginForm = lazyPage(() => import('./components/LoginForm'));
 const RegisterForm = lazyPage(() => import('./components/RegisterForm'));
 const ChatPage = lazyPage(() => import('./components/ChatPage'), true);
 const NutritionPage = lazyPage(() => import('./components/NutritionPage'), true);
 const SettingsPage = lazyPage(() => import('./components/SettingsPage'), true);
 const ForgePlanPage = lazyPage(() => import('./components/ForgePlanPage'), true);
-const ForgeTrainingDayPage = lazyPage(() => import('./components/ForgeTrainingDayPage'));
-const ForgeExerciseLibraryPage = lazyPage(() => import('./components/ForgeExerciseLibraryPage'));
-const ForgeExerciseEditorPage = lazyPage(() => import('./components/ForgeExerciseEditorPage'));
-const ForgeMachineProfilesPage = lazyPage(() => import('./components/ForgeMachineProfilesPage'));
-const ForgeHistoryPage = lazyPage(() => import('./components/ForgeHistoryPage'));
+const ForgeTrainingDayPage = lazyPage(() => import('./components/ForgeTrainingDayPage'), true);
+const ForgeExerciseLibraryPage = lazyPage(() => import('./components/ForgeExerciseLibraryPage'), true);
+const ForgeExerciseEditorPage = lazyPage(() => import('./components/ForgeExerciseEditorPage'), true);
+const ForgeMachineProfilesPage = lazyPage(() => import('./components/ForgeMachineProfilesPage'), true);
+const ForgeHistoryPage = lazyPage(() => import('./components/ForgeHistoryPage'), true);
 const ForgeSessionPage = lazyPage(() => import('./components/ForgeSessionPage'), true);
-const ForgeExerciseHistoryPage = lazyPage(() => import('./components/ForgeExerciseHistoryPage'));
-const ForgeProgressPhotosPage = lazyPage(() => import('./components/ForgeProgressPhotosPage'));
+const ForgeExerciseHistoryPage = lazyPage(() => import('./components/ForgeExerciseHistoryPage'), true);
+const ForgeProgressPhotosPage = lazyPage(() => import('./components/ForgeProgressPhotosPage'), true);
 const PreviewShowcase = lazyPage(() => import('./preview/PreviewShowcase'));
 const RecapPreview = lazyPage(() => import('./preview/RecapPreview'));
 const SessionPreview = lazyPage(() => import('./preview/SessionPreview'));
@@ -30,7 +30,7 @@ const RanksPreview = lazyPage(() => import('./preview/RanksPreview'));
 const RagnarokPage = lazyPage(() => import('./components/ragnarok/RagnarokPage'), true);
 const TrackDayPage = lazyPage(() => import('./components/track/TrackDayPage'), true);
 const TrackSlotPage = lazyPage(() => import('./components/track/TrackSlotPage'), true);
-const FoodDetailPage = lazyPage(() => import('./components/track/FoodDetailPage'));
+const FoodDetailPage = lazyPage(() => import('./components/track/FoodDetailPage'), true);
 
 // The installed app opens at "/": with a stored token that goes straight to the app, not to the login.
 const GuestOnly = ({ children }: { children: React.ReactElement }) => isAuthenticated() ? <Navigate to="/dashboard" replace /> : children;

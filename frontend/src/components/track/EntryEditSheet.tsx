@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { ChevronRight, Loader2, Trash2, X } from 'lucide-react';
+import { ChevronRight, Trash2, X } from 'lucide-react';
 import ForgeSheet from '../ForgeSheet';
 import type { TrackEntry } from '../../api/api';
+import { FormFeedback } from '../form/FormSheet';
+import ActionButton from './ActionButton';
 import AmountInput from './AmountInput';
 import { MacroPills } from './shared';
 import { DIM, SAND, TEXT, fmt, parseAmount, scaled, toAmountInput } from './trackUtils';
@@ -42,10 +44,10 @@ export default function EntryEditSheet({ entry, onSave, onDelete, onOpenFood, on
         <p className="text-[32px] font-light leading-none tabular-nums" style={{ color: TEXT }}>{fmt(preview('kcal'))}<span className="ml-1 text-[13px]" style={{ color: DIM }}>kcal</span></p>
       </div>
       <div className="mt-3"><MacroPills totals={{ protein: preview('protein'), carbs: preview('carbs'), fat: preview('fat') }} /></div>
-      {error && <p className="mt-3 rounded-xl px-3 py-2.5 text-[12px]" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.1)' }}>{error}</p>}
-      <div className="mt-5 flex gap-2">
-        <button type="button" onClick={onDelete} aria-label="Eintrag löschen" className="tap flex h-12 w-12 shrink-0 items-center justify-center rounded-xl" style={{ color: '#fca5a5', border: '1px solid rgba(248,113,113,0.3)' }}><Trash2 size={17} /></button>
-        <button type="button" onClick={() => void save()} disabled={amount == null || saving || amount === entry.amount} className="btn-forge h-12 flex-1 text-[14px] disabled:opacity-40">{saving ? <Loader2 size={16} className="animate-spin" /> : null}Speichern</button>
+      <div className="mt-5"><FormFeedback feedback={error ? { type: 'error', text: error } : null} /></div>
+      <div className="flex gap-2">
+        <button type="button" onClick={onDelete} aria-label="Eintrag löschen" className="tap flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl" style={{ color: '#fca5a5', background: 'rgba(248,113,113,0.09)' }}><Trash2 size={18} /></button>
+        <div className="min-w-0 flex-1"><ActionButton id={saving ? 'saving' : 'save'} label={saving ? 'Speichert …' : 'Speichern'} working={saving} disabled={amount == null || (!saving && amount === entry.amount)} onClick={() => void save()} /></div>
       </div>
       <p className="mt-3 text-center text-[10px]" style={{ color: DIM }}>Werte aus dem Stand beim Tracken · <span style={{ color: SAND }}>{fmt(entry.per_100.kcal)} kcal / 100 {entry.unit}</span></p>
     </div>

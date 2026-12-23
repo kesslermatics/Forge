@@ -88,6 +88,17 @@ export function useBackDismiss(onClose: () => void) {
   }, []);
 }
 
+/**
+ * Closes an overlay and leaves the page with it. The overlay's own history entry has to be gone first, otherwise the
+ * next screen would sit on top of it and one back press would lead nowhere.
+ */
+export function closeAndLeave(close: () => void, leave: () => void) {
+  const own = Boolean((window.history.state as { forgeOverlay?: string } | null)?.forgeOverlay);
+  if (own) window.addEventListener('popstate', leave, { once: true });
+  close();
+  if (!own) leave();
+}
+
 /** Render-only helper for overlays whose visibility is a prop (they stay mounted while closed). */
 export function BackDismiss({ onClose }: { onClose: () => void }) {
   useBackDismiss(onClose);

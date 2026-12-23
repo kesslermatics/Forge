@@ -1,42 +1,48 @@
 import { useState } from 'react';
 import { saveGoals } from '../../api/api';
 import type { GoalsData, GoalsInput } from '../../api/api';
-import { EditSheet, Field, INPUT, INPUT_STYLE } from './ui';
+import DateLine from '../form/DateLine';
+import FormSheet from '../form/FormSheet';
+import type { Feedback } from '../form/FormSheet';
+import { useLast } from '../form/useLast';
+import { Area, Group, NumberLine } from '../form/fields';
+import Collapse from '../track/Collapse';
+import { DIM, FAINT, HOT } from '../forge/workshop';
 import { kg, numberText, parseNumber } from './format';
-import type { Feedback } from './ui';
-import { FAINT } from '../forge/workshop';
 
 const MAX_RULES = 2000;
+const DAY_MS = 86_400_000;
 
 type SheetProps = { goals: GoalsData; onSaved: (goals: GoalsData) => void; onClose: () => void };
 
-function useSave(onSaved: (goals: GoalsData) => void) {
+function useSave({ onSaved, onClose }: SheetProps) {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  const fail = (text: string) => setFeedback({ type: 'error', text });
   const save = async (payload: GoalsInput) => {
-    if (!Object.keys(payload).length) { setFeedback({ type: 'success', text: 'Nichts geändert.' }); return; }
+    if (!Object.keys(payload).length) { onClose(); return; }
     setSaving(true); setFeedback(null);
     try { onSaved(await saveGoals(payload)); }
-    catch (caught: unknown) { setFeedback({ type: 'error', text: caught instanceof Error ? caught.message : 'Ziele konnten nicht gespeichert werden.' }); setSaving(false); }
+    catch (caught: unknown) { fail(caught instanceof Error ? caught.message : 'Ziele konnten nicht gespeichert werden.'); setSaving(false); }
   };
-  return { saving, feedback, setFeedback, save };
+  return { saving, feedback, fail, save };
 }
 
 /** Start and target weight with their dates. The start date is also where the weight chart begins. */
-export function WeightGoalSheet({ goals, onSaved, onClose }: SheetProps) {
-  const weight = goals.weight;
+export function WeightGoalSheet(props: SheetProps) {
+  const { goals: { weight }, onClose } = props;
   const [startKg, setStartKg] = useState(numberText(weight.start_kg));
   const [startDate, setStartDate] = useState(weight.start_date ?? '');
   const [targetKg, setTargetKg] = useState(numberText(weight.target_kg));
   const [targetDate, setTargetDate] = useState(weight.target_date ?? '');
-  const { saving, feedback, setFeedback, save } = useSave(onSaved);
+  const { saving, feedback, fail, save } = useSave(props);
 
   const submit = () => {
     const start = parseNumber(startKg); const target = parseNumber(targetKg);
-    if (Number.isNaN(start) || Number.isNaN(target)) { setFeedback({ type: 'error', text: 'Bitte nur Zahlen eingeben.' }); return; }
+    if (Number.isNaN(start) || Number.isNaN(target)) { fail('Bitte nur Zahlen eingeben.'); return; }
     const payload: GoalsInput = {};
     if (startKg !== numberText(weight.start_kg) || startDate !== (weight.start_date ?? '')) {
-      if ((start === null) !== !startDate) { setFeedback({ type: 'error', text: 'Startgewicht und Startdatum gehören zusammen.' }); return; }
+      if ((start === null) !== !startDate) { fail('Startgewicht und Startdatum gehören zusammen.'); return; }
       payload.start_weight_kg = start; payload.start_date = startDate || null;
     }
     if (targetKg !== numberText(weight.target_kg)) payload.target_weight_kg = target;
@@ -44,18 +50,30 @@ export function WeightGoalSheet({ goals, onSaved, onClose }: SheetProps) {
     void save(payload);
   };
 
-  const rate = weight.required_rate_kg_per_week;
-  return <EditSheet label="Gewichtsziel" title="Gewichtsziel" onClose={onClose} onSave={submit} saving={saving} feedback={feedback}
-    intro={weight.current_kg != null && weight.kg_to_go != null
-      ? <>Aktuell <span className="forge-number">{kg(weight.current_kg)} kg</span>, noch <span className="forge-number">{kg(Math.abs(weight.kg_to_go))} kg</span>{rate != null && <>, also <span className="forge-number">{kg(Math.abs(rate))} kg</span> pro Woche</>}.</>
-      : 'Der Startpunkt ist auch der Beginn deiner Gewichtskurve.'}>
-    <div className="grid grid-cols-2 gap-3">
-      <Field label="Start" unit="kg"><input inputMode="decimal" value={startKg} onChange={(event) => setStartKg(event.target.value)} placeholder="z. B. 64" className={INPUT} style={INPUT_STYLE} /></Field>
-      <Field label="am"><input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className={INPUT} style={INPUT_STYLE} /></Field>
-      <Field label="Ziel" unit="kg"><input inputMode="decimal" value={targetKg} onChange={(event) => setTargetKg(event.target.value)} placeholder="z. B. 60" className={INPUT} style={INPUT_STYLE} /></Field>
-      <Field label="bis"><input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} className={INPUT} style={INPUT_STYLE} /></Field>
+  // What the goal means, while it is being set.
+  const target = parseNumber(targetKg);
+  const [now] = useState(() => Date.now());
+  const weeks = targetDate ? (Date.parse(`${targetDate}T12:00:00`) - now) / DAY_MS / 7 : 0;
+  const toGo = target != null && !Number.isNaN(target) && weight.current_kg != null ? target - weight.current_kg : null;
+  const plan = toGo != null && weeks >= 1 && Math.abs(toGo) >= 0.1 ? { toGo, weeks: Math.round(weeks), rate: Math.abs(toGo) / weeks } : null;
+  const shown = useLast(plan, plan !== null);
+
+  return <FormSheet title="Gewichtsziel" onClose={onClose} onSave={submit} saving={saving} feedback={feedback}
+    intro={weight.current_kg != null ? <>Aktuell wiegst du <span className="forge-number" style={{ color: HOT }}>{kg(weight.current_kg)} kg</span>.</> : undefined}>
+    <Group title="Start" hint="Hier beginnt auch deine Gewichtskurve.">
+      <NumberLine label="Gewicht" unit="kg" value={startKg} onChange={setStartKg} placeholder="64" />
+      <DateLine label="Datum" value={startDate} onChange={setStartDate} clearLabel="Kein Datum" />
+    </Group>
+    <div>
+      <Group title="Ziel">
+        <NumberLine label="Gewicht" unit="kg" value={targetKg} onChange={setTargetKg} placeholder="60" />
+        <DateLine label="Datum" value={targetDate} onChange={setTargetDate} clearLabel="Kein Datum" />
+      </Group>
+      <Collapse open={plan !== null}>{shown && <p className="px-1 pt-2.5 text-[13px] leading-relaxed" style={{ color: DIM }}>
+        Noch <b className="forge-number" style={{ color: HOT }}>{kg(Math.abs(shown.toGo))} kg</b> {shown.toGo < 0 ? 'runter' : 'rauf'} in {shown.weeks} {shown.weeks === 1 ? 'Woche' : 'Wochen'}, also <b className="forge-number" style={{ color: HOT }}>{shown.rate.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg</b> pro Woche.
+      </p>}</Collapse>
     </div>
-  </EditSheet>;
+  </FormSheet>;
 }
 
 const TARGETS = [
@@ -69,44 +87,43 @@ const LIMITS = [
 type TargetKey = (typeof TARGETS)[number]['key'] | (typeof LIMITS)[number]['key'];
 
 /** Calories and macros for every day from today on; sugar, salt and fiber are optional limits. */
-export function DailyTargetsSheet({ goals, onSaved, onClose }: SheetProps) {
-  const initial = Object.fromEntries([...TARGETS, ...LIMITS].map(({ key }) => [key, numberText(goals.nutrition?.[key])])) as Record<TargetKey, string>;
+export function DailyTargetsSheet(props: SheetProps) {
+  const { goals, onClose } = props;
+  const [initial] = useState(() => Object.fromEntries([...TARGETS, ...LIMITS].map(({ key }) => [key, numberText(goals.nutrition?.[key])])) as Record<TargetKey, string>);
   const [values, setValues] = useState(initial);
-  const { saving, feedback, setFeedback, save } = useSave(onSaved);
+  const { saving, feedback, fail, save } = useSave(props);
+  const parsed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, parseNumber(value)])) as Record<TargetKey, number | null>;
 
   const submit = () => {
-    const parsed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, parseNumber(value)])) as Record<TargetKey, number | null>;
-    if (Object.values(parsed).some((value) => Number.isNaN(value))) { setFeedback({ type: 'error', text: 'Bitte nur Zahlen eingeben.' }); return; }
+    if (Object.values(parsed).some((value) => Number.isNaN(value))) { fail('Bitte nur Zahlen eingeben.'); return; }
     if (Object.keys(values).every((key) => values[key as TargetKey] === initial[key as TargetKey])) { void save({}); return; }
-    if (TARGETS.some(({ key }) => parsed[key] === null)) { setFeedback({ type: 'error', text: 'Kalorien, Protein, Kohlenhydrate und Fett gehören zusammen.' }); return; }
+    if (TARGETS.some(({ key }) => parsed[key] === null)) { fail('Kalorien, Protein, Kohlenhydrate und Fett gehören zusammen.'); return; }
     void save({ kcal: parsed.kcal!, protein: parsed.protein!, carbs: parsed.carbs!, fat: parsed.fat!, sugar: parsed.sugar, salt: parsed.salt, fiber: parsed.fiber });
   };
+  const set = (key: TargetKey) => (value: string) => setValues((current) => ({ ...current, [key]: value }));
+  // The three macros carry energy of their own; it should come close to the calories above.
+  const energy = parsed.protein && parsed.carbs && parsed.fat ? Math.round(parsed.protein * 4 + parsed.carbs * 4 + parsed.fat * 9) : 0;
 
-  const input = (key: TargetKey, placeholder?: string) => <input inputMode="decimal" value={values[key]} placeholder={placeholder}
-    onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} className={INPUT} style={INPUT_STYLE} />;
-
-  return <EditSheet label="Tagesziele" title="Tagesziele" onClose={onClose} onSave={submit} saving={saving} feedback={feedback}
-    intro="Gelten ab heute. Frühere Tage behalten ihre damaligen Ziele.">
-    <div className="grid grid-cols-2 gap-3">
-      {TARGETS.map((target) => <Field key={target.key} label={target.label} unit={target.unit}>{input(target.key)}</Field>)}
-    </div>
-    <p className="pt-1 text-[12px] leading-snug" style={{ color: FAINT }}>Optional, in Gramm: Zucker und Salz als Obergrenze, Ballaststoffe als Minimum.</p>
-    <div className="grid grid-cols-3 gap-3">
-      {LIMITS.map((limit) => <Field key={limit.key} label={limit.label.split(' ')[0]}>{input(limit.key, limit.key === 'fiber' ? 'min.' : 'max.')}</Field>)}
-    </div>
-  </EditSheet>;
+  return <FormSheet title="Tagesziele" onClose={onClose} onSave={submit} saving={saving} feedback={feedback} intro="Gelten ab heute. Frühere Tage behalten ihre damaligen Ziele.">
+    <Group title="Jeden Tag" hint={energy ? `Protein, Kohlenhydrate und Fett ergeben zusammen ${energy.toLocaleString('de-DE')} kcal.` : ' '}>
+      {TARGETS.map((target) => <NumberLine key={target.key} label={target.label} unit={target.unit} value={values[target.key]} onChange={set(target.key)} placeholder="–" />)}
+    </Group>
+    <Group title="Grenzen" aside={<span className="text-[12px]" style={{ color: FAINT }}>optional</span>}>
+      {LIMITS.map((limit) => <NumberLine key={limit.key} label={limit.label} unit={limit.unit} value={values[limit.key]} onChange={set(limit.key)} placeholder="–" />)}
+    </Group>
+  </FormSheet>;
 }
 
 /** Free-text rules the coach knows and keeps to. */
-export function RulesSheet({ goals, onSaved, onClose }: SheetProps) {
+export function RulesSheet(props: SheetProps) {
+  const { goals, onClose } = props;
   const [rules, setRules] = useState(goals.nutrition_rules ?? '');
-  const { saving, feedback, save } = useSave(onSaved);
-  return <EditSheet label="Ernährungsregeln" title="Deine Regeln" onClose={onClose} saving={saving} feedback={feedback}
-    onSave={() => void save(rules !== (goals.nutrition_rules ?? '') ? { nutrition_rules: rules } : {})}
-    intro="Der Coach kennt sie und hält sich daran.">
-    <textarea value={rules} rows={6} maxLength={MAX_RULES} onChange={(event) => setRules(event.target.value.slice(0, MAX_RULES))} aria-label="Ernährungsregeln"
-      placeholder="z. B. kein Alkohol unter der Woche, abends wenig Kohlenhydrate, samstags Cheat-Meal"
-      className="w-full resize-none rounded-2xl px-3.5 py-3 text-[15px] pointer-coarse:text-[16px] leading-relaxed outline-none" style={INPUT_STYLE} />
-    <p className="text-right text-[11px]" style={{ color: FAINT }}>{rules.length} / {MAX_RULES}</p>
-  </EditSheet>;
+  const { saving, feedback, save } = useSave(props);
+  return <FormSheet label="Ernährungsregeln" title="Deine Regeln" onClose={onClose} saving={saving} feedback={feedback} intro="Der Coach kennt sie und hält sich daran."
+    onSave={() => void save(rules !== (goals.nutrition_rules ?? '') ? { nutrition_rules: rules } : {})}>
+    <div>
+      <Area label="Ernährungsregeln" value={rules} rows={5} maxLength={MAX_RULES} onChange={setRules} placeholder="z. B. kein Alkohol unter der Woche, abends wenig Kohlenhydrate, samstags Cheat-Meal" />
+      {rules.length > MAX_RULES * 0.8 && <p className="mt-1.5 text-right text-[11.5px] tabular-nums" style={{ color: FAINT }}>{rules.length} / {MAX_RULES}</p>}
+    </div>
+  </FormSheet>;
 }

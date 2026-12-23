@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, ChefHat, Loader2, Minus, Plus, X } from 'lucid
 import { getMealSlots, getNutritionInbox, removeNutritionInbox, type InboxRecipe, type MealSlot } from '../../api/api';
 import { haptic } from '../navigation';
 import { mealForNow, portionsLabel, recipeLines, type CraveHandover } from './craveRecipe';
+import Collapse from './Collapse';
 import { SlotIcon } from './shared';
 import { BORDER, DIM, FAINT, GOLD_METAL, ON_GOLD, SAND, TEXT } from './trackUtils';
 
@@ -16,15 +17,16 @@ const POLL_MS = 15_000;
  * A recipe sent from Crave, shown where Forge opens (Home, nutrition): how much was eaten and in which meal,
  * then the meal page recognises the ingredients and opens the list to check. Hidden when nothing waits.
  */
-export default function CraveInboxBanner() {
-  const [items, setItems] = useState<InboxRecipe[]>([]);
-  const [slots, setSlots] = useState<MealSlot[] | null>(null);
+export default function CraveInboxBanner({ initial }: { initial: { items: InboxRecipe[]; slots: MealSlot[] } }) {
+  const [items, setItems] = useState<InboxRecipe[]>(initial.items);
+  const [slots, setSlots] = useState<MealSlot[]>(initial.slots);
   // The recipe on screen stays while newer ones arrive; the newest comes next.
-  const [pinned, setPinned] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(initial.items[0]?.id ?? null);
+  const [shownAtStart] = useState(initial.items.length > 0);
 
   useEffect(() => {
     let active = true;
-    let haveSlots = false;
+    let haveSlots = shownAtStart;
     const load = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
@@ -39,7 +41,6 @@ export default function CraveInboxBanner() {
         setPinned((current) => current && waiting.some((item) => item.id === current) ? current : waiting[0]?.id ?? null);
       } catch { /* offline or logged out: try again later */ }
     };
-    void load();
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
@@ -50,12 +51,17 @@ export default function CraveInboxBanner() {
       window.removeEventListener('focus', onVisible);
       window.clearInterval(timer);
     };
-  }, []);
+  }, [shownAtStart]);
 
   const recipe = items.find((item) => item.id === pinned) ?? items[0];
-  if (!recipe || !slots) return null;
+  // Kept for the moment the card folds away after the last one.
+  const [last, setLast] = useState(recipe);
+  if (recipe && recipe !== last) setLast(recipe);
   const drop = (id: string) => { setItems((current) => current.filter((item) => item.id !== id)); setPinned(null); };
-  return <RecipeCard key={recipe.id} recipe={recipe} slots={slots} waiting={items.length} onDone={() => drop(recipe.id)} />;
+  // One that arrives while the page is open unfolds, so the page below glides instead of jumping.
+  return <Collapse open={Boolean(recipe)}>
+    {last && <div className="pb-4"><RecipeCard key={last.id} recipe={last} slots={slots} waiting={items.length} onDone={() => drop(last.id)} /></div>}
+  </Collapse>;
 }
 
 function RecipeCard({ recipe, slots, waiting, onDone }: { recipe: InboxRecipe; slots: MealSlot[]; waiting: number; onDone: () => void }) {

@@ -335,6 +335,9 @@ class ForgePlanResponse(BaseModel):
     default_duration_minutes: Optional[int] = None
     position: int
     has_image: bool = False
+    # Width by height of the picture, and a short mark that changes with it.
+    image_ratio: float | None = None
+    image_version: str | None = None
     exercises: list[ForgePlanExerciseResponse]
 
     class Config:

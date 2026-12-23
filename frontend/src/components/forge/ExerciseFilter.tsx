@@ -30,7 +30,7 @@ export function FilterPanel({ muscles, equipment, muscle, equipmentValue, onMusc
   onMuscle: (value: string) => void;
   onEquipment: (value: string) => void;
 }) {
-  return <div className="forge-expand grid grid-cols-2 gap-3 rounded-2xl p-2.5" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${EMBER_BORDER}` }}>
+  return <div className="grid grid-cols-2 gap-3 rounded-2xl p-2.5" style={{ background: 'rgba(255,247,235,0.025)', border: `1px solid ${EMBER_BORDER}` }}>
     <div role="radiogroup" aria-label="Muskelgruppe">
       <p className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.16em]" style={{ color: EMBER }}>Muskel</p>
       {muscles.map((item) => <Row key={item} selected={muscle === item} label={muscleLabel(item)} icon={<MuscleGlyph primary={item} size={24} />} onClick={() => onMuscle(muscle === item ? '' : item)} />)}
