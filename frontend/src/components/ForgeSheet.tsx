@@ -1,7 +1,8 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useBackDismiss } from './navigation';
-import { EASE_OUT, SHEET_EASE, exitGhost, isDialogLayout, playSheetExit } from './exitGhost';
+import { EASE_OUT, SHEET_EASE, exitGhost, isDialogLayout, playSheetExit, reducedMotion } from './exitGhost';
+import { growFrom, shrinkInto, type SheetAnchor } from './sheetMorph';
 
 interface Props {
   label: string;
@@ -12,6 +13,16 @@ interface Props {
   fullscreen?: boolean;
   /** `fuel`: a nutrition sheet, gold instead of ember (buttons, focus, border). */
   tone?: 'fuel';
+  /**
+   * Fixed header and footer around one scrolling part (marked with `data-sheet-scroll`), which the children bring
+   * along. The sheet is as tall as they need and stays above the on-screen keyboard.
+   */
+  column?: boolean;
+  /**
+   * What the sheet grows out of, asked when it opens, and shrinks back into, asked again when it closes. Without one
+   * (or when it is off screen) the sheet slides up from the bottom edge.
+   */
+  anchor?: () => SheetAnchor | null;
 }
 
 // Open sheets in stacking order: only the top one reacts to Escape and traps focus.
@@ -23,15 +34,18 @@ const DISMISS_SHARE = 0.3;
 const DISMISS_VELOCITY = 0.5;
 /** How dark the backdrop is behind an open sheet. */
 const SHADE = 0.65;
+/** Less than this is a browser bar moving, not a keyboard. */
+const KEYBOARD_MIN = 120;
 
-export default function ForgeSheet({ label, onClose, children, closeOnBackdrop = true, fullscreen = false, tone }: Props) {
+export default function ForgeSheet({ label, onClose, children, closeOnBackdrop = true, fullscreen = false, tone, column = false, anchor }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const scrollTop = useRef(0);
   /** Closed by a drag: the sheet has already slid away, so no exit copy is needed. */
   const draggedAway = useRef(false);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  const anchorRef = useRef(anchor);
+  useEffect(() => { onCloseRef.current = onClose; anchorRef.current = anchor; }, [onClose, anchor]);
   // The phone's back button closes the sheet instead of leaving the page.
   useBackDismiss(onClose);
 
@@ -41,8 +55,11 @@ export default function ForgeSheet({ label, onClose, children, closeOnBackdrop =
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const panel = panelRef.current;
     const focusable = () => [...(panel?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [])];
-    if (!fullscreen) focusable()[0]?.focus();
-    else panel?.focus();
+    // Runs inside the tap that opened the sheet, so a marked text field also brings up the phone's keyboard.
+    const wanted = panel?.querySelector<HTMLElement>('[data-autofocus]');
+    if (wanted) wanted.focus({ preventScroll: true });
+    else if (!fullscreen && !column) focusable()[0]?.focus({ preventScroll: true });
+    else panel?.focus({ preventScroll: true });
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
@@ -51,6 +68,8 @@ export default function ForgeSheet({ label, onClose, children, closeOnBackdrop =
       if (event.key !== 'Tab') return;
       const items = focusable(); if (!items.length) return;
       const first = items[0]; const last = items.at(-1)!;
+      // The focused field can disappear with a step of the sheet: the next Tab starts inside again, not on the page.
+      if (!panel?.contains(document.activeElement)) { event.preventDefault(); first.focus(); return; }
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
@@ -60,15 +79,51 @@ export default function ForgeSheet({ label, onClose, children, closeOnBackdrop =
       const index = openSheets.indexOf(id);
       if (index >= 0) openSheets.splice(index, 1);
       if (!openSheets.length) document.body.style.overflow = previousOverflow;
-      previous?.focus();
+      previous?.focus({ preventScroll: true });
     };
-  }, [fullscreen, label]);
+  }, [fullscreen, column, label]);
 
-  // Leaving: however the sheet was closed, a copy slides back down while the page is usable again.
+  // Entering from an anchor: the tapped button itself turns into the sheet.
+  // Leaving: however the sheet was closed, a copy goes back there (or slides down) while the page is usable again.
   useLayoutEffect(() => {
     const root = rootRef.current;
-    return () => { if (!draggedAway.current) exitGhost(root, playSheetExit, { selector: '[data-sheet-panel]', top: scrollTop.current }); };
+    const panel = panelRef.current;
+    const showAnchor = panel ? growFrom(panel, anchorRef.current?.() ?? null) : undefined;
+    return () => {
+      const inner = panel?.querySelector<HTMLElement>('[data-sheet-scroll]');
+      const scroll = inner ? { selector: '[data-sheet-scroll]', top: inner.scrollTop } : { selector: '[data-sheet-panel]', top: scrollTop.current };
+      showAnchor?.();
+      if (!draggedAway.current) exitGhost(root, (ghost) => shrinkInto(ghost, anchorRef.current?.() ?? null) ?? playSheetExit(ghost), scroll);
+    };
   }, []);
+
+  // The keyboard covers the bottom of the screen, where the sheet stands: it moves up by as much and gets lower.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const root = rootRef.current;
+    const panel = panelRef.current;
+    if (!column || !viewport || !root || !panel) return;
+    let lifted = 0;
+    const update = () => {
+      const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop);
+      const next = covered > KEYBOARD_MIN ? covered : 0;
+      const moved = next - lifted;
+      lifted = next;
+      root.style.paddingBottom = next ? `${next}px` : '';
+      if (next) {
+        panel.style.setProperty('--sheet-max', `${Math.round(viewport.height) - 12}px`);
+        panel.style.setProperty('--sheet-foot', '12px');
+      } else {
+        panel.style.removeProperty('--sheet-max');
+        panel.style.removeProperty('--sheet-foot');
+      }
+      if (Math.abs(moved) > 24 && !reducedMotion()) panel.animate([{ translate: `0 ${moved}px` }, { translate: '0 0' }], { duration: 260, easing: EASE_OUT });
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => { viewport.removeEventListener('resize', update); viewport.removeEventListener('scroll', update); };
+  }, [column]);
 
   // Drag down to close (phones). The sheet follows the finger 1:1 and the backdrop fades with it;
   // when let go it closes if it went far or fast enough, otherwise it springs back. Only from the
@@ -171,17 +226,19 @@ export default function ForgeSheet({ label, onClose, children, closeOnBackdrop =
         onScroll={(event) => { scrollTop.current = event.currentTarget.scrollTop; }}
         className={`${tone ?? ''} ${fullscreen
           ? 'forge-sheet-panel flex h-[100dvh] w-full max-w-lg flex-col overflow-hidden outline-none sm:h-[88dvh] sm:rounded-[26px]'
-          : 'forge-sheet-panel max-h-[88dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[26px] p-4 pt-2.5 outline-none sm:rounded-[26px]'}`}
+          : column
+            ? 'forge-sheet-panel relative flex max-h-[var(--sheet-max,88dvh)] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] pt-2.5 outline-none sm:rounded-[26px]'
+            : 'forge-sheet-panel max-h-[88dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[26px] p-4 pt-2.5 outline-none sm:rounded-[26px]'}`}
         style={{
           background: '#1a1714',
           border: fullscreen ? undefined : `1px solid ${tone === 'fuel' ? 'rgba(239,192,98,0.2)' : 'rgba(255,247,235,0.09)'}`,
           boxShadow: '0 -20px 60px -20px rgba(0,0,0,0.8)',
           // Above the home indicator on phones without a home button.
-          ...(fullscreen ? {} : { paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }),
+          ...(fullscreen ? {} : { paddingBottom: `${column ? 'var(--sheet-foot, ' : ''}calc(1rem + env(safe-area-inset-bottom, 0px))${column ? ')' : ''}` }),
         }}
       >
         {/* The grab line of a sheet on phones: drag it (or the sheet) down to close. */}
-        {!fullscreen && <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-10 rounded-full sm:hidden" style={{ background: 'rgba(255,247,235,0.16)' }} />}
+        {!fullscreen && <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-10 shrink-0 rounded-full sm:hidden" style={{ background: 'rgba(255,247,235,0.16)' }} />}
         {children}
       </div>
     </div>,

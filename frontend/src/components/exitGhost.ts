@@ -7,7 +7,7 @@
  * was mounted.
  */
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Wide screens show sheets as centred dialogs, phones as sheets from the bottom edge. */
 export const isDialogLayout = () => window.matchMedia('(min-width: 640px)').matches;
 

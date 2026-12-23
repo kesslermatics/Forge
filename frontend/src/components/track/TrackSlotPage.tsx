@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Camera, Check, ChevronRight, MessageSquareText, ScanBarcode, Search, Trash2, Undo2 } from 'lucide-react';
 import ForgeToast, { ToastArea } from '../ForgeToast';
@@ -9,10 +9,11 @@ import {
 import { haptic, useGoBack } from '../navigation';
 import FoodSearchPanel from './FoodSearchPanel';
 import BarcodeScannerSheet from './BarcodeScannerSheet';
-import SmartTrackSheet from './SmartTrackSheet';
 import EntryEditSheet from './EntryEditSheet';
-import { MealBasketBar, MealBasketSheet } from './MealBasket';
-import { basketItemFrom, flyToBasket, trackAgain, trackFood, useMealBasket, type Recognition, type SmartLeftover } from './basketStore';
+import MealBasketBar from './MealBasket';
+import MealSheet, { type MealSource } from './MealSheet';
+import type { SheetAnchor } from '../sheetMorph';
+import { basketItemFrom, flyToBasket, trackAgain, trackFood, useMealBasket, type BasketItem, type Recognition, type SmartLeftover } from './basketStore';
 import type { CraveHandover } from './craveRecipe';
 import { MealBudgetStrip } from './Budget';
 import { SlotIcon } from './shared';
@@ -54,6 +55,15 @@ async function fetchSlot(date: string, slotId: string | null): Promise<{ slot: M
 type UndoText = { title: string; detail: string };
 type Undo = { kind: 'added' | 'deleted'; entries: TrackEntry[] } & UndoText;
 const UNDO_MS = 4500;
+/** "Getrackt" stays on the button for a moment before the sheet goes. */
+const TRACKED_MS = 620;
+/** Several foods tracked at once light up in the list one after another. */
+const FRESH_STAGGER_MS = 70;
+const NO_SOURCE: MealSource = { photo: null, text: null };
+const pause = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+/** The tracking sheet: entering a text or photo, or the list it (or swiping) filled. */
+interface MealSheetState { stage: 'input' | 'list'; kind: 'text' | 'photo'; photo: string | null; draft?: string }
 const addedText = (entry: TrackEntry): UndoText => ({ title: entry.name, detail: `${fmtAmount(entry.amount)} ${entry.unit} · ${fmt(entry.kcal)} kcal` });
 
 export default function TrackSlotPage() {
@@ -75,27 +85,37 @@ export default function TrackSlotPage() {
   const [scanOpen, setScanOpen] = useState(false);
   // A recipe from Crave (banner on Home): its ingredients are recognised as soon as the page opens.
   const [crave, setCrave] = useState<CraveHandover | null>(() => (location.state as { crave?: CraveHandover } | null)?.crave ?? null);
-  const [textOpen, setTextOpen] = useState(() => crave !== null);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<MealSheetState | null>(() => crave ? { stage: 'input', kind: 'text', photo: null } : null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  // Where the sheet comes from and goes back to: the tapped tile, the bar with the list, the tracked foods.
+  const textTile = useRef<HTMLButtonElement>(null);
+  const cameraTile = useRef<HTMLButtonElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const trackedRef = useRef<HTMLElement>(null);
+  const sheetHome = useRef<'text' | 'photo' | 'bar' | 'tracked' | null>(null);
+  // A text that was typed and not sent survives closing the sheet.
+  const draft = useRef('');
   const [editing, setEditing] = useState<TrackEntry | null>(null);
   // Temporary list built by swiping foods in the search; tracked in one go.
   const basket = useMealBasket(`${slotId}|${date}`);
-  const [basketOpen, setBasketOpen] = useState(false);
-  const [basketBusy, setBasketBusy] = useState(false);
+  // The foods being tracked right now: they stay on screen until all of them are.
+  const [batch, setBatch] = useState<BasketItem[] | null>(null);
+  const [tracked, setTracked] = useState(false);
   const [basketError, setBasketError] = useState<string | null>(null);
   const [basketBump, setBasketBump] = useState(0);
   // Foods of a text or photo that did not go into the list (below the kcal floor, unclear, not found).
   const [leftovers, setLeftovers] = useState<SmartLeftover[]>([]);
   const [minKcal, setMinKcal] = useState(0);
-  // The photo the list was made from, shown above it.
-  const [listPhoto, setListPhoto] = useState<string | null>(null);
+  // The photo or text the list was made from, shown above it.
+  const [source, setSource] = useState<MealSource>(NO_SOURCE);
   const recognitions = useRef(0);
   // An entry added on the product page arrives via the flash store for instant feedback.
   const [addedOnProduct] = useState(peekTrackFlash);
   const [fresh, setFresh] = useState<Set<string>>(() => new Set(addedOnProduct ? [addedOnProduct.id] : []));
   const [undo, setUndo] = useState<Undo | null>(() => addedOnProduct ? { kind: 'added', entries: [addedOnProduct], ...addedText(addedOnProduct) } : null);
   const undoTimer = useRef<number>(0);
+  // Tracked while the sheet stays open for the rest: "Rückgängig" is offered once it is closed.
+  const heldUndo = useRef<TrackEntry[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
   // The tracked list sits above the search panel: when it grows or shrinks, scroll by the same amount
   // so the food list (and its + buttons) stays put under the finger for repeated adds.
@@ -124,16 +144,16 @@ export default function TrackSlotPage() {
     window.scrollBy({ top: after - before, behavior: 'instant' });
   }, [entries]);
 
-  const markFresh = useCallback((id: string) => {
-    setFresh((current) => new Set(current).add(id));
-    window.setTimeout(() => setFresh((current) => { const next = new Set(current); next.delete(id); return next; }), 800);
+  const markFresh = useCallback((...ids: string[]) => {
+    setFresh((current) => new Set([...current, ...ids]));
+    window.setTimeout(() => setFresh((current) => new Set([...current].filter((id) => !ids.includes(id)))), 900 + ids.length * FRESH_STAGGER_MS);
   }, []);
 
-  const showUndo = useCallback((kind: Undo['kind'], entries: TrackEntry[], text: UndoText) => {
+  const showUndo = (kind: Undo['kind'], entries: TrackEntry[], text: UndoText) => {
     window.clearTimeout(undoTimer.current);
     setUndo({ kind, entries, ...text });
     undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
-  }, []);
+  };
 
   useEffect(() => {
     if (!addedOnProduct) return;
@@ -204,40 +224,85 @@ export default function TrackSlotPage() {
     }));
   };
 
-  const trackBasket = async () => {
-    if (basketBusy || !basket.items.length) return;
-    setBasketBusy(true); setBasketError(null);
-    const tracked: TrackEntry[] = [];
-    try {
-      for (const item of basket.items) {
-        const entry = await createTrackEntry({ date, slot_id: realSlotId, ...trackFood(item) });
-        tracked.push(entry);
-        basket.remove(item.key);
-        holdPanel();
-        setEntries((current) => [...(current ?? []), entry]);
-        markFresh(entry.id);
-      }
-      haptic('add');
-      // Foods nothing was found for stay on screen: tracking the rest must not lose them silently.
-      const unresolved = leftovers.filter((leftover) => leftover.kind !== 'skipped');
-      setLeftovers(unresolved);
-      setBasketOpen(unresolved.length > 0);
-      if (!unresolved.length) setListPhoto(null);
-    } catch (caught: unknown) {
-      haptic('warning');
-      const message = caught instanceof Error ? caught.message : 'Tracken fehlgeschlagen.';
-      setBasketError(tracked.length ? `${message} ${tracked.length} von ${basket.items.length} sind schon getrackt, der Rest bleibt in der Liste.` : message);
-      setBasketOpen(true);
-    } finally {
-      setBasketBusy(false);
-      if (tracked.length) showUndo('added', tracked, tracked.length === 1 ? addedText(tracked[0])
-        : { title: `${tracked.length} Produkte`, detail: `zusammen ${fmt(tracked.reduce((sum, entry) => sum + entry.kcal, 0))} kcal` });
-    }
+  const openSheet = (home: 'text' | 'photo' | 'bar', state: MealSheetState) => { sheetHome.current = home; setBasketError(null); setSheet(state); };
+
+  const forgetSource = () => { setLeftovers([]); setSource(NO_SOURCE); };
+
+  /** One undo for everything tracked since the sheet was opened. */
+  const offerUndo = () => {
+    const done = heldUndo.current;
+    heldUndo.current = [];
+    if (done.length) showUndo('added', done, done.length === 1 ? addedText(done[0])
+      : { title: `${done.length} Produkte`, detail: `zusammen ${fmt(done.reduce((sum, entry) => sum + entry.kcal, 0))} kcal` });
   };
 
-  /** Text or photo recognised: the foods fill the list, which opens for a check before anything is tracked. */
-  const onRecognized = (result: Recognition) => {
-    setTextOpen(false); setPhoto(null);
+  const closeSheet = () => {
+    const left = basket.items.length > 0;
+    // With a list the sheet goes into its bar; without one there is nothing to come back to.
+    if (sheet?.stage === 'list') { if (left) sheetHome.current = 'bar'; else { sheetHome.current = null; forgetSource(); } }
+    setSheet(null);
+    offerUndo();
+    // Closed early: the recipe keeps waiting in the banner.
+    setCrave(null);
+  };
+
+  /** The list ran empty: there is nothing to come back to. */
+  const endSheet = () => { sheetHome.current = null; forgetSource(); setSheet(null); offerUndo(); };
+
+  const sheetAnchor = (): SheetAnchor | null => {
+    const home = sheetHome.current;
+    const element = home === 'text' ? textTile.current : home === 'photo' ? cameraTile.current : home === 'bar' ? barRef.current : home === 'tracked' ? trackedRef.current : null;
+    return element && { element, kind: home === 'tracked' ? 'place' : 'button' };
+  };
+
+  const trackBasket = async () => {
+    if (batch || !basket.items.length) return;
+    const foods = basket.items;
+    const inSheet = sheet != null;
+    setBatch(foods); setBasketError(null);
+    const done: TrackEntry[] = [];
+    let failure: string | null = null;
+    try {
+      for (const item of foods) {
+        done.push(await createTrackEntry({ date, slot_id: realSlotId, ...trackFood(item) }));
+        // Gone from the stored list at once: leaving the page now must not track it twice.
+        basket.remove(item.key);
+      }
+    } catch (caught: unknown) {
+      const message = caught instanceof Error ? caught.message : 'Tracken fehlgeschlagen.';
+      failure = done.length ? `${message} ${done.length} von ${foods.length} sind schon getrackt, der Rest bleibt in der Liste.` : message;
+    }
+    // Foods nothing was found for stay on screen: tracking the rest must not lose them silently.
+    const unresolved = leftovers.filter((leftover) => leftover.kind !== 'skipped');
+    if (failure) {
+      haptic('warning');
+      setBasketError(failure);
+      if (!inSheet) { sheetHome.current = 'bar'; setSheet({ stage: 'list', kind: 'text', photo: null }); }
+    } else {
+      haptic('add');
+      setLeftovers(unresolved);
+      if (inSheet) { setTracked(true); await pause(TRACKED_MS); }
+    }
+    // The food list stays under the finger, unless the sheet is about to melt into the tracked foods above it.
+    const card = trackedRef.current?.getBoundingClientRect();
+    const melt = inSheet && !failure && !unresolved.length && card != null && card.bottom > 0;
+    if (melt) { if (card.top < 72) window.scrollBy({ top: card.top - 72, behavior: 'instant' }); } else holdPanel();
+    if (done.length) {
+      setEntries((current) => [...(current ?? []), ...done]);
+      markFresh(...done.map((entry) => entry.id));
+      heldUndo.current.push(...done);
+    }
+    setBatch(null); setTracked(false);
+    if (failure || unresolved.length) return;
+    sheetHome.current = melt ? 'tracked' : null;
+    setSource(NO_SOURCE);
+    setSheet(null);
+    offerUndo();
+  };
+
+  /** Text or photo recognised: the foods fill the list, which the same sheet goes on with. */
+  const onRecognized = (result: Recognition, from: MealSource) => {
+    draft.current = '';
     // In the list now: the recipe no longer waits in the banner.
     if (crave) void removeNutritionInbox(crave.id).catch(() => undefined);
     setCrave(null);
@@ -246,9 +311,9 @@ export default function TrackSlotPage() {
     const run = recognitions.current;
     setLeftovers((current) => [...current, ...result.leftovers.map((leftover) => ({ ...leftover, id: `${run}-${leftover.id}` }))]);
     setMinKcal(result.minKcal);
-    setListPhoto(result.photo ?? null);
+    setSource(from);
     setBasketError(null);
-    setBasketOpen(true);
+    setSheet((current) => current && { ...current, stage: 'list' });
     if (result.items.length) setBasketBump((count) => count + 1);
   };
 
@@ -262,7 +327,9 @@ export default function TrackSlotPage() {
 
   const searchLeftover = (leftover: SmartLeftover) => {
     dropLeftover(leftover.id);
-    setBasketOpen(false);
+    sheetHome.current = basket.items.length ? 'bar' : null;
+    setSheet(null);
+    offerUndo();
     setQuery(leftover.query);
     window.setTimeout(() => searchRef.current?.focus(), 320);
   };
@@ -276,15 +343,20 @@ export default function TrackSlotPage() {
     if (key === 'search') searchRef.current?.focus();
     else if (key === 'barcode') setScanOpen(true);
     else if (key === 'camera') cameraRef.current?.click();
-    else setTextOpen(true);
+    else openSheet('text', { stage: 'input', kind: 'text', photo: null, draft: draft.current });
   };
 
-  const onPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  /** The sheet is there as soon as a photo is chosen; the photo follows once it is turned and scaled. */
+  const onPhoto = async (file: File | undefined) => {
     if (!file) return;
-    try { setPhoto(await photoToDataUrl(file)); }
-    catch { setError('Das Foto konnte nicht gelesen werden.'); }
+    openSheet('photo', { stage: 'input', kind: 'photo', photo: null });
+    try {
+      const photo = await photoToDataUrl(file);
+      setSheet((current) => current?.stage === 'input' && current.kind === 'photo' ? { ...current, photo } : current);
+    } catch {
+      setSheet(null);
+      setError('Das Foto konnte nicht gelesen werden.');
+    }
   };
 
   const totals = sum(entries ?? []);
@@ -300,7 +372,9 @@ export default function TrackSlotPage() {
   ];
 
   // Native scroll anchoring is off here; the layout effect above does it consistently (incl. iOS Safari).
-  const basketShown = basket.items.length > 0;
+  const listed = batch ?? basket.items;
+  const basketShown = listed.length > 0;
+  const freshOrder = (entries ?? []).filter((entry) => fresh.has(entry.id)).map((entry) => entry.id);
   return <div className={`fuel space-y-4 ${basketShown ? 'pb-24' : 'pb-10'}`} style={{ overflowAnchor: 'none' }}>
     <header className="forge-anim flex items-center gap-3">
       <button type="button" onClick={goBack} aria-label="Zurück zur Tagesübersicht" className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ color: SAND, background: 'rgba(239,192,98,0.08)' }}><ArrowLeft size={19} /></button>
@@ -323,13 +397,13 @@ export default function TrackSlotPage() {
       <MealBudgetStrip date={date} day={dayTotals ?? totals} meal={totals} goals={dayBase?.goals ?? null} mealName={slot?.name ?? 'Diese Mahlzeit'} />
     </section>
 
-    <section className="card-forge forge-anim forge-d1 overflow-hidden">
+    <section ref={trackedRef} className="card-forge forge-anim forge-d1 overflow-hidden">
       <div className="flex items-center justify-between px-4 pb-1 pt-3.5">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: DIM }}>Getrackt</h2>
         {entries && entries.length > 0 && <span className="text-[11px]" style={{ color: FAINT }}>{entries.length}</span>}
       </div>
       {entries === null ? <div className="space-y-2 p-3">{[0, 1].map((item) => <div key={item} className="forge-skeleton h-12 rounded-xl" />)}</div>
-        : entries.length ? <ul className="pb-1.5">{entries.map((entry) => <li key={entry.id} className={`forge-row-enter ${fresh.has(entry.id) ? 'track-row-flash' : ''}`}>
+        : entries.length ? <ul className="pb-1.5">{entries.map((entry) => <li key={entry.id} className={fresh.has(entry.id) ? 'track-row-fresh' : 'forge-row-enter'} style={fresh.has(entry.id) ? { animationDelay: `${freshOrder.indexOf(entry.id) * FRESH_STAGGER_MS}ms` } : undefined}>
           <button type="button" onClick={() => { haptic('tap'); setEditing(entry); }} className="tap flex w-full items-center gap-3 px-4 py-2.5 text-left">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-medium" style={{ color: TEXT }}>{entry.name}</span>
@@ -343,7 +417,7 @@ export default function TrackSlotPage() {
     </section>
 
     <section className="forge-anim forge-d2 grid grid-cols-4 gap-2" aria-label="Wie möchtest du tracken?">
-      {tiles.map((tile) => <button key={tile.key} type="button" onClick={() => onTile(tile.key)} aria-disabled={tile.disabled || undefined}
+      {tiles.map((tile) => <button key={tile.key} ref={tile.key === 'voice' ? textTile : tile.key === 'camera' ? cameraTile : undefined} type="button" onClick={() => onTile(tile.key)} aria-disabled={tile.disabled || undefined}
         className="tap relative flex h-[66px] flex-col items-center justify-center gap-1.5 rounded-2xl"
         style={tile.active
           ? { color: ON_GOLD, background: GOLD_METAL, boxShadow: '0 10px 24px -14px rgba(239,192,98,0.7)' }
@@ -354,7 +428,7 @@ export default function TrackSlotPage() {
       </button>)}
     </section>
     {/* No `capture`: the system offers camera and gallery, so a photo taken earlier can be tracked too. */}
-    <input ref={cameraRef} type="file" accept="image/*" className="hidden" onChange={(event) => void onPhoto(event)} aria-hidden="true" tabIndex={-1} />
+    <input ref={cameraRef} type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void onPhoto(file); }} aria-hidden="true" tabIndex={-1} />
 
     <div ref={panelRef}>
       {slot && <FoodSearchPanel
@@ -370,8 +444,8 @@ export default function TrackSlotPage() {
       />}
     </div>
 
-    {basketShown && <MealBasketBar items={basket.items} bump={basketBump} busy={basketBusy}
-      onOpen={() => { setBasketError(null); setBasketOpen(true); }} onTrack={() => void trackBasket()} />}
+    {basketShown && <MealBasketBar ref={barRef} items={listed} bump={basketBump} busy={batch != null}
+      onOpen={() => openSheet('bar', { stage: 'list', kind: 'text', photo: null })} onTrack={() => void trackBasket()} />}
 
     {undo && <ToastArea bottom={`calc(var(--forge-nav-h, 64px) + ${basketShown ? 96 : 20}px)`}>
       {/* Full name on up to two lines, amount and kcal below; a thin bar runs down until it goes. */}
@@ -391,33 +465,34 @@ export default function TrackSlotPage() {
       onOpenSearch={() => { setScanOpen(false); window.setTimeout(() => searchRef.current?.focus(), 320); }}
       onClose={() => setScanOpen(false)}
     />}
-    {(textOpen || photo) && <SmartTrackSheet
-      photo={photo ?? undefined}
+    {sheet && (sheet.stage === 'input' || basketShown || leftovers.length > 0) && <MealSheet
+      stage={sheet.stage}
+      kind={sheet.kind}
+      photo={sheet.photo}
       recipe={crave ?? undefined}
-      onRecognized={onRecognized}
-      // Closed early: the recipe keeps waiting in the banner.
-      onClose={() => { setTextOpen(false); setPhoto(null); setCrave(null); }}
-    />}
-    {basketOpen && (basketShown || leftovers.length > 0) && <MealBasketSheet
-      items={basket.items}
-      photo={listPhoto}
+      draft={sheet.draft ?? ''}
+      source={source}
+      items={listed}
       leftovers={leftovers}
       minKcal={minKcal}
       slotName={slot?.name ?? 'Diese Mahlzeit'}
       remainingKcal={dayBase?.goals && dayTotals ? dayBase.goals.kcal - dayTotals.kcal : null}
-      busy={basketBusy}
+      progress={tracked ? 'tracked' : batch ? 'tracking' : 'open'}
       error={basketError}
+      anchor={sheetAnchor}
+      onDraft={(text) => { draft.current = text; }}
+      onPhoto={(file) => void onPhoto(file)}
+      onRecognized={onRecognized}
       onAmount={basket.setAmount}
-      onRemove={basket.remove}
+      onRemove={(key) => { basket.remove(key); if (basket.items.length === 1 && !leftovers.length) endSheet(); }}
       onSwap={basket.swap}
       onConfirm={basket.confirm}
       onAddLeftover={addLeftover}
       onSearchLeftover={searchLeftover}
-      onDismissLeftover={dropLeftover}
-      onClear={() => { basket.clear(); setLeftovers([]); setListPhoto(null); setBasketOpen(false); }}
+      onDismissLeftover={(id) => { dropLeftover(id); if (leftovers.length === 1 && !basket.items.length) endSheet(); }}
+      onClear={() => { basket.clear(); endSheet(); }}
       onTrack={() => void trackBasket()}
-      // Without a list there is no bar to come back to: what was left over goes with the sheet.
-      onClose={() => { setBasketOpen(false); if (!basket.items.length) { setLeftovers([]); setListPhoto(null); } }}
+      onClose={closeSheet}
     />}
     {editing && <EntryEditSheet
       entry={editing}

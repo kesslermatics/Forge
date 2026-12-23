@@ -48,8 +48,6 @@ export interface SmartLeftover {
 
 /** One text or photo, recognised: what goes into the list and what does not. */
 export interface Recognition {
-  /** The analysed photo, to compare with the list. */
-  photo?: string | null;
   items: BasketItem[];
   leftovers: SmartLeftover[];
   /** The kcal floor the server used. */
@@ -57,7 +55,7 @@ export interface Recognition {
 }
 
 type Macros = { kcal: number; protein: number; carbs: number; fat: number };
-type ItemResult = Extract<SmartTrackEvent, { type: 'item' }>;
+export type ItemResult = Extract<SmartTrackEvent, { type: 'item' }>;
 
 const STORAGE_PREFIX = 'forge-track-basket:';
 const MAX_AMOUNT = 10000;
@@ -94,20 +92,26 @@ export function basketItemFrom(option: SmartTrackOption, smart: { query: string;
 }
 
 /**
- * Sorts the results of one recognition: a pick (sure or not) or the estimate goes into the list, the rest is left over.
- * Items without a result (the stream broke off) count as missing, so they can still be searched by hand.
+ * Where one recognised food goes: a pick (sure or not) or the estimate into the list, the rest is left over.
+ * A food without a result (the stream broke off) counts as missing, so it can still be searched by hand.
  */
+export function placed(item: SmartTrackItem, result: ItemResult | undefined): { item: BasketItem } | { leftover: SmartLeftover } {
+  const options = result?.alternatives ?? [];
+  const leftover = { id: String(item.index), query: item.name, options, kcal: result?.kcal ?? null };
+  if (result?.skipped) return { leftover: { ...leftover, kind: 'skipped' } };
+  if (result && ['found', 'estimate', 'unsure'].includes(result.status) && options.length) {
+    return { item: basketItemFrom(options[0], { query: item.name, unsure: result.status === 'unsure', options }) };
+  }
+  return { leftover: { ...leftover, kind: result?.status === 'open' && options.length ? 'open' : 'missing' } };
+}
+
+/** The results of one recognition, sorted into list and leftovers. */
 export function recognitionFrom(parsed: SmartTrackItem[], results: Map<number, ItemResult>, minKcal: number): Recognition {
   const items: BasketItem[] = [];
   const leftovers: SmartLeftover[] = [];
   for (const item of parsed) {
-    const result = results.get(item.index);
-    const options = result?.alternatives ?? [];
-    const leftover = { id: String(item.index), query: item.name, options, kcal: result?.kcal ?? null };
-    if (result?.skipped) leftovers.push({ ...leftover, kind: 'skipped' });
-    else if (result && ['found', 'estimate', 'unsure'].includes(result.status) && options.length) {
-      items.push(basketItemFrom(options[0], { query: item.name, unsure: result.status === 'unsure', options }));
-    } else leftovers.push({ ...leftover, kind: result?.status === 'open' && options.length ? 'open' : 'missing' });
+    const place = placed(item, results.get(item.index));
+    if ('item' in place) items.push(place.item); else leftovers.push(place.leftover);
   }
   return { items, leftovers, minKcal };
 }

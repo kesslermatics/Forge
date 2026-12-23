@@ -766,6 +766,14 @@ export const streamSmartTrack = async (
   if (!response.body) throw new Error('Der Stream ist nicht verfügbar.');
   await readEventStream(response.body, onEvent);
 };
+
+/** The text of a dictated meal. The recording is not kept. */
+export const transcribeMeal = (recording: Blob, signal?: AbortSignal) => {
+  const form = new FormData();
+  form.append('audio', recording, 'diktat');
+  return apiRequest<{ text: string }>('/api/nutrition/transcribe', { method: 'POST', body: form, signal });
+};
+
 /* ── Recipes sent from Crave, waiting to be tracked ── */
 
 export interface CraveIngredient { name: string; amount: number | null; unit: string }
