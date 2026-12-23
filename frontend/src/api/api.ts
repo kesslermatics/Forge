@@ -400,17 +400,17 @@ export const streamChatMessage = async (
   await readEventStream(response.body, onEvent);
 };
 
-/** Parses a server-sent-events body (`data: {json}` blocks) and hands each event to `onEvent`. */
 /** One chunk of a stream; a connection that drops midway becomes a German message, a cancel stays an AbortError. */
 async function readChunk(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<ReadableStreamReadResult<Uint8Array>> {
   try {
-    return await readChunk(reader);
+    return await reader.read();
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError('Die Verbindung ist abgebrochen. Versuch es nochmal.', 0);
   }
 }
 
+/** Parses a server-sent-events body (`data: {json}` blocks) and hands each event to `onEvent`. */
 async function readEventStream<T>(body: ReadableStream<Uint8Array>, onEvent: (event: T) => void): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
