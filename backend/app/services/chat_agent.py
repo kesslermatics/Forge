@@ -315,6 +315,8 @@ def _workout_summary(workout: dict) -> dict:
         "training_note": (workout.get("training_note") or "")[:2000],
         "cardio_done": bool(workout.get("cardio_done")),
         "cardio_minutes": workout.get("cardio_minutes"),
+        "planned_sets": workout.get("planned_sets"),
+        "done_sets": workout.get("done_sets"),
         "exercises": [
             {
                 "title": exercise.get("title"),

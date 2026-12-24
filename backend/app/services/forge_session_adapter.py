@@ -196,6 +196,7 @@ def _serialize_completed_session(
     duration_min = None
     if session.started_at and completed_at:
         duration_min = round(max(0, (completed_at - session.started_at).total_seconds()) / 60, 1)
+    working = [set_data for exercise in session.exercises for set_data in exercise.sets if set_data.set_type == "working"]
 
     return {
         "id": str(session.id),
@@ -213,6 +214,10 @@ def _serialize_completed_session(
         "training_note": session.training_note or "",
         "cardio_done": bool(session.cardio_done),
         "cardio_minutes": session.cardio_minutes,
+        # Working sets done against the ones the session was started with. Older sessions did not store
+        # that: there it is what the session held in the end. 0 planned = a course, there are no sets.
+        "planned_sets": len(working) if session.planned_sets is None else session.planned_sets,
+        "done_sets": sum(1 for set_data in working if set_data.completed),
         "exercises": [
             {
                 "title": exercise.name,

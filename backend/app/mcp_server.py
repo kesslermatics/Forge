@@ -180,7 +180,8 @@ async def get_workouts(
     The response reports total_matching, has_more and next_offset so you can page through
     long ranges. Prefer detail='summary' for ranges longer than a few weeks.
     Each workout may carry the user's training_note and cardio_done/cardio_minutes:
-    cardio done in the same session, which explains a longer duration.
+    cardio done in the same session, which explains a longer duration. In full detail planned_sets and done_sets
+    tell how many working sets the workout was started with and how many were done (0 planned = a course).
     """
     return await _call("get_workouts", _range_args(
         start_date=start_date, end_date=end_date, days=days, limit=limit, offset=offset, detail=detail,

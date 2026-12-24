@@ -645,6 +645,9 @@ class ForgeWorkoutSession(Base):
     training_note = Column(Text, nullable=True)
     cardio_done = Column(Boolean, nullable=False, server_default="false")
     cardio_minutes = Column(Integer, nullable=True)
+    # Working sets the session was started with. Later edits do not change it, so what was done can be
+    # measured against the plan. NULL for courses and for sessions from before this was stored.
+    planned_sets = Column(Integer, nullable=True)
 
     user = relationship("User", back_populates="forge_sessions")
     program = relationship("ForgeTrainingProgram", back_populates="sessions")

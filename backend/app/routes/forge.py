@@ -2324,7 +2324,12 @@ def build_plan_session(db: Session, user: User, plan: ForgeTrainingPlan, program
     )
     _snapshot_plan_into_session(plan, session, guidance_by_plan_exercise, last_used_profiles)
     _apply_fixed_warmups(db, user.id, session.exercises)
+    session.planned_sets = _working_sets(session)
     return session
+
+
+def _working_sets(session: ForgeWorkoutSession) -> int:
+    return sum(set_data.set_type == "working" for exercise in session.exercises for set_data in exercise.sets)
 
 
 def _ensure_no_active_session(db: Session, user_id: UUID) -> None:
@@ -2387,6 +2392,7 @@ def _create_adhoc_session(
             session_exercise.sets.append(ForgeSessionSet(position=set_position, set_type=set_type, target_reps=10 if set_type == "working" else 8))
         _apply_live_session_exercise_guidance(db, user.id, session_exercise, exercise, profile)
         session.exercises.append(session_exercise)
+    session.planned_sets = _working_sets(session)
     db.add(session)
     db.commit()
     db.refresh(session)
